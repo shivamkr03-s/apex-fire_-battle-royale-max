@@ -1,0 +1,35 @@
+import express from 'express';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import {installRooms} from './src/game/networking/rooms';
+
+const app=express();
+const server=http.createServer(app);
+const data=process.env.APEX_DATA || path.resolve(import.meta.dirname,'.data');
+fs.mkdirSync(data,{recursive:true});
+const health=installRooms(server,path.join(data,'arena.sqlite'));
+app.get('/api/health',(_req,res)=>res.json(health()));
+app.get('/api/profile',(req,res)=>{
+  // Import the previous local installation on loopback only. Never publish player files.
+  if(['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress??'')){
+    try {
+      const p=JSON.parse(fs.readFileSync(path.join('/tmp','apex_fire_profile.json'),'utf8'));
+      if(p.uid) {res.json({profile:p});return;}
+    }catch{}
+  }
+  res.json({profile:null});
+});
+app.use('/api',(_req,res)=>res.status(404).json({error:'Unknown route'}));
+if(process.env.NODE_ENV==='production'|| process.argv.includes('--production')){
+  const dist=path.resolve(import.meta.dirname,'dist');
+  app.use(express.static(dist));
+  app.get('*',(_req,res)=>res.sendFile(path.join(dist,'index.html')));
+}else{
+  const {createServer}=await import('vite');
+  const vite=await createServer({server:{middlewareMode:true,ws:{server},fs:{deny:['.env','.env.*','**/.git/**','**/.data/**','**/.qa/**','**/*.sqlite*']}},appType:'spa'});
+  app.use(vite.middlewares);
+}
+const port=Number(process.env.PORT||3000);
+const host=process.env.HOST||'127.0.0.1';
+server.listen(port,host,()=>console.log('Apex Fire running on http://'+host+':'+port));

@@ -1,0 +1,149 @@
+import type {Server,IncomingMessage} from 'node:http';
+import {randomBytes,createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {DatabaseSync} from 'node:sqlite';
+import {CanvasTexture} from 'three';
+import {Arena,mapId,tick} from './arena';
+import {buildCombatWorld} from '../three/worldBuilder';
+
+interface Peer {
+  readyState:number;
+  bufferedAmount:number;
+  send(message:string):void;
+  close():void;
+  on(event:string,callback:(message:Buffer)=>void):void;
+}
+interface Session {peer?:Peer;id:string;name:string;room?:Arena;last:number;latency:number;token:string}
+interface Hub {
+  handleUpgrade(req:IncomingMessage,socket:unknown,head:Buffer,done:(peer:Peer)=>void):void;
+}
+const {WebSocketServer}=createRequire(import.meta.url)('ws') as {WebSocketServer:new(options:{noServer:boolean;maxPayload:number})=>Hub};
+const random=(n:number)=>randomBytes(n).toString('hex');
+const hash=(token:string)=>createHash('sha256').update(token).digest('hex');
+function send(peer:Peer|undefined,msg:unknown){
+  if(peer?.readyState===1 && peer.bufferedAmount<65536)peer.send(JSON.stringify(msg));
+}
+
+export function installRooms(server:Server,dbPath:string) {
+  const db=new DatabaseSync(dbPath);
+  db.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, name TEXT, wins INTEGER DEFAULT 0, matches INTEGER DEFAULT 0, kills INTEGER DEFAULT 0)');
+  const ws=new WebSocketServer({noServer:true,maxPayload:1024});
+  const sessions=new Map<string,Session>(),rooms=new Map<string,Arena>();
+  const empty=new CanvasTexture({} as HTMLCanvasElement);
+  const world=buildCombatWorld(mapId,{bumpNoise:empty,cobble:empty,wood:empty,water:empty,grass:empty,sandstone:empty,tarmac:empty,contactShadow:empty,dispose:()=>{}});
+  const boxes=world.obstacles.map(({mesh,...o})=>o);
+  let queue:Arena|undefined;
+  const leaderboard=()=>db.prepare('SELECT name,wins,matches,kills FROM players WHERE matches>0 ORDER BY wins DESC,kills DESC LIMIT 10').all();
+  function leave(user:Session) {
+    const room=user.room;
+    if(!room)return;
+    user.room=undefined;
+    const s=room.state;
+    room.release(user.id);
+    if(s.phase==='waiting'){
+      s.players=s.players.filter(p=>p.id!==user.id);
+      if(s.host===user.id)s.host=s.players[0]?.id??'';
+    }else if (s.phase==='playing'){
+      const p=s.players.find(p=>p.id===user.id);
+      if(p)p.hp=0;
+    }
+    if(!s.players.some(p=>sessions.get(p.id)?.room===room)){
+      rooms.delete(s.code);
+      if(queue===room)queue=undefined;
+    }
+  }
+  server.on('upgrade',(req,socket,head)=>{
+    if(req.url!=='/arena')return;
+    if(req.headers.origin){
+      try {if(new URL(req.headers.origin).host!==req.headers.host){socket.destroy();return;}}
+      catch{socket.destroy();return;}
+    }
+    ws.handleUpgrade(req,socket,head,peer=>{
+      let user:Session|undefined;
+      let stamp=Date.now(),count=0;
+      const timeout=setTimeout(()=>{if(!user)peer.close();},8000);
+      peer.on('error',()=>peer.close());
+      peer.on('close',()=>{
+        clearTimeout(timeout);
+        if(user?.peer===peer){
+          user.peer=undefined;
+          user.room?.release(user.id);
+          user.last=Date.now();
+        }
+      });
+      peer.on('message',bytes=>{
+        if(Date.now()-stamp>=1000){count=0;stamp=Date.now();}
+        if(++count>95){peer.close();return;}
+        try{
+          const m=JSON.parse(bytes.toString());
+          if(m?.type==='hello' && !user){
+            let token=typeof m.token==='string'?m.token:'';
+            const row=db.prepare('SELECT id FROM players WHERE digest=?').get(hash(token));
+            const id=String(row?.id??random(8));
+            const name=String(m.name??'').trim().slice(0,20)||'Guest '+id.slice(0,4);
+            if(!row){
+              token=random(32);
+              db.prepare('INSERT INTO players(id,digest,name) VALUES(?,?,?)').run(id,hash(token),name);
+            }else db.prepare('UPDATE players SET name=? WHERE id=?').run(name,id);
+            user=sessions.get(id)??{id,name,token,last:Date.now(),latency:0};
+            const old=user.peer;
+            user.peer=peer;user.name=name;sessions.set(id,user);
+            old?.close();
+            send(peer,{type:'welcome',token,id,leaders:leaderboard(),rejoined:!!user.room});
+            return;
+          }
+          if(!user || user.peer!==peer)return;
+          user.last=Date.now();
+          if(m.type==='ping')send(peer,{type:'pong',time:m.time});
+          if(m.type==='leave'){leave(user);send(peer,{type:'left',leaders:leaderboard()});return;}
+          if(!user.room && ['create','join','quick'].includes(m.type)){
+            let room=m.type==='quick'?queue:rooms.get(String(m.code).toUpperCase());
+            if(m.type==='create'||(!room && m.type==='quick')){
+              if(rooms.size>=64)return send(peer,{type:'error',message:'Room limit reached'});
+              let code=random(3).toUpperCase();
+              while(rooms.has(code))code=random(3).toUpperCase();
+              room=new Arena(code,user.id,boxes);
+              rooms.set(code,room);
+              if(m.type==='quick')queue=room;
+            }
+            if(!room || !room.join(user.id,user.name))return send(peer,{type:'error',message:'Room missing, in progress or full'});
+            user.room=room;
+            if(room===queue && room.state.players.length===2){room.start(room.state.host);queue=undefined;}
+            return;
+          }
+          if(m.type==='start' && user.room?.state.players.every(p=>sessions.get(p.id)?.peer))user.room.start(user.id);
+          if(m.type==='input')user.room?.submit(user.id,m.input,user.latency);
+          if(m.type==='echo' && Number.isSafeInteger(m.time))user.latency=Math.max(0,Math.min(240,Date.now()-m.time));
+        }catch{send(peer,{type:'error',message:'Invalid message'});}
+      });
+    });
+  });
+  let frame=0;
+  const interval=setInterval(()=>{
+    frame++;
+    for(const user of sessions.values()){
+      if(!user.peer && Date.now()-user.last>15000){leave(user);sessions.delete(user.id);}
+      else if(user.peer && Date.now()-user.last>10000)user.peer.close();
+      else if(user.peer && Date.now()-user.last>600)user.room?.release(user.id);
+      if(frame%50===0)send(user.peer,{type:'echo',time:Date.now()});
+    }
+    for (const room of rooms.values()){
+      const s=room.state;
+      const active=s.phase==='playing';
+      if(active){
+        for(const p of s.players)if(sessions.get(p.id)?.room!==room)p.hp=0;
+        room.step();
+        if(s.winner) {
+          const save=db.prepare('UPDATE players SET wins=wins+?,matches=matches+1,kills=kills+? WHERE id=?');
+          for(const p of s.players)save.run(Number(p.team===s.winner),p.kills,p.id);
+        }
+      }
+      if(active || frame%6===0)for(const p of s.players){
+        const user=sessions.get(p.id);
+        if(user?.room===room)send(user.peer,s);
+      }
+    }
+  },tick*1000);
+  server.on('close',()=>{clearInterval(interval);db.close();});
+  return ()=>({ok:true,playersOnline:[...sessions.values()].filter(u=>u.peer).length,rooms:rooms.size});
+}

@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Chakra Petch', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: #0b0e14;
+    color: #f8fafc;
+    touch-action: none;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-text-shadow {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.65);
+}
+
+.hud-stroke {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.75);
+}
+
+/* Custom subtle scrollbars for Vault / Armory grids */
+.game-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.game-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.game-scroll::-webkit-scrollbar-thumb {
+  background: rgba(245, 158, 11, 0.45);
+  border-radius: 3px;
+}
+
+.game-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.75);
+}
+
+.title-scene {
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:5vh 7vw;
+  color:#fffaf0;
+  background:linear-gradient(90deg,rgba(7,16,22,.82),rgba(13,22,28,.42) 32%,transparent 65%),
+             linear-gradient(0deg,rgba(13,12,11,.74),transparent 24%);
+}
+.title-wordmark {
+  width: max-content;
+  font: 1000 min(18vh,14vw)/.81 Impact, 'Arial Black', sans-serif;
+  letter-spacing:-.055em;
+  transform:skewX(-9deg) scaleX(.87);
+  transform-origin:left bottom;
+  filter:drop-shadow(2px 5px 14px #0005);
+}
+.title-wordmark span {
+  color:#ffb52f;
+  letter-spacing:.01em;
+}
+.title-edition {
+  margin: 2.5vh 0 5vh .35vw;
+  font: 700 min(2.4vh,2vw)/1 var(--font-display);
+  text-transform:uppercase;
+  letter-spacing:.38em;
+}
+.title-enter {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:2em;
+  color:#191712;
+  background:linear-gradient(115deg,#ffca55,#f7991c);
+  clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);
+  padding:.9em 2em;
+  font: 800 min(2.6vh,2.4vw)/1 var(--font-display);
+  letter-spacing:.11em;
+  text-transform:uppercase;
+}
+@media(max-aspect-ratio:11/10) {
+  .title-scene {
+    align-items:center;
+    padding:3vh 0;
+    background:linear-gradient(0deg,#0a1019ed,transparent 42%);
+  }
+  .title-scene main {margin-top:auto;margin-bottom:3vh;text-align:center}
+  .title-wordmark {font-size:min(14vw,10vh);transform-origin:center;margin:auto;}
+  .title-wordmark br { display:none }
+  .title-wordmark span { margin-left:.13em }
+  .title-edition {font-size:min(3vw,1.8vh);margin:1.5vh auto 2.4vh;}
+  .title-enter {font-size:min(4vw,2.3vh);margin:auto}
+  .title-scene footer {gap:4vw;font-size:9px}
+}
+:root{--amber:#ffc154;--ice:#88edff;--panel:#0c141ee6;--font-display:"Bahnschrift","Arial Narrow",Arial,sans-serif;--font-sans:"Segoe UI",system-ui,sans-serif}
+.basecamp{position:fixed;inset:0;pointer-events:none;display:flex;justify-content:space-between;flex-direction:column;padding:3.8vh 3.3vw; background:linear-gradient(#030b16ad,transparent 19%,transparent 69%,#040910cb),linear-gradient(90deg,#040d1999,transparent 35%,transparent 75%,#07131c4a);font:700 clamp(12px,1.2vw,18px)/1.25 var(--font-display);text-transform:uppercase;letter-spacing:.06em}
+.basecamp button{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:.72em;transition:.16s;text-transform:inherit;text-align:left}
+.basecamp button:hover{color:var(--amber);filter:brightness(1.19);transform:translateY(-1px)}
+.basecamp button:active{transform:scale(.97)}
+.basecamp button:disabled{opacity:.52}
+.basecamp header,.basecamp footer,.status,.teams{display:flex;align-items:center;justify-content:space-between}
+.basecamp small{display:block;font:700 .65em/1.4 var(--font-sans);letter-spacing:.14em;color:var(--ice);margin: .35em 0}
+.insignia{display:grid;place-items:center;color:var(--amber);border:1px solid #ffc154a8;background:#141c23dd;width:3.2em;height:3.2em;clip-path:polygon(0 0,100% 0,100% 80%,50% 100%,0 80%)}
+.level-line{height:3px;background:#ffffff4a;width:100%}.level-line div{height:100%;background:var(--amber)}
+.status,.crew{font-size:.84em;gap:.5em}
+.status button,.crew>button,.basecamp aside{background:var(--panel);border-top:1px solid #ffffff35;min-height:3em;padding:.65em 1.15em}
+.crew{position:absolute;top:16vh;right:3.3vw;display:grid;z-index:3}
+.crew>button{justify-content:space-between}.crew>button:first-child{color:var(--ice);border-left:2px solid}
+.basecamp nav{position:absolute;left:3.3vw;top:45%;transform:translateY(-50%);display:grid;gap:.4em}
+.basecamp nav>button{background:linear-gradient(99deg,#08121df5, #091522c2 73%,transparent);border-left:2px solid #b4dceb66;min-height:min(6vh,64px);padding: .7em 1.1em;min-width:12em;font-style:italic}
+.basecamp nav>button:hover{border-color:var(--amber);padding-left:1.4em}.basecamp nav svg{color:var(--amber)}
+.basecamp b{background:var(--amber);color:#181410;padding:.1em .44em;font-size:.73em}
+.basecamp aside{position:absolute;z-index:6;pointer-events:auto;max-height:49vh;overflow-y:auto;min-width:max-content;touch-action:pan-y}
+.basecamp nav aside{left:96%;bottom:0}.crew aside{top:103%;right:0}
+.basecamp aside button{justify-content:space-between;width:100%;padding:.72em .25em;font-size:13px;border-bottom:1px solid #fff2}
+.basecamp footer{align-items:flex-end}
+.basecamp .operator{display:block;text-shadow:0 2px 10px #0009}
+.operator strong{font:italic 1000 clamp(27px,4vw,70px)/1 Impact,"Arial Black",sans-serif;display:block}
+.operator span{display:block;letter-spacing:.16em;font-size:.74em;margin-top:.5em;color:var(--amber)}
+.deploy{width:clamp(250px,23vw,420px);display:grid;gap:5px}
+.teams{gap:3px}.teams button{flex:1;justify-content:center;background:var(--panel);font-size:.76em;letter-spacing:.08em;padding:.85em .45em}
+.teams button[aria-pressed=true]{color:var(--amber);box-shadow:inset 0 -2px}
+.map-select{padding:.86em 1.3em;justify-content:space-between;background:linear-gradient(110deg,#0b131beb,#172532ef);border-left:3px solid var(--ice)}.map-select strong{font-size:1.26em;font-style:italic}
+.launch{justify-content:space-between;background:linear-gradient(115deg,#ffda77,#ffa816);color:#11161a!important;font:italic 1000 clamp(22px,2.4vw,46px)/1 var(--font-display);padding:.56em 1em;clip-path:polygon(0 0,100% 0,100% 74%,94% 100%,0 100%)}
+@media(max-height:540px),(max-width:720px){.basecamp{font-size:11px}.basecamp nav>button{min-width:0;padding:.46em .78em}.deploy{width:186px;gap:3px}.basecamp .launch{padding:.25em .66em}.map-select{padding:.54em .82em}.crew{top:17vh}.teams button{padding:.57em}.operator strong{font-size:24px}.basecamp aside{max-height:52vh}.basecamp nav{top:47%}}
+@media(max-width:600px){.basecamp .operator,.status button:first-child{display:none}.basecamp footer{justify-content:center}.deploy{width:88%;grid-template-columns:1.4fr 1fr}.teams{grid-column:1/-1}.basecamp nav>button{font-size:0;padding:10px}.basecamp nav{top:39%}.crew{top:10vh}.crew>button{padding:.55em}.player-card strong{max-width:32vw;display:block;white-space:nowrap;overflow:hidden}}
+button{touch-action:manipulation}.game-scroll,.overflow-y-auto{touch-action:pan-y}
+.arena button{background:#ffc050;color:#121917;cursor:pointer;font-weight:800;padding:.6em 1.1em}
+.arena button:hover{background:#ffe19a}
+button:disabled{opacity:.55;cursor:not-allowed}
+
+.combat-hud {
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.radar {border-radius:12px; box-shadow: 0 4px 22px #0016264a;}
+.expanded-map {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  height:min(92dvh,94vw,870px); aspect-ratio:1; z-index:35;
+  box-shadow:0 0 0 100vmax #02101cd9, 0 0 30px #65e9ff54;
+}
+.bearing {font:700 11px/1.45 ui-monospace,monospace;background:#05101ebe;color:#d7faff;
+  padding:3px 14px;border-radius:2px;letter-spacing:.1em;white-space:nowrap;}
+.performance-data {background:#07131ed9;color:#a6f2d8;font:10px/1.5 monospace;max-width:44vw;white-space:pre-wrap;text-align:center;padding:2px 5px;}
+.threat-arc {position:absolute;top:50%;left:50%;width:clamp(110px,22vh,205px);aspect-ratio:1;
+ border-radius:100%;border:5px solid transparent;border-top-color:#ff463d;filter:drop-shadow(0 2px 6px #f40000);}
+.reload-track {position:absolute;top:56%;left:50%;transform:translateX(-50%);width:84px;background:#000c;height:4px;}
+.reload-track div {background:#ffc764;height:100%;transition:width .08s linear}
+@media(max-height:540px){
+ .radar:not(.expanded-map){width:68px;height:68px;}
+ .combat-hud .bottom-28 {bottom:17%;}
+ .combat-hud .bottom-44 {bottom:calc(17% + 63px);}
+ .combat-hud .bottom-56 {bottom:29%;}
+ .combat-hud .bottom-36 {bottom:33%;}
+ .combat-hud .bottom-24 {bottom:21%;}
+ .combat-hud .bottom-0.inset-x-0 {padding:5px;gap:3px;flex-wrap:nowrap}
+ .combat-hud .bottom-0.inset-x-0 button {min-width:0;max-width:12vw;padding:6px 4px}
+ .combat-hud .bottom-0.inset-x-0 .max-w-\[270px\] {max-width:28vw;min-width:125px}
+ .combat-hud .bottom-0.inset-x-0 .max-w-\[270px\] span {font-size:9px}
+ .combat-hud .performance-data {max-width:35vw;font-size:9px}
+}

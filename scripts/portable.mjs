@@ -1,0 +1,26 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const read = file => fs.readFileSync(file, 'utf8');
+const embed = (file, type) => 'data:'+type+';base64,'+fs.readFileSync('dist/'+file).toString('base64');
+const page = read('dist/index.html');
+const js = page.match(/src="\/(assets\/[^"]+\.js)"/)[1];
+const css = page.match(/href="\/(assets\/[^"]+\.css)"/)[1];
+const models = Object.fromEntries(['studio','field'].map(quality=>[quality,embed('assets/characters/phantom-'+quality+'.glb','model/gltf-binary')]));
+const code = read('dist/'+js).replaceAll('/oasis.png',embed('oasis.png','image/png')).replaceAll('/terrain.png',embed('terrain.png','image/png'));
+const config = 'window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';';
+const result = page.replace(/<link rel="stylesheet"[^>]*>/,()=>'<style>'+read('dist/'+css)+'</style>')
+  .replace(/<script type="module"[^>]*><\/script>/,()=>'<script type="module">'+config+code.replace(/<\/script/gi,'<\\/script')+'</script>');
+assert.ok(!/(?:src|href)="\/assets\//.test(result));
+assert.ok(!result.includes('/oasis.png') && !result.includes('/terrain.png'));
+assert.equal(result.match(/data:model\/gltf-binary;base64,/g).length,2);
+for(const model of Object.values(models)){
+  const bytes=Buffer.from(model.split(',')[1],'base64');
+  assert.equal(bytes.readUInt32LE(8),bytes.length);
+}
+assert.equal(result.match(/<script type="module">/g).length,1);
+assert.equal(result.match(/<\/script>/gi).length,1);
+if(!code.includes('import.meta'))new vm.Script(config+code);
+fs.mkdirSync('release',{recursive:true});
+fs.writeFileSync('release/Apex-Fire.html',result);
+console.log('Portable game saved with local textures, both operator models, and inline code.',Buffer.byteLength(result),'bytes');

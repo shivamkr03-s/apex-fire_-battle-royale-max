@@ -1,0 +1,1073 @@
+import { coastSites, coastRadius } from '../game/three/coast';
+import { keyLabel } from '../game/controls';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Backpack,
+  Crosshair,
+  Heart,
+  Move,
+  Pause,
+  PlusSquare,
+  RotateCcw,
+  Shield,
+  ShoppingCart,
+  Skull,
+  Sparkles,
+  Trophy,
+  Zap,
+  X,
+} from 'lucide-react';
+import { WEAPONS } from '../game/catalog';
+import { isInsideSafeZone, type LootRarity } from '../game/rules';
+import type { HudControlKey, HudLayoutConfig, SettingsState } from '../game/types';
+import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
+
+interface CombatHUDProps {
+  hud: CombatHudSnapshot;
+  engineRef: React.MutableRefObject<CombatEngine | null>;
+  settings: SettingsState;
+  onUpdateSettings: (next: SettingsState) => void;
+  defaultHudLayout: HudLayoutConfig;
+  isPaused: boolean;
+  onTogglePause: () => void;
+  onReturnLobby: () => void;
+  onPlayAgain: () => void;
+}
+
+const RARITY_STYLES: Record<LootRarity, string> = {
+  common: 'border-slate-500 text-slate-200',
+  rare: 'border-cyan-400 text-cyan-300',
+  epic: 'border-purple-400 text-purple-300',
+  mythic: 'border-amber-400 text-amber-300',
+};
+
+export const CombatHUD: React.FC<CombatHUDProps> = ({
+  hud,
+  engineRef,
+  settings,
+  onUpdateSettings,
+  defaultHudLayout,
+  isPaused,
+  onTogglePause,
+  onReturnLobby,
+  onPlayAgain,
+}) => {
+  const isTouchDevice =
+    typeof window !== 'undefined' &&
+    ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 860);
+  const showTouchControls =
+    settings.controlScheme === 'touch' || (settings.controlScheme === 'auto' && isTouchDevice);
+
+  const [mapOpen, setMapOpen] = useState(false);
+  const label = (code:string)=>keyLabel(settings.bindings,code);
+  const [backpackOpen, setBackpackOpen] = useState(false);
+  const [layoutEditMode, setLayoutEditMode] = useState(false);
+  const [selectedControl, setSelectedControl] = useState<HudControlKey>('fire');
+
+  const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
+  const joyOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const lookOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const dragControlRef = useRef<{ key: HudControlKey; startX: number; startY: number; origDx: number; origDy: number } | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isPaused || e.repeat || hud.phase === 'match_end' || hud.phase === 'buy') return;
+      const code = settings.bindings?.[e.code] ?? e.code;
+      if (code === 'Escape' && (mapOpen || backpackOpen || layoutEditMode)) {
+        e.stopImmediatePropagation();
+        setMapOpen(false); setBackpackOpen(false); setLayoutEditMode(false);
+      }
+      if (code === 'Tab' || code === 'KeyB' || code === 'KeyM') {
+        e.preventDefault();
+        setLayoutEditMode(false);
+        setBackpackOpen(code !== 'KeyM' && !backpackOpen);
+        setMapOpen(code === 'KeyM' && !mapOpen);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [isPaused, hud.phase, settings.bindings, mapOpen, backpackOpen, layoutEditMode]);
+
+  useEffect(()=>{
+    const open = backpackOpen || mapOpen || layoutEditMode;
+    engineRef.current?.setOverlay(open);
+    if (open || isPaused) {
+      lookOriginRef.current = null;
+      joyOriginRef.current = null;
+      setJoyOffset({x:0,y:0});
+    }
+    if (hud.phase === 'match_end' || hud.phase === 'buy') {
+      setBackpackOpen(false); setMapOpen(false); setLayoutEditMode(false);
+    }
+  },[engineRef,backpackOpen,mapOpen,layoutEditMode,isPaused,hud.phase]);
+
+  const handleJoyStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (layoutEditMode) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    joyOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  };
+
+  const handleJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (layoutEditMode || !joyOriginRef.current) return;
+    const dx = e.clientX - joyOriginRef.current.x;
+    const dy = e.clientY - joyOriginRef.current.y;
+    const maxR = 40;
+    const dist = Math.hypot(dx, dy);
+    const clamped = dist > maxR ? maxR / dist : 1;
+    const nx = (dx * clamped) / maxR;
+    const ny = (dy * clamped) / maxR;
+    setJoyOffset({ x: dx * clamped, y: dy * clamped });
+    engineRef.current?.setTouchMove(nx, ny);
+  };
+
+  const handleJoyEnd = () => {
+    joyOriginRef.current = null;
+    setJoyOffset({ x: 0, y: 0 });
+    engineRef.current?.setTouchMove(0, 0);
+  };
+
+  // Drag-to-reposition controls in HUD Layout Editor
+  const startLayoutDrag = (key: HudControlKey, e: React.PointerEvent<HTMLElement>) => {
+    if (!layoutEditMode) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setSelectedControl(key);
+    const cur = settings.hudLayout[key];
+    dragControlRef.current = {
+      key,
+      startX: e.clientX,
+      startY: e.clientY,
+      origDx: cur.dx,
+      origDy: cur.dy,
+    };
+  };
+
+  const moveLayoutDrag = (e: React.PointerEvent<HTMLElement>) => {
+    if (!layoutEditMode || !dragControlRef.current) return;
+    const d = dragControlRef.current;
+    const dx = Math.max(-180, Math.min(180, d.origDx + (e.clientX - d.startX)));
+    const dy = Math.max(-220, Math.min(120, d.origDy + (e.clientY - d.startY)));
+    onUpdateSettings({
+      ...settings,
+      hudLayout: {
+        ...settings.hudLayout,
+        [d.key]: { ...settings.hudLayout[d.key], dx, dy },
+      },
+    });
+  };
+
+  const endLayoutDrag = () => {
+    dragControlRef.current = null;
+  };
+
+  const controlStyle = (key: HudControlKey): React.CSSProperties => {
+    const cfg = settings.hudLayout[key] || { dx: 0, dy: 0, scale: 1 };
+    return {
+      opacity: layoutEditMode ? 1 : (settings.opacity ?? 1),
+      touchAction: "none",
+      transform: `translate(${cfg.dx}px, ${cfg.dy}px) scale(${cfg.scale})`,
+    };
+  };
+
+  // Minimap coordinate mapping (island-centered in BR so full plane path + both zone rings show clearly, player-centered in CS)
+  const big = hud.mapId === 'ember_coast';
+  const isBr = hud.mode.startsWith('br_') || big || hud.mapId === 'emerald_island';
+  const heading = (Math.round(180 - hud.playerPos.yaw*180/Math.PI)%360+360)%360;
+  const brScale = big ? 43 / coastRadius : .32;
+  const csScale = 0.85;
+  const toRadar = (wx: number, wz: number) =>
+    isBr
+      ? { x: 48 + wx * brScale, y: 48 + wz * brScale }
+      : { x: 48 + (wx - hud.playerPos.x) * csScale, y: 48 + (wz - hud.playerPos.z) * csScale };
+
+  const playerRadar = toRadar(hud.playerPos.x, hud.playerPos.z);
+  const outsideZone =
+    hud.mode.startsWith('br_') &&
+    hud.phase === 'active' &&
+    !isInsideSafeZone(hud.playerPos.x, hud.playerPos.z, hud.safeZone);
+
+  const inDropPhase = hud.phase === 'plane' || hud.phase === 'freefall' || hud.phase === 'parachuting';
+
+  return (
+    <div className="combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden">
+      {/* Touch Camera Look Zone (Right half behind buttons) */}
+      {showTouchControls && !layoutEditMode && !backpackOpen && !mapOpen && !isPaused && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting') && (
+        <div
+          className="absolute inset-y-0 right-0 w-1/2 pointer-events-auto touch-none"
+          onLostPointerCapture={()=>{lookOriginRef.current=null;}}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            lookOriginRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onPointerMove={(e) => {
+            if (!lookOriginRef.current) return;
+            const dx = e.clientX - lookOriginRef.current.x;
+            const dy = e.clientY - lookOriginRef.current.y;
+            lookOriginRef.current = { x: e.clientX, y: e.clientY };
+            engineRef.current?.setTouchLook(dx, dy);
+          }}
+          onPointerUp={() => {
+            lookOriginRef.current = null;
+          }}
+        />
+      )}
+
+      {hud.damageBearing!==undefined && <div className="threat-arc" style={{transform:'translate(-50%,-50%) rotate('+hud.damageBearing+'rad)'}}/>}
+      {hud.isReloading && <div className="reload-track"><div style={{width:Math.min(100,100*hud.reloadProgress)+'%'}}/></div>}
+      {/* TOP HUD BAR */}
+      <div className="flex items-start justify-between p-2 sm:p-3 gap-1.5 sm:gap-2">
+        {/* Top-Left Minimap, Safe Zone Timer & Teammates */}
+        <div className="flex flex-col gap-1 shrink-0">
+          <button type="button" aria-label="Tactical map" aria-expanded={mapOpen} title={'Tactical map ['+label('KeyM')+']'}
+            onClick={()=>{setBackpackOpen(false);setLayoutEditMode(false);setMapOpen(!mapOpen);}}
+            className={'radar pointer-events-auto cursor-pointer bg-slate-950/90 border border-cyan-100/50 overflow-hidden '+(mapOpen ? 'expanded-map' : 'relative w-20 h-20 sm:w-32 sm:h-32')}>
+            <svg viewBox="0 0 96 96" className="w-full h-full">
+              <rect x="0" y="0" width="96" height="96" fill="#0c4a6e" />
+              {isBr && <circle cx="48" cy="48" r={(big ? coastRadius : 134) * brScale} fill="#1e3a2f" stroke="#eab308" strokeWidth="0.8" />}
+              {(!isBr || hud.mode==='training') && <circle cx="48" cy="48" r="46" fill="#0f172a" stroke="#334155" strokeWidth="1" />}
+
+              {big && <>
+                <path d="M48 5V91M5 48H91" fill="none" stroke="#a4bab1" strokeWidth=".32" opacity=".52" />
+                {coastSites.map(([name,x,z],i)=>{
+                  const pt=toRadar(x,z);
+                  return <g key={name}>
+                    <line x1={48} y1={pt.y} x2={pt.x} y2={pt.y} stroke="#90a79a" strokeWidth=".18"/>
+                    <rect x={pt.x-.8} y={pt.y-.8} width="1.6" height="1.6" fill="#e0f2ee" opacity=".8"/>
+                    {mapOpen && <text x={Math.max(13,Math.min(83,pt.x))} y={pt.y+(i===7?-2:3.1)} textAnchor="middle" fontWeight="700" fontSize="1.75" fill="white" stroke="#0f172a" strokeWidth=".65" paintOrder="stroke">{name}</text>}
+                  </g>
+                })}
+              </>}
+              {mapOpen && <text x="48" y="3.3" textAnchor="middle" fill="#fff" fontSize="2.4">N</text>}
+              {/* Airplane Flight Path */}
+              {hud.planePath && (
+                <>
+                  <line
+                    x1={toRadar(hud.planePath.startX, hud.planePath.startZ).x}
+                    y1={toRadar(hud.planePath.startX, hud.planePath.startZ).y}
+                    x2={toRadar(hud.planePath.endX, hud.planePath.endZ).x}
+                    y2={toRadar(hud.planePath.endX, hud.planePath.endZ).y}
+                    stroke="#f8fafc"
+                    strokeOpacity="0.55"
+                    strokeWidth="1"
+                    strokeDasharray="2.5 2"
+                  />
+                  {hud.planeProgress < 1.05 && (
+                    <circle
+                      cx={
+                        toRadar(
+                          hud.planePath.startX + (hud.planePath.endX - hud.planePath.startX) * Math.min(1, hud.planeProgress),
+                          hud.planePath.startZ + (hud.planePath.endZ - hud.planePath.startZ) * Math.min(1, hud.planeProgress),
+                        ).x
+                      }
+                      cy={
+                        toRadar(
+                          hud.planePath.startX + (hud.planePath.endX - hud.planePath.startX) * Math.min(1, hud.planeProgress),
+                          hud.planePath.startZ + (hud.planePath.endZ - hud.planePath.startZ) * Math.min(1, hud.planeProgress),
+                        ).y
+                      }
+                      r="2.8"
+                      fill="#facc15"
+                    />
+                  )}
+                </>
+              )}
+
+              {/* Current Safe Zone (Cyan) & Next Shrinking Safe Zone (Dashed Amber) */}
+              {hud.mode.startsWith('br_') && (
+                <>
+                  <circle
+                    cx={toRadar(hud.safeZone.centerX, hud.safeZone.centerZ).x}
+                    cy={toRadar(hud.safeZone.centerX, hud.safeZone.centerZ).y}
+                    r={Math.max(.3, hud.safeZone.currentRadius * brScale)}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="1.4"
+                  />
+                  <circle
+                    cx={toRadar(hud.safeZone.endCenterX, hud.safeZone.endCenterZ).x}
+                    cy={toRadar(hud.safeZone.endCenterX, hud.safeZone.endCenterZ).y}
+                    r={Math.max(.3, hud.safeZone.targetRadius * brScale)}
+                    fill="none"
+                    stroke="#facc15"
+                    strokeWidth="1.1"
+                    strokeDasharray="2 1.8"
+                  />
+                </>
+              )}
+
+              {hud.teammates.map((tm) => {
+                if (!tm.alive) return null;
+                const pt = toRadar(tm.x, tm.z);
+                return <circle key={tm.id} cx={pt.x} cy={pt.y} r="2.3" fill="#22d3ee" />;
+              })}
+
+              {!isBr &&
+                hud.enemiesMinimap.map((en, i) => {
+                  const pt = toRadar(en.x, en.z);
+                  if (pt.x < 4 || pt.x > 92 || pt.y < 4 || pt.y > 92) return null;
+                  return <circle key={i} cx={pt.x} cy={pt.y} r="2.3" fill="#ef4444" />;
+                })}
+
+              {/* Player directional indicator */}
+              <g transform={`translate(${playerRadar.x}, ${playerRadar.y}) rotate(${(-hud.playerPos.yaw * 180) / Math.PI + 180})`}>
+                <polygon points="0,-4 3.2,3.2 -3.2,3.2" fill="#facc15" stroke="#0f172a" strokeWidth="0.6" />
+              </g>
+            </svg>
+            <div className="absolute bottom-0.5 right-1 text-[9px] font-mono text-amber-300 bg-slate-950/75 px-1">
+              {mapOpen ? 'CLOSE ×' : hud.mode.startsWith('br_') ? `ZONE ${hud.safeZone.phase}` : 'RADAR'}
+            </div>
+          </button>
+
+          {hud.mode.startsWith('br_') && (
+            <div
+              className={`px-2 py-1 border text-[10px] font-mono font-bold tabular-nums ${
+                outsideZone
+                  ? 'bg-red-950/90 border-red-400 text-red-200'
+                  : 'bg-slate-950/88 border-slate-700 text-cyan-300'
+              }`}
+            >
+              {outsideZone
+                ? `OUTSIDE ZONE · -${hud.safeZone.damagePerSecond}/s`
+                : hud.safeZone.shrinking
+                  ? `SHRINKING · PHASE ${hud.safeZone.phase}`
+                  : `ZONE IN ${Math.ceil(hud.safeZone.waitTimer)}s`}
+            </div>
+          )}
+
+          {/* Teammate Status Stack */}
+          {hud.teammates.length > 0 && (
+            <div className="hidden sm:flex flex-col gap-1 w-44">
+              {hud.teammates.map((tm) => (
+                <div key={tm.id} className="bg-slate-950/80 border border-slate-800 px-2 py-1">
+                  <div className="flex justify-between text-[10px] text-white font-semibold">
+                    <span className="truncate">{tm.name} · {Math.round(Math.hypot(hud.playerPos.x-tm.x,hud.playerPos.z-tm.z))}m</span>
+                    <span className="font-mono text-cyan-300 tabular-nums">
+                      {!tm.alive ? 'DEAD' : tm.knocked ? 'KNOCKED' : `${tm.hp}`}
+                    </span>
+                  </div>
+                  <div className="h-1 bg-slate-800 mt-0.5">
+                    <div
+                      className={`h-full ${tm.knocked ? 'bg-red-500' : 'bg-cyan-400'}`}
+                      style={{ width: `${Math.max(0, (tm.hp / tm.maxHp) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Top-Center Score / Alive Counter + Banner */}
+        <div className="flex flex-col items-center gap-1 min-w-0">
+          <div className="bg-slate-950/90 border border-amber-500/60 px-2 sm:px-4 py-1 sm:py-1.5 flex items-center gap-2 sm:gap-4">
+            {hud.mode.startsWith('br_') || hud.mode === 'training' ? (
+              <>
+                <div className="text-center">
+                  <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">ALIVE</div>
+                  <div className="font-display font-bold text-xs sm:text-base text-amber-400 tabular-nums">
+                    {hud.aliveCount}/{hud.totalCount}
+                  </div>
+                </div>
+                <div className="text-center">
+                  <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">KILLS</div>
+                  <div className="font-display font-bold text-xs sm:text-base text-red-400 tabular-nums">{hud.kills}</div>
+                </div>
+                {inDropPhase && (
+                  <div className="text-center">
+                    <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">ALT</div>
+                    <div className="font-display font-bold text-xs sm:text-base text-cyan-300 tabular-nums">{hud.altitude}m</div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="font-display font-bold text-sm sm:text-lg text-cyan-400 tabular-nums">{hud.scoreA}</div>
+                <div className="text-center leading-tight">
+                  <div className="text-[9px] sm:text-[10px] font-mono text-amber-300">R{hud.round}</div>
+                  <div className="font-mono font-bold text-xs sm:text-sm text-white tabular-nums">{hud.roundTimer}s</div>
+                </div>
+                <div className="font-display font-bold text-sm sm:text-lg text-rose-400 tabular-nums">{hud.scoreB}</div>
+              </>
+            )}
+          </div>
+
+          <div className="bearing">{['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]} · {String(heading).padStart(3,'0')}°</div>
+          {settings.telemetry && <output className="performance-data">{hud.telemetry}</output>}
+          {hud.bannerText && !backpackOpen && !layoutEditMode && (
+            <div className="mt-1 px-3 sm:px-5 py-1 sm:py-1.5 bg-amber-500 text-slate-950 font-display font-bold text-[11px] sm:text-sm tracking-wider sm:tracking-widest uppercase border border-amber-200 shadow-lg text-center max-w-[230px] sm:max-w-none">
+              {hud.bannerText}
+            </div>
+          )}
+        </div>
+
+        {/* Top-Right Auto-Fire, HUD Editor, Kill Feed & Pause */}
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ ...settings, autoFire: !settings.autoFire })}
+              title="Toggle Auto-Fire"
+              className={`px-1.5 sm:px-2 py-1.5 text-[9px] sm:text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
+                hud.autoFire
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                  : 'bg-slate-950/90 text-slate-300 border-slate-700 hover:bg-slate-800'
+              }`}
+            >
+              <span className="sm:hidden">{hud.autoFire ? 'A:ON' : 'A:OFF'}</span>
+              <span className="hidden sm:inline">AUTO {hud.autoFire ? 'ON' : 'OFF'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutEditMode((v) => !v)}
+              aria-label="Customize HUD Layout"
+              title="Customize HUD Layout"
+              className={`p-1.5 sm:p-2 border cursor-pointer ${
+                layoutEditMode
+                  ? 'bg-amber-500 text-slate-950 border-amber-300'
+                  : 'bg-slate-950/90 hover:bg-slate-800 border-slate-600 text-white'
+              }`}
+            >
+              <Move className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onTogglePause}
+              aria-label="Pause Game"
+              className="p-1.5 sm:p-2 bg-slate-950/90 hover:bg-slate-800 border border-slate-600 text-white cursor-pointer"
+            >
+              <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+          </div>
+
+          <div className="hidden sm:flex items-center gap-1.5 bg-slate-950/85 border border-slate-700 px-2.5 py-1 text-xs font-mono text-white tabular-nums">
+            <Skull className="w-3.5 h-3.5 text-red-400" /> {hud.kills} · {hud.damageDealt} DMG
+          </div>
+
+          <div className="flex flex-col items-end gap-1">
+            {hud.killFeed.map((kf) => (
+              <div
+                key={kf.id}
+                className="bg-slate-950/85 border-r-2 border-amber-400 px-2.5 py-1 text-[11px] font-semibold text-white flex items-center gap-1.5"
+              >
+                <span className={kf.killerTeam === 'A' ? 'text-cyan-300' : 'text-rose-400'}>{kf.killer}</span>
+                <span className="text-[10px] font-mono text-amber-400">
+                  [{kf.weaponName}
+                  {kf.isHeadshot ? ' HS' : ''}]
+                </span>
+                <span className="text-slate-300">{kf.victim}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* CENTER CROSSHAIR & FLOATING DAMAGE POPUPS */}
+      {hud.phase === 'active' && !isPaused && !backpackOpen && !layoutEditMode && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className={`relative flex items-center justify-center transition-all ${hud.isAiming ? 'w-5 h-5' : 'w-8 h-8'}`}>
+            <span className="w-1.5 h-1.5 bg-amber-400 rounded-full" />
+            <span className="absolute top-0 w-0.5 h-2 bg-white/90" />
+            <span className="absolute bottom-0 w-0.5 h-2 bg-white/90" />
+            <span className="absolute left-0 h-0.5 w-2 bg-white/90" />
+            <span className="absolute right-0 h-0.5 w-2 bg-white/90" />
+          </div>
+        </div>
+      )}
+
+      {hud.damagePopups.map((dp) => (
+        <div
+          key={dp.id}
+          className={`absolute font-display font-bold pointer-events-none hud-stroke tabular-nums ${
+            dp.isHeadshot ? 'text-red-500 text-2xl' : 'text-amber-300 text-lg'
+          }`}
+          style={{
+            left: `${Math.max(10, Math.min(90, dp.screenX))}%`,
+            top: `${Math.max(10, Math.min(85, dp.screenY))}%`,
+            transform: 'translate(-50%, -50%)',
+          }}
+        >
+          {dp.value}
+          {dp.isHeadshot ? '!' : ''}
+        </div>
+      ))}
+
+      {/* PLANE / FREEFALL JUMP & DEPLOY CHUTE BUTTON */}
+      {(hud.phase === 'plane' || hud.phase === 'freefall') && !isPaused && !backpackOpen && !layoutEditMode && (
+        <div className="absolute bottom-56 sm:bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => (hud.phase === 'plane' ? engineRef.current?.triggerJump() : engineRef.current?.deployParachute())}
+            className="px-5 sm:px-7 py-2.5 sm:py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-display font-bold text-xs sm:text-base tracking-widest border-2 border-amber-200 shadow-xl cursor-pointer whitespace-nowrap"
+          >
+            {!showTouchControls && '['+label('Space')+'] '}{hud.phase === 'plane' ? 'JUMP FROM PLANE' : 'OPEN PARACHUTE'}
+          </button>
+        </div>
+      )}
+
+      {/* HEALING CHANNEL PROGRESS BAR */}
+      {hud.healChannel && (
+        <div className="absolute bottom-28 left-1/2 -translate-x-1/2 w-56 bg-slate-950/95 border border-emerald-400 p-2">
+          <div className="flex justify-between text-[10px] font-mono text-emerald-300 mb-1">
+            <span>APPLYING {hud.healChannel.kind.toUpperCase()}...</span>
+            <span>{Math.round(hud.healChannel.progress * 100)}%</span>
+          </div>
+          <div className="h-1.5 bg-slate-800">
+            <div className="h-full bg-emerald-400" style={{ width: `${hud.healChannel.progress * 100}%` }} />
+          </div>
+        </div>
+      )}
+
+      {/* VEHICLE TELEMETRY */}
+      {hud.inVehicle && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-slate-950/90 border border-cyan-500/60 px-4 py-1 flex items-center gap-4 text-xs font-mono">
+          <span className="text-amber-300 font-bold tabular-nums">{hud.vehicleSpeed} KM/H</span>
+          <span className="text-cyan-300 tabular-nums">HP {hud.vehicleHealth}</span><span>FUEL {hud.fuel}%</span>
+        </div>
+      )}
+
+      {/* INTERACTION PROMPT (VEHICLE / REVIVE / LOOT) */}
+      {!inDropPhase && !mapOpen && (hud.door || hud.nearbyVehicle || hud.inVehicle || hud.nearbyReviveName || hud.nearbyLoot) && (
+        <div className="absolute bottom-36 left-1/2 -translate-x-1/2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => engineRef.current?.triggerInteract()}
+            className={`px-5 py-2 font-display font-bold text-sm tracking-wider border cursor-pointer shadow-lg ${
+              hud.nearbyLoot && !hud.nearbyVehicle && !hud.inVehicle && !hud.nearbyReviveName
+                ? `bg-slate-950/95 ${RARITY_STYLES[hud.nearbyLoot.rarity]}`
+                : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-200'
+            }`}
+          >
+            {!showTouchControls && '['+label('KeyF')+'] '}
+            {hud.inVehicle ? 'EXIT VEHICLE' : hud.door ? hud.door.toUpperCase() :
+              hud.nearbyVehicle ? 'DRIVE VEHICLE' : hud.nearbyReviveName ? 'REVIVE '+hud.nearbyReviveName :
+              'PICK UP '+hud.nearbyLoot?.label.toUpperCase()}
+          </button>
+        </div>
+      )}
+
+      {/* BACKPACK INVENTORY DRAWER */}
+      {backpackOpen && !isPaused && (
+        <div className="fixed inset-x-4 top-20 bottom-24 max-w-2xl mx-auto z-30 bg-slate-950/95 border border-amber-500/70 flex flex-col pointer-events-auto shadow-2xl">
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
+            <div className="flex items-center gap-2 font-display font-bold text-base text-amber-400">
+              <Backpack className="w-4 h-4" /> TACTICAL BACKPACK ({hud.backpack.items.length}/{hud.backpack.maxSlots} SLOTS)
+            </div>
+            <button
+              type="button"
+              onClick={() => setBackpackOpen(false)}
+              className="p-1 bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto flex-1">
+            {/* Equipped Weapons & Attachments */}
+            <div className="flex flex-col gap-2">
+              <div className="text-[11px] font-mono text-slate-400 uppercase">EQUIPPED LOADOUT & ATTACHMENTS</div>
+              {hud.slots.map((s, idx) => (
+                <div key={idx} className="bg-slate-900 border border-slate-700 p-2.5">
+                  <div className="flex justify-between items-center">
+                    <span className="font-display font-bold text-xs text-white">
+                      [{idx + 1}] {s.name} · {s.skinName}
+                    </span>
+                    <span className="font-mono text-xs text-amber-300 tabular-nums">
+                      {s.category === 'melee' ? 'MELEE' : `${s.mag}/${s.maxMag} (${s.reserve})`}
+                    </span>
+                  </div>
+                  {s.category !== 'melee' && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {(['scope', 'mag', 'grip'] as const).map((slotKey) => (
+                        <span
+                          key={slotKey}
+                          className={`text-[10px] font-mono px-1.5 py-0.5 border ${
+                            s.attachments[slotKey]
+                              ? 'bg-cyan-950 border-cyan-500 text-cyan-300'
+                              : 'bg-slate-950 border-slate-800 text-slate-500'
+                          }`}
+                        >
+                          {slotKey.toUpperCase()}: {s.attachments[slotKey] ? s.attachments[slotKey] : 'NONE'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div className="bg-slate-900 border border-slate-800 p-2 text-xs font-mono text-slate-300 flex justify-between">
+                <span>VEST LV.{hud.vestLevel}</span>
+                <span>HELMET LV.{hud.helmetLevel}</span>
+                <span>BARRIER {hud.glooWalls}</span>
+              </div>
+            </div>
+
+            {/* Backpack Slots */}
+            <div className="flex flex-col gap-2">
+              <div className="text-[11px] font-mono text-slate-400 uppercase">BACKPACK ITEMS</div>
+              {hud.backpack.items.length === 0 ? (
+                <div className="bg-slate-900/60 border border-slate-800 p-4 text-xs text-slate-400 text-center">
+                  Backpack empty · Loot supplies across the island
+                </div>
+              ) : (
+                hud.backpack.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`bg-slate-900 border p-2 flex items-center justify-between gap-2 ${RARITY_STYLES[item.rarity]}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-xs truncate">
+                        {item.name} <span className="font-mono text-white">x{item.count}</span>
+                      </div>
+                      <div className="text-[10px] font-mono uppercase opacity-80">{item.rarity}</div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {(item.kind === 'bandage' || item.kind === 'medkit' || item.kind === 'attachment' || item.kind === 'weapon') && (
+                        <button
+                          type="button"
+                          onClick={() => engineRef.current?.useBackpackItem(item.id)}
+                          className="px-2 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-bold cursor-pointer"
+                        >
+                          USE
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => engineRef.current?.dropBackpackItem(item.id)}
+                        className="px-2 py-1 bg-slate-800 hover:bg-rose-700 text-slate-200 text-[10px] font-bold cursor-pointer"
+                      >
+                        DROP
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HUD LAYOUT CUSTOMIZER BAR */}
+      {layoutEditMode && (
+        <div className="fixed top-28 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:top-16 max-w-md mx-auto z-40 bg-slate-950/95 border border-amber-400 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3 pointer-events-auto shadow-xl">
+          <div className="font-display font-bold text-[11px] sm:text-xs text-amber-300">
+            DRAG BUTTONS · EDITING: {selectedControl.toUpperCase()}
+          </div>
+          <label className="flex items-center gap-2 text-[11px] font-mono text-white">
+            SIZE
+            <input
+              type="range"
+              min={0.7}
+              max={1.45}
+              step={0.05}
+              value={settings.hudLayout[selectedControl]?.scale ?? 1}
+              onChange={(e) =>
+                onUpdateSettings({
+                  ...settings,
+                  hudLayout: {
+                    ...settings.hudLayout,
+                    [selectedControl]: { ...settings.hudLayout[selectedControl], scale: Number(e.target.value) },
+                  },
+                })
+              }
+              className="w-20 sm:w-24 accent-amber-400"
+            />
+          </label>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ ...settings, hudLayout: defaultHudLayout })}
+              className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200 border border-slate-600 cursor-pointer"
+            >
+              RESET
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutEditMode(false)}
+              className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-display font-bold cursor-pointer"
+            >
+              SAVE HUD
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* BETWEEN-ROUND CLASH SQUAD BUY STORE */}
+      {hud.phase === 'buy' && !isPaused && (
+        <div className="fixed inset-x-4 top-20 bottom-28 max-w-4xl mx-auto z-30 bg-slate-950/95 border border-amber-500/70 flex flex-col pointer-events-auto shadow-2xl">
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
+            <div className="flex items-center gap-2 font-display font-bold text-base text-amber-400">
+              <ShoppingCart className="w-4 h-4" /> CLASH SQUAD ARMORY · ROUND {hud.round}
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="font-mono font-bold text-sm text-emerald-400 tabular-nums">
+                CS CASH: ${hud.csMoney}
+              </span>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.skipBuyPhase()}
+                className="px-4 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs cursor-pointer"
+              >
+                READY NOW
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {WEAPONS.filter((w) => w.price > 0)
+              .slice(0, 12)
+              .map((w) => {
+                const afford = hud.csMoney >= w.price;
+                const owned = hud.slots[0]?.id === w.id || hud.slots[1]?.id === w.id;
+                return (
+                  <button
+                    key={w.id}
+                    type="button"
+                    disabled={!afford || owned}
+                    onClick={() => engineRef.current?.buyCsItem('weapon', w.id)}
+                    className={`p-2.5 border text-left cursor-pointer ${
+                      owned
+                        ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300'
+                        : afford
+                          ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-white'
+                          : 'bg-slate-900/40 border-slate-800 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="font-display font-bold text-xs">{w.name}</div>
+                    <div className="text-[10px] text-amber-300 truncate">{w.skinName}</div>
+                    <div className="font-mono text-xs font-bold mt-1 tabular-nums">{owned ? 'EQUIPPED' : `$${w.price}`}</div>
+                  </button>
+                );
+              })}
+
+            <button
+              type="button"
+              disabled={hud.csMoney < 400}
+              onClick={() => engineRef.current?.buyCsItem('vest')}
+              className="p-2.5 bg-slate-900 hover:bg-slate-800 border border-cyan-600/60 text-left cursor-pointer"
+            >
+              <div className="font-display font-bold text-xs text-cyan-300">VEST & HELMET LV.3</div>
+              <div className="font-mono text-xs font-bold text-white mt-1">$400</div>
+            </button>
+            <button
+              type="button"
+              disabled={hud.csMoney < 300}
+              onClick={() => engineRef.current?.buyCsItem('gloo')}
+              className="p-2.5 bg-slate-900 hover:bg-slate-800 border border-sky-600/60 text-left cursor-pointer"
+            >
+              <div className="font-display font-bold text-xs text-sky-300">+2 BARRIER WALLS</div>
+              <div className="font-mono text-xs font-bold text-white mt-1">$300</div>
+            </button>
+            <button
+              type="button"
+              disabled={hud.csMoney < 200}
+              onClick={() => engineRef.current?.buyCsItem('medkit')}
+              className="p-2.5 bg-slate-900 hover:bg-slate-800 border border-emerald-600/60 text-left cursor-pointer"
+            >
+              <div className="font-display font-bold text-xs text-emerald-300">+2 MEDKITS</div>
+              <div className="font-mono text-xs font-bold text-white mt-1">$200</div>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM HUD: UTILITY + HP/ARMOR + WEAPON CARDS */}
+      <div className="absolute bottom-0 inset-x-0 p-2 sm:p-3 flex flex-wrap sm:flex-nowrap items-end justify-between gap-1.5 sm:gap-2">
+        {/* Bottom-Left Utility Buttons */}
+        <div className="order-2 sm:order-1 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => setBackpackOpen((v) => !v)}
+            aria-label="Open Backpack"
+            className={`px-2 sm:px-2.5 py-1.5 sm:py-2 border text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1 ${
+              backpackOpen
+                ? 'bg-amber-500 text-slate-950 border-amber-200'
+                : 'bg-slate-950/90 hover:bg-slate-800 border-amber-500/60 text-amber-300'
+            }`}
+          >
+            <Backpack className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">BAG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => engineRef.current?.triggerGlooWall()}
+            title={'Deploy Flux Wall ['+label('KeyQ')+']'}
+            className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-cyan-400/60 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
+          >
+            <Shield className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{hud.glooWalls}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => engineRef.current?.triggerMedkit()}
+            title={'Use Medkit ['+label('Digit4')+']'}
+            className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-emerald-400/60 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
+          >
+            <Heart className="w-3.5 h-3.5 text-emerald-400" />
+            <span>{hud.medkits}</span>
+          </button>
+
+          {hud.mode.startsWith('br_') && (
+            <button
+              type="button"
+              onClick={() => engineRef.current?.triggerBandage()}
+              title={'Use Bandage ['+label('KeyV')+']'}
+              className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-slate-500 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
+            >
+              <PlusSquare className="w-3.5 h-3.5 text-slate-300" />
+              <span>{hud.bandages}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            title={hud.skillName+' ['+label('KeyE')+']'} onClick={() => engineRef.current?.triggerSkill()}
+            className={`px-1.5 sm:px-2 py-1.5 sm:py-2 border text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1 ${
+              hud.skillActive
+                ? 'bg-amber-500 text-slate-950 border-amber-200'
+                : 'bg-slate-950/90 hover:bg-slate-800 border-amber-500/50 text-amber-300'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>{hud.skillCooldown > 0 ? `${hud.skillCooldown}s` : label('KeyE')}</span>
+          </button>
+        </div>
+
+        {/* Bottom-Center HP / EP / Armor Bars */}
+        <div className="order-1 basis-full sm:basis-auto sm:order-2 max-w-[270px] mx-auto w-full bg-slate-950/92 border border-slate-700 px-2 py-1 sm:py-1.5">
+          <div className="flex justify-between gap-2 text-[10px] sm:text-[11px] font-mono mb-1 tabular-nums whitespace-nowrap">
+            <span className="text-amber-300">EP {hud.ep}</span>
+            <span className="text-cyan-300">ARM {hud.armor}</span>
+            <span className="text-white font-bold">HP {hud.hp}</span>
+          </div>
+          <div className="h-1.5 bg-slate-800 mb-1">
+            <div className="h-full bg-amber-400" style={{ width: `${Math.min(100, (hud.ep / 200) * 100)}%` }} />
+          </div>
+          <div className="h-2 bg-slate-800">
+            <div
+              className={`h-full transition-all ${hud.isKnocked ? 'bg-red-600' : 'bg-slate-100'}`}
+              style={{ width: `${Math.max(0, (hud.hp / hud.maxHp) * 100)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Bottom-Right Weapon Slots & Ammo */}
+        <div className="order-3 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
+          {hud.slots.map((s, idx) => {
+            const active = hud.activeSlot === idx;
+            return (
+              <button
+                key={`${s.id}_${idx}`}
+                type="button"
+                onClick={() => engineRef.current?.switchWeaponSlot(idx as 0 | 1 | 2)}
+                className={`px-2 py-1.5 border text-left cursor-pointer ${
+                  active
+                    ? 'bg-slate-950/95 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.28)] min-w-[74px] sm:min-w-[88px]'
+                    : 'block bg-slate-950/88 border-slate-700 hover:bg-slate-900 max-w-[21vw] sm:min-w-[80px]'
+                }`}
+              >
+                <div className={`text-[10px] font-mono truncate ${active ? 'text-amber-300 font-bold' : 'text-slate-400'}`}>
+                  [{idx + 1}] {s.name}
+                </div>
+                <div className="font-mono font-bold text-xs text-white tabular-nums">
+                  {s.category === 'melee' ? 'MELEE' : hud.isReloading && active ? 'RELOAD...' : `${s.mag}/${s.reserve}`}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* TOUCH VIRTUAL CONTROLS & CUSTOM HUD LAYOUT */}
+      {(showTouchControls || layoutEditMode) && !isPaused && !mapOpen && !backpackOpen && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting' || layoutEditMode) && (
+        <>
+          {/* Left Virtual Joystick */}
+          <div
+            style={controlStyle('joystick')}
+            onPointerDown={(e) => {
+              if (layoutEditMode) startLayoutDrag('joystick', e);
+              else handleJoyStart(e);
+            }}
+            onPointerMove={(e) => {
+              if (layoutEditMode) moveLayoutDrag(e);
+              else handleJoyMove(e);
+            }}
+            onPointerUp={() => {
+              if (layoutEditMode) endLayoutDrag();
+              else handleJoyEnd();
+            }}
+            onPointerCancel={handleJoyEnd}
+            className={`absolute bottom-28 left-4 w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 bg-slate-950/40 pointer-events-auto flex items-center justify-center touch-none ${
+              layoutEditMode && selectedControl === 'joystick' ? 'border-amber-400' : 'border-white/30'
+            }`}
+          >
+            <div
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-amber-400/80 border-2 border-white"
+              style={{ transform: `translate(${joyOffset.x}px, ${joyOffset.y}px)` }}
+            />
+          </div>
+
+          {/* Right Action Buttons (Individually movable/scalable in HUD Layout Mode) */}
+          <button
+            type="button"
+            style={controlStyle('scope')}
+            onPointerDown={(e) => startLayoutDrag('scope', e)}
+            onPointerMove={moveLayoutDrag}
+            onPointerUp={endLayoutDrag}
+            onClick={() => !layoutEditMode && engineRef.current?.toggleAim()}
+            className={`absolute bottom-44 right-20 w-12 h-12 bg-slate-950/80 border text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+              layoutEditMode && selectedControl === 'scope' ? 'border-amber-400 text-amber-300' : 'border-cyan-400 text-cyan-300'
+            }`}
+          >
+            SCOPE
+          </button>
+
+          <button
+            type="button"
+            style={controlStyle('jump')}
+            onPointerDown={(e) => startLayoutDrag('jump', e)}
+            onPointerMove={moveLayoutDrag}
+            onPointerUp={endLayoutDrag}
+            onClick={() => !layoutEditMode && engineRef.current?.triggerJump()}
+            className={`absolute bottom-44 right-4 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+              layoutEditMode && selectedControl === 'jump' ? 'border-amber-400' : 'border-slate-400'
+            }`}
+          >
+            JUMP
+          </button>
+
+          <button
+            type="button"
+            style={controlStyle('crouch')}
+            onPointerDown={(e) => startLayoutDrag('crouch', e)}
+            onPointerMove={moveLayoutDrag}
+            onPointerUp={endLayoutDrag}
+            onClick={() => !layoutEditMode && engineRef.current?.triggerCrouch()}
+            className={`absolute bottom-28 right-36 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+              layoutEditMode && selectedControl === 'crouch' ? 'border-amber-400' : 'border-slate-400'
+            }`}
+          >
+            CROUCH
+          </button>
+
+          <button
+            type="button"
+            style={controlStyle('reload')}
+            onPointerDown={(e) => startLayoutDrag('reload', e)}
+            onPointerMove={moveLayoutDrag}
+            onPointerUp={endLayoutDrag}
+            onClick={() => !layoutEditMode && engineRef.current?.triggerReload()}
+            className={`absolute bottom-28 right-20 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+              layoutEditMode && selectedControl === 'reload' ? 'border-amber-400' : 'border-slate-400'
+            }`}
+          >
+            RELOAD
+          </button>
+
+          <button
+            type="button"
+            style={controlStyle('fire')}
+            onPointerDown={(e) => {
+              if (layoutEditMode) startLayoutDrag('fire', e);
+              else { e.currentTarget.setPointerCapture(e.pointerId); engineRef.current?.setTouchFire(true); }
+            }}
+            onPointerMove={moveLayoutDrag}
+            onPointerUp={() => {
+              if (layoutEditMode) endLayoutDrag();
+              else engineRef.current?.setTouchFire(false);
+            }}
+            onLostPointerCapture={() => engineRef.current?.setTouchFire(false)}
+            onPointerCancel={() => engineRef.current?.setTouchFire(false)}
+            className={`absolute bottom-28 right-4 w-14 h-14 bg-red-600/90 border-2 text-white font-display font-bold text-xs flex items-center justify-center pointer-events-auto ${
+              layoutEditMode && selectedControl === 'fire' ? 'border-amber-300' : 'border-white'
+            }`}
+          >
+            <Crosshair className="w-5 h-5" />
+          </button>
+        </>
+      )}
+
+      {/* PAUSE OVERLAY */}
+      {isPaused && hud.phase !== 'match_end' && (
+        <div className="fixed inset-0 z-40 bg-slate-950/85 flex items-center justify-center p-4 pointer-events-auto">
+          <div className="w-full max-w-sm max-h-[95dvh] overflow-y-auto bg-slate-900 border border-amber-500/60 p-6 flex flex-col gap-3 text-center">
+            <div className="font-display font-bold text-2xl text-amber-400 tracking-wider">MATCH PAUSED</div>
+            <p className="text-xs text-slate-300">
+              {label('Space')} Jump · {label('KeyR')} Reload · {label('Tab')} Bag · {label('KeyM')} Map · {label('Digit4')} Heal · {label('KeyQ')} Cover · {label('KeyE')} Skill · {label('KeyF')} Interact · {label('KeyX')} Shoulder
+            </p>
+            <button
+              type="button"
+              onClick={onTogglePause}
+              className="py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
+            >
+              RESUME MATCH
+            </button>
+            <button type="button" className="py-2 border border-cyan-300/60 text-cyan-200 cursor-pointer text-sm"
+              onClick={()=>engineRef.current?.saveFrame()}>Save scene as PNG · F8</button>
+            <button
+              type="button"
+              onClick={onReturnLobby}
+              className="py-3 bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-sm tracking-wider border border-slate-600 cursor-pointer"
+            >
+              RETURN TO LOBBY
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MATCH END / VICTORY SCREEN */}
+      {hud.phase === 'match_end' && (
+        <div className="fixed inset-0 z-40 bg-slate-950/90 flex items-center justify-center p-4 pointer-events-auto">
+          <div className="w-full max-w-md bg-slate-900 border-2 border-amber-400 p-6 text-center flex flex-col gap-4 shadow-2xl">
+            <div className="flex justify-center">
+              {hud.winnerTeam === 'A' ? (
+                <Trophy className="w-12 h-12 text-amber-400" />
+              ) : (
+                <Sparkles className="w-12 h-12 text-rose-400" />
+              )}
+            </div>
+            <div className="font-display font-bold text-4xl tracking-widest text-amber-400">
+              {hud.winnerTeam === 'A' ? 'VICTORY!' : 'MATCH OVER'}
+            </div>
+            <div className="grid grid-cols-3 gap-2 bg-slate-950 border border-slate-800 p-3">
+              <div>
+                <div className="text-[10px] font-mono text-slate-400">
+                  {hud.mode.startsWith('br_') ? 'RANK' : 'SCORE'}
+                </div>
+                <div className="font-display font-bold text-lg text-white tabular-nums">
+                  {hud.mode.startsWith('br_') ? `#${hud.winnerTeam === 'A' ? 1 : Math.min(hud.totalCount,hud.aliveCount + 1)}` : `${hud.scoreA} - ${hud.scoreB}`}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-mono text-slate-400">KILLS</div>
+                <div className="font-display font-bold text-lg text-red-400 tabular-nums">{hud.kills}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-mono text-slate-400">DAMAGE</div>
+                <div className="font-display font-bold text-lg text-cyan-300 tabular-nums">{hud.damageDealt}</div>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={onPlayAgain}
+                className="flex-1 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <RotateCcw className="w-4 h-4" /> PLAY AGAIN
+              </button>
+              <button
+                type="button"
+                onClick={onReturnLobby}
+                className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-sm tracking-wider border border-slate-600 cursor-pointer"
+              >
+                LOBBY
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

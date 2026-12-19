@@ -1,0 +1,6 @@
+{
+  "name": "Apex Fire: Battle Royale MAX",
+  "description": "Next-generation 3D tactical Battle Royale & Clash Squad experience with realistic articulated characters, Evo weapon armory, outfit vault, and live 3D arena combat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

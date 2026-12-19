@@ -1,0 +1,204 @@
+import React, { useState } from 'react';
+import { Award, CheckCircle2, Crown, Gift, Sparkles, X } from 'lucide-react';
+import type { PlayerProfileState } from '../game/types';
+
+interface StoreModalProps {
+  profile: PlayerProfileState;
+  initialTab?: 'store' | 'missions';
+  onClose: () => void;
+  onMembershipAction: (tier: 'weekly' | 'monthly' | 'gift_m500' | 'daily') => void;
+  onClaimMission: (missionId: string) => void;
+}
+
+export const StoreModal: React.FC<StoreModalProps> = ({
+  profile,
+  initialTab = 'store',
+  onClose,
+  onMembershipAction,
+  onClaimMission,
+}) => {
+  const [tab, setTab] = useState<'store' | 'missions'>(initialTab);
+  const daily=profile.daily===new Date().toDateString();
+  return (
+    <div className="fixed inset-4 md:inset-10 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl max-w-4xl mx-auto">
+      <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
+        <div className="flex items-center gap-3">
+          <Crown className="w-5 h-5 text-amber-400" />
+          <div className="font-display font-bold text-lg text-white tracking-wider">
+            PRIME STORE, MEMBERSHIP & FIELD PASS
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close Store"
+          className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="flex border-b border-slate-800 bg-slate-900/70">
+        <button
+          type="button"
+          onClick={() => setTab('store')}
+          className={`px-6 py-2.5 text-xs font-display font-bold tracking-wider border-b-2 cursor-pointer ${
+            tab === 'store' ? 'border-amber-400 text-amber-300 bg-slate-900' : 'border-transparent text-slate-400'
+          }`}
+        >
+          PRIME MEMBERSHIP & GIFTS
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('missions')}
+          className={`px-6 py-2.5 text-xs font-display font-bold tracking-wider border-b-2 cursor-pointer ${
+            tab === 'missions' ? 'border-amber-400 text-amber-300 bg-slate-900' : 'border-transparent text-slate-400'
+          }`}
+        >
+          DAILY MISSIONS & PASS
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4">
+        {tab === 'store' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Weekly & Monthly Membership Cards (matched to video!) */}
+            <div className="bg-slate-900 border border-amber-500/40 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono text-amber-400 uppercase">WEEKLY MEMBERSHIP</span>
+                  <span className="text-xs font-mono text-emerald-400 tabular-nums">
+                    ACTIVATED · {profile.weeklyDaysLeft}D LEFT
+                  </span>
+                </div>
+                <div className="font-display font-bold text-xl text-white mt-1">
+                  Weekly Prime Vault
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  Trade 1,000 local gold for 200 diamonds and seven membership days.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={profile.gold<1000} onClick={() => onMembershipAction('weekly')}
+                className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
+              >
+                EXTEND +7 DAYS (+200 ◆)
+              </button>
+            </div>
+
+            <div className="bg-slate-900 border border-cyan-500/40 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono text-cyan-400 uppercase">MONTHLY MEMBERSHIP</span>
+                  <span className="text-xs font-mono text-emerald-400 tabular-nums">
+                    ACTIVATED · {profile.monthlyDaysLeft}D LEFT
+                  </span>
+                </div>
+                <div className="font-display font-bold text-xl text-white mt-1">
+                  S-VIP Monthly Elite
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  Trade 4,500 local gold for 1,000 diamonds and 30 membership days.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={profile.gold<4500} onClick={() => onMembershipAction('monthly')}
+                className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
+              >
+                EXTEND +30 DAYS (+1,000 ◆)
+              </button>
+            </div>
+
+            {/* Prime Gift: M500 Seahorse */}
+            <div className="bg-slate-900 border border-sky-500/50 p-4 flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-mono bg-sky-950 text-sky-300 border border-sky-600 px-1.5 py-0.5">
+                    PRIME 8 EXCLUSIVE GIFT
+                  </span>
+                  <div className="font-display font-bold text-lg text-white mt-1.5">M500 — Seahorse Prime</div>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Scoped aquatic sidearm with 3.6x headshot multiplier and glowing cyan core.
+                  </p>
+                </div>
+                <Gift className="w-6 h-6 text-sky-400 shrink-0" />
+              </div>
+              <button
+                type="button"
+                disabled={profile.diamonds<2250} onClick={() => onMembershipAction('gift_m500')}
+                className="w-full py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
+              >
+                CLAIM / EQUIP FOR 2,250 ◆
+              </button>
+            </div>
+
+            {/* Luck Royale Quick Draw */}
+            <div className="bg-slate-900 border border-purple-500/50 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-purple-300 text-xs font-mono">
+                  <Sparkles className="w-4 h-4" /> DAILY SUPPLIES
+                </div>
+                <div className="font-display font-bold text-lg text-white mt-1">
+                  Field allowance
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  {daily?'Collected today. Come back tomorrow.':'Claim 500 gold once per day.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={daily} onClick={()=>onMembershipAction('daily')}
+                className="w-full py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-display font-bold text-sm tracking-wider cursor-pointer"
+              >
+                {daily?'COLLECTED':'CLAIM 500 GOLD'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {profile.missions.map((m) => {
+              const ready = !m.claimed && m.progress >= m.target;
+              return (
+                <div
+                  key={m.id}
+                  className="bg-slate-900 border border-slate-800 p-3.5 flex items-center justify-between gap-4"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="font-display font-bold text-sm text-white">{m.title}</div>
+                    <div className="text-xs text-amber-300 font-mono mt-0.5">
+                      Reward: +{m.rewardGold} Gold · +{m.rewardXp} XP ({m.progress}/{m.target})
+                    </div>
+                  </div>
+                  {m.claimed ? (
+                    <span className="flex items-center gap-1 text-xs font-mono text-emerald-400">
+                      <CheckCircle2 className="w-4 h-4" /> CLAIMED
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!ready}
+                      onClick={() => onClaimMission(m.id)}
+                      className={`px-4 py-2 text-xs font-display font-bold tracking-wider cursor-pointer border ${
+                        ready
+                          ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
+                          : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+                      }`}
+                    >
+                      {ready ? 'CLAIM' : 'IN PROGRESS'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <div className="mt-2 p-3 bg-slate-900/70 border border-slate-800 flex items-center gap-2 text-xs text-slate-300">
+              <Award className="w-4 h-4 text-amber-400" />
+              Complete Clash Squad & Battle Royale matches to advance missions automatically.
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

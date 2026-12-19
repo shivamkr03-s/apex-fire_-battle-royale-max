@@ -1,0 +1,324 @@
+import { loadOperator } from './operator';
+import { disposeTree } from '../animation/skin';
+import * as THREE from 'three';
+import {
+  CHARACTERS,
+  OUTFIT_BUNDLES,
+  PETS,
+  WEAPONS,
+  type EmoteDef,
+  type FriendEntry,
+  type GraphicsPreset,
+} from '../catalog';
+import { afterDraw, createConfiguredRenderer, createTexturePack, setupStudioEnvironment, type ProceduralTexturePack } from './materials';
+import { animateHumanRig, buildCompanionPet, buildHumanRig, type HumanRig } from './characterBuilder';
+
+export interface LobbyDisplayState {
+  characterId: string;
+  outfitId: string;
+  weaponId: string;
+  evoLevel: number;
+  petId: string;
+  squadMembers: FriendEntry[];
+  graphicsPreset: GraphicsPreset;
+}
+
+export class LobbyScene {
+  private container: HTMLElement;
+  private renderer: THREE.WebGLRenderer;
+  private isSoftwareGl: boolean;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private tex: ProceduralTexturePack;
+  private envTex: THREE.Texture;
+  private backdrop: THREE.Texture;
+  private dust = new THREE.Group();
+  private title = false;
+  private framing = 0;
+
+  private heroGroup = new THREE.Group();
+  private heroRig: HumanRig | null = null;
+  private petMesh: THREE.Group | null = null;
+  private squadRigs: HumanRig[] = [];
+
+  private activeEmote: EmoteDef['animType'] | null = null;
+  private emoteTimer = 0;
+  private userYaw = -0.24;
+  private isDragging = false;
+  private lastX = 0;
+  private zoom = 0;
+  private zoomGoal = 0;
+  private current?: LobbyDisplayState;
+  private modelKey = '';
+  private glow = new THREE.PointLight(0x5ddaff, 1.5, 4);
+  private onZoom = (e: WheelEvent) => {
+    this.zoomGoal = THREE.MathUtils.clamp(this.zoomGoal - e.deltaY * .001, 0, 1);
+  };
+
+  private disposed = false;
+  private timerHandle: number | null = null;
+  private lastTime = performance.now();
+
+  constructor(container: HTMLElement, initial: LobbyDisplayState, title = false) {
+    this.title = title;
+    this.framing = title ? 1 : 0;
+    this.container = container;
+    const { renderer, isSoftwareGl } = createConfiguredRenderer(container, initial.graphicsPreset);
+    this.renderer = renderer;
+    this.isSoftwareGl = isSoftwareGl;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xf6b974);
+    this.backdrop = new THREE.TextureLoader().load('/oasis.png', image => {
+      if (this.disposed) return;
+      this.scene.background = image;
+    });
+    this.backdrop.colorSpace = THREE.SRGBColorSpace;
+
+    const w = container.clientWidth || 1280;
+    const h = container.clientHeight || 720;
+    this.camera = new THREE.PerspectiveCamera(32, w / h, 0.1, 220);
+    this.frameBackdrop();
+
+    this.envTex = setupStudioEnvironment(renderer, this.scene);
+    this.tex = createTexturePack(renderer, false);
+
+    // Golden sunset desert lighting
+    const hemi = new THREE.HemisphereLight(0xcfe7ff, 0xc99065, 1.32);
+    this.scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffcd8d, 4.2);
+    sun.position.set(5, 6, -7);
+    if (!isSoftwareGl && initial.graphicsPreset !== 'low') {
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.normalBias = .007;
+      sun.shadow.bias = -.00008;
+      sun.shadow.camera.near = 1;
+      sun.shadow.camera.far = 40;
+      const d = 4;
+      sun.shadow.camera.left = -d;
+      sun.shadow.camera.right = d;
+      sun.shadow.camera.top = d;
+      sun.shadow.camera.bottom = -d;
+    }
+    this.scene.add(sun);
+
+    const rimLight = new THREE.DirectionalLight(0xffe4cb, 1.45);
+    rimLight.position.set(-5, 4, 6);
+    this.scene.add(rimLight);
+    this.glow.position.set(-1.45, 1.86, -.65);
+    this.scene.add(this.glow);
+    const kicker = new THREE.DirectionalLight(0xb2edff, 2.1);
+    kicker.position.set(-3, 2, -2);
+    this.scene.add(kicker);
+    this.scene.environmentIntensity = .78;
+
+    // The matte supplies the distant valley. Only the live geometry casts
+    // onto the terrace, so shadows follow the hero and every emote.
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: .54 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+    const dustGeo = new THREE.BufferGeometry();
+    const xyz = Array.from({ length: 120 }, () => [
+      Math.random() * 8 - 4, Math.random() * 3, Math.random() * 4 - 3,
+    ]).flat();
+    dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+    this.dust.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({
+      color: 0xffce85, size: .009, transparent: true, opacity: .62, depthWrite: false, blending: THREE.AdditiveBlending,
+    })));
+    this.scene.add(this.dust);
+    this.scene.add(this.heroGroup);
+
+    this.updateDisplay(initial);
+
+    // Drag to rotate the hero.
+    const dom = renderer.domElement;
+    dom.addEventListener('wheel', this.onZoom);
+    dom.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('resize', this.onResize);
+
+    this.loop();
+  }
+
+  private onPointerDown = (e: PointerEvent) => {
+    this.isDragging = true;
+    this.lastX = e.clientX;
+  };
+
+  private onPointerMove = (e: PointerEvent) => {
+    if (!this.isDragging) return;
+    const dx = e.clientX - this.lastX;
+    this.lastX = e.clientX;
+    this.userYaw += dx * 0.01;
+  };
+
+  private onPointerUp = () => {
+    this.isDragging = false;
+  };
+
+  public setTitle(value: boolean) {
+    this.title = value;
+  }
+
+  private frameBackdrop() {
+    const ratio = this.camera.aspect / (1672 / 941);
+    this.backdrop.repeat.set(Math.min(1, ratio), Math.min(1, 1 / ratio));
+    this.backdrop.offset.set((1 - this.backdrop.repeat.x) / 2, (1 - this.backdrop.repeat.y) * .24);
+  }
+
+  private onResize = () => {
+    if (this.disposed) return;
+    const w = this.container.clientWidth || 1280;
+    const h = this.container.clientHeight || 720;
+    this.camera.aspect = w / h;
+    this.frameBackdrop();
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  };
+
+  public triggerEmote(emote: EmoteDef): void {
+    this.activeEmote = emote.animType;
+    this.emoteTimer = emote.durationSec;
+  }
+
+  public updateDisplay(state: LobbyDisplayState): void {
+    this.current = state;
+    const high = state.graphicsPreset !== 'low';
+    const key = state.characterId + state.outfitId + high;
+    if (key !== this.modelKey) {
+      this.modelKey = key;
+      void loadOperator(state.characterId, state.outfitId, high)?.then(() => {
+        if (!this.disposed && this.current && this.modelKey === key) this.updateDisplay(this.current);
+      });
+    }
+    disposeTree(this.heroGroup);
+    while (this.heroGroup.children.length > 0) {
+      this.heroGroup.remove(this.heroGroup.children[0]);
+    }
+    this.squadRigs = [];
+
+    const hero = CHARACTERS.find((c) => c.id === state.characterId) || CHARACTERS[0];
+    const outfit = OUTFIT_BUNDLES.find((o) => o.id === state.outfitId) || OUTFIT_BUNDLES[0];
+    const weapon = WEAPONS.find((w) => w.id === state.weaponId) || WEAPONS[0];
+    const pet = PETS.find((p) => p.id === state.petId) || PETS[0];
+
+    this.heroRig = buildHumanRig(hero, outfit, weapon, state.evoLevel, {
+      contactShadowTex: this.tex.contactShadow,
+      detailed: high,
+    });
+    this.heroRig.root.rotation.y = this.userYaw;
+    this.heroGroup.add(this.heroRig.root);
+
+    this.petMesh = buildCompanionPet(pet);
+    this.petMesh.position.set(-0.71, 0, 0.12);
+    this.petMesh.traverse(obj => { if (obj instanceof THREE.Mesh) obj.castShadow = true; });
+    this.petMesh.rotation.y = 0.4;
+    this.heroGroup.add(this.petMesh);
+
+    // Optional squadmates flank the hero.
+    const offsets = [
+      new THREE.Vector3(-1.85, 0, -0.75),
+      new THREE.Vector3(1.85, 0, -0.75),
+      new THREE.Vector3(2.9, 0, -1.55),
+    ];
+    state.squadMembers.slice(0, 3).forEach((member, idx) => {
+      const mHero = CHARACTERS.find((c) => c.id === member.characterId) || CHARACTERS[1];
+      const mOutfit = OUTFIT_BUNDLES.find((o) => o.id === member.outfitId) || OUTFIT_BUNDLES[7];
+      const mWep = WEAPONS.find((w) => w.id === member.weaponId) || WEAPONS[1];
+      const rig = buildHumanRig(mHero, mOutfit, mWep, 7, { contactShadowTex: this.tex.contactShadow });
+      rig.root.position.copy(offsets[idx]);
+      rig.root.rotation.y = idx === 0 ? 0.35 : -0.35;
+      this.heroGroup.add(rig.root);
+      this.squadRigs.push(rig);
+    });
+  }
+
+  private loop = () => {
+    if (this.disposed) return;
+    const now = performance.now();
+    const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+    this.lastTime = now;
+    const time = now * 0.001;
+
+    if (this.emoteTimer > 0) {
+      this.emoteTimer -= dt;
+      if (this.emoteTimer <= 0) {
+        this.activeEmote = null;
+      }
+    }
+
+    if (this.heroRig) {
+      this.heroRig.root.rotation.y = this.userYaw;
+      animateHumanRig(this.heroRig, {
+        time,
+        moveSpeed: 0,
+        isAiming: false,
+        isCrouching: false,
+        isJumping: false,
+        isKnocked: false,
+        fireKick: 0,
+        emote: this.activeEmote,
+      });
+    }
+
+    if (this.petMesh) {
+      this.petMesh.scale.y = 1 + Math.sin(time * 2.7) * .013;
+    }
+
+    for (let i = 0; i < this.squadRigs.length; i++) {
+      animateHumanRig(this.squadRigs[i], {
+        time: time + i * 1.1,
+        moveSpeed: 0,
+        isAiming: false,
+        isCrouching: false,
+        isJumping: false,
+        isKnocked: false,
+        fireKick: 0,
+      });
+    }
+
+    this.dust.position.set(Math.sin(time * .21) * .47, Math.cos(time * .39) * .16, 0);
+    this.framing = THREE.MathUtils.damp(this.framing, this.title ? 1 : 0, 5, dt);
+    const wide = this.camera.aspect > 1.1;
+    const title = this.framing;
+    this.zoom = THREE.MathUtils.damp(this.zoom,this.zoomGoal,9,dt);
+    this.glow.intensity = 2.3 + .28 * Math.sin(time * 1.1);
+    const zoom = this.zoom * (1-title);
+    const distance = -zoom*2.3 + (this.squadRigs.length ? Math.max(5.1, 10 / this.camera.aspect) : 4.14) - title * (wide ? 1.46 : .17);
+    const center = wide ? -.19 * title * distance * this.camera.aspect * .573 : 0;
+    const height = wide ? .91 + title * .26 : .91 - title * .25;
+    this.camera.position.set(center + .045 * Math.sin(time * .37), 1.22 + .014 * Math.cos(time * .55), distance);
+    this.camera.lookAt(center, height+zoom*.43, 0);
+    if (this.petMesh) this.petMesh.visible = title < .5 || !wide;
+
+    this.renderer.render(this.scene, this.camera);
+
+    if (this.isSoftwareGl) {
+      this.timerHandle = afterDraw(this.renderer, this.loop);
+    } else {
+      this.timerHandle = requestAnimationFrame(this.loop);
+    }
+  };
+
+  public dispose(): void {
+    this.disposed = true;
+    if (this.timerHandle !== null) {
+      if (this.isSoftwareGl) clearTimeout(this.timerHandle);
+      else cancelAnimationFrame(this.timerHandle);
+    }
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('resize', this.onResize);
+    this.renderer.domElement.removeEventListener('wheel',this.onZoom);
+    disposeTree(this.scene);
+    this.backdrop.dispose();
+    this.tex.dispose();
+    this.envTex.dispose();
+    this.renderer.dispose();
+  }
+}

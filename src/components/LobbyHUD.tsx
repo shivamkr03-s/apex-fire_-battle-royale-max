@@ -1,0 +1,112 @@
+import React, { useState } from 'react';
+import { ChevronsRight, Crosshair, Gem, Coins, Settings, Package, Trophy, Store, SlidersHorizontal, Users, Smile, Radio, Plus, X, ChevronRight, Medal } from 'lucide-react';
+import {
+  CHARACTERS, EMOTES,
+  GAME_MODES,
+  MAPS_INFO,
+  type EmoteDef,
+  type FriendEntry,
+  type GameModeId,
+  type MapId,
+} from '../game/catalog';
+import type { BrSquadMode, PlayerProfileState } from '../game/types';
+
+export type ActiveLobbyModal =
+  | null
+  | 'vault'
+  | 'armory'
+  | 'store'
+  | 'profile'
+  | 'modes'
+  | 'missions'
+  | 'settings' | 'online';
+
+interface LobbyHUDProps {
+  profile: PlayerProfileState;
+  friends: FriendEntry[];
+  squadMembers: FriendEntry[];
+  selectedMode: GameModeId;
+  selectedMap: MapId;
+  brSquadMode: BrSquadMode;
+  activeModal: ActiveLobbyModal;
+  onOpenModal: (m: ActiveLobbyModal) => void;
+  onToggleBrSquadMode: (m: BrSquadMode) => void;
+  onInviteFriend: (f: FriendEntry) => void;
+  onRemoveSquadMember: (uid: string) => void;
+  onPlayEmote: (e: EmoteDef) => void;
+  onStartMatch: () => void;
+  onQuickRename: (name: string) => void;
+}
+
+export const LobbyHUD: React.FC<LobbyHUDProps> = ({
+  profile,
+  friends,
+  squadMembers,
+  selectedMode,
+  selectedMap,
+  brSquadMode,
+  activeModal,
+  onOpenModal,
+  onToggleBrSquadMode,
+  onInviteFriend,
+  onRemoveSquadMember,
+  onPlayEmote,
+  onStartMatch,
+}) => {
+  const [emoteWheelOpen, setEmoteWheelOpen] = useState(false);
+  const [friendsExpanded, setFriendsExpanded] = useState(false);
+  const currentMode = GAME_MODES.find(m => m.id === selectedMode)!;
+  const hero = CHARACTERS.find(h => h.id === profile.equippedCharacterId) ?? CHARACTERS[0];
+  const missions = profile.missions.filter(m => !m.claimed && m.progress >= m.target).length;
+  const menu = [
+    ['vault', 'Operators', Package], ['armory','Armory', Crosshair],
+    ['missions','Missions', Trophy], ['store','Exchange', Store],
+  ] as const;
+  return <div className="basecamp">
+    <header>
+      <button className="player-card" onClick={()=>onOpenModal('profile')} aria-label="Open Player Profile">
+        <span className="insignia"><Medal size={28}/></span>
+        <div><strong>{profile.name}</strong><small>LV. {profile.level}　 {profile.xp} / {profile.xpToNext} XP</small>
+        <div className="level-line"><div style={{width:profile.xp/profile.xpToNext*100+'%'}}/></div></div>
+      </button>
+      <div className="status">
+        <button onClick={()=>onOpenModal('store')}><Coins color="#ffc15d" size={17}/>{profile.gold.toLocaleString()}</button>
+        <button onClick={()=>onOpenModal('store')}><Gem color="#70edff" size={17}/>{profile.diamonds.toLocaleString()}</button>
+        <button onClick={()=>onOpenModal('settings')} aria-label="Open Settings"><Settings size={21}/></button>
+      </div>
+    </header>
+    <nav>{menu.map(([id,name,Icon])=><button key={id} onClick={()=>onOpenModal(id)}>
+      <Icon size={21} strokeWidth={1.8}/>{name}{id==='missions' && missions>0 && <b>{missions}</b>}
+    </button>)}
+      <button onClick={()=>setEmoteWheelOpen(!emoteWheelOpen)}><Smile size={21}/>Emotes</button>
+      {emoteWheelOpen && <aside>{EMOTES.map(em=><button key={em.id} onClick={()=>{onPlayEmote(em);setEmoteWheelOpen(false);}}>{em.name}</button>)}</aside>}
+    </nav>
+    <div className="crew">
+      {location.protocol!=='file:' && !window.__apexOffline && <button onClick={()=>onOpenModal('online')}><Radio size={17}/>Online arena<ChevronRight size={17}/></button>}
+      <button onClick={()=>setFriendsExpanded(!friendsExpanded)}><Users size={17}/>Bot squad　{squadMembers.length+1}/4 {friendsExpanded ? <X size={16}/> : <Plus size={16}/>}</button>
+      {friendsExpanded && <aside>{friends.map(f=>{
+        const added=squadMembers.some(s=>s.uid===f.uid);
+        return <button key={f.uid} disabled={!added && squadMembers.length===3}
+          onClick={()=>{if(added) onRemoveSquadMember(f.uid);else {onInviteFriend(f);onToggleBrSquadMode('squad');}}}>
+          {f.name} {added ? <X size={16}/> : <Plus size={16}/>}</button>;
+      })}</aside>}
+    </div>
+    <footer>
+      <button className="operator" onClick={()=>onOpenModal('vault')}>
+        <small>OPERATOR　/　{hero.role}</small>
+        <strong>{hero.name.split('"')[1] ?? hero.name}</strong>
+        <span>{hero.skillName}</span>
+      </button>
+      <div className="deploy">
+        {selectedMode.startsWith('br_') && <div className="teams">
+          {(['solo','duo','squad'] as const).map(t=><button key={t} aria-pressed={t===brSquadMode} onClick={()=>onToggleBrSquadMode(t)}>{t}</button>)}
+        </div>}
+        <button className="map-select" aria-label="Select Game Mode and Map" onClick={()=>onOpenModal('modes')}>
+          <div><small>{MAPS_INFO[selectedMap].name}　/　BOTS</small>
+          <strong>{currentMode.name}</strong></div><SlidersHorizontal size={21}/>
+        </button>
+        <button className="launch" data-testid="lobby-start-btn" onClick={onStartMatch}>Start <ChevronsRight size={32} strokeWidth={3}/></button>
+      </div>
+    </footer>
+  </div>;
+};
