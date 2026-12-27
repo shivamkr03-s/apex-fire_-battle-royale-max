@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { CHARACTERS, OUTFIT_BUNDLES, WEAPONS } from '../catalog';
 import { animateHumanRig, buildHumanRig } from './characterBuilder';
-import { buildCombatWorld } from './worldBuilder';
+import { buildCombatWorld,type ObstacleBox } from './worldBuilder';
 import { buildDropPlane } from './vehicleBuilder';
 import type { ProceduralTexturePack } from './materials';
 
@@ -67,12 +67,37 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
     if(id==='suryagarh'||id==='ember_coast'){const full=world.group.children.find(o=>o.userData.flightTerrainFull) as THREE.Mesh;const low=world.group.children.find(o=>o.userData.flightTerrainLow) as THREE.Mesh;assert.ok(full.visible&&!low.visible);assert.ok(low.geometry.index!.count<full.geometry.index!.count*.2);}
     assert.ok(world.spawnPointsA.length && world.spawnPointsB.length);
     assert.ok(world.obstacles.length);
+    // Built-world integration, not merely standalone art helpers. Prevent a
+    // future coast.ts merge from silently reverting the active district calls.
+    if(['suryagarh','ember_coast','emerald_island'].includes(id)){
+      const doors=world.obstacles.filter(o=>o.door&&o.id.startsWith('cottage'));
+      assert.equal(doors.length,6,id+' central door count');
+      for(const d of doors){
+        assert.ok(d.mesh instanceof THREE.Group,id+' licensed door wrapper');
+        assert.equal(world.group.getObjectByName('cottage-door-'+d.id.slice(0,-5)),d.mesh);
+      }
+      assert.equal(world.obstacles.filter(o=>o.id.startsWith('cottage')&&o.id.endsWith('-bed')).length,id==='suryagarh'?6:0);
+    }
+    if(id==='suryagarh'||id==='ember_coast'){
+      const city=id==='suryagarh'?'Suryagarh City':'Ashfall City';
+      const district=world.group.getObjectByName(city+' streetscape');
+      assert.ok(district,id+' actual city district group');
+      assert.ok(district.getObjectByName('city-road'));
+      for(let k=0;k<4;k++){
+        const shell:ObstacleBox|undefined=world.obstacles.find(candidate=>candidate.id===city+k&&candidate.mesh?.parent===district);
+        assert.ok(shell?.mesh?.parent===district,id+' city shell fallback');
+      }
+    }
     if(id==='suryagarh'){
       assert.equal(world.arenaRadius,1247);
       assert.ok(world.vehicles.length>=25);
       assert.ok(world.obstacles.filter(o=>o.door).length>=100);
       assert.ok(world.lootSpots.length>=150);
       assert.ok(world.group.getObjectByName('Royal Fort'));
+      const fort=world.group.getObjectByName('Royal Fort architecture');
+      assert.ok(fort?.getObjectByName('royal-fort-masonry'));
+      assert.ok(fort?.getObjectByName('royal-fort-paving'));
+      assert.equal(world.obstacles.filter(o=>o.id==='Royal Fort').length,29);
     }
     groups.push(world.group);
   }

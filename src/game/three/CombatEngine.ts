@@ -1,3 +1,5 @@
+import {FramePacer} from '../rendering/framePacing';
+import {clampTouchAxis} from '../touchInput';
 import { adaptRenderQuality, initialQualityState } from '../rendering/AdaptiveQuality';
 import {buildWeaponMesh} from './weaponBuilder';
 import { Space, groundAt, areAllies, route, squadSize, intercept } from '../physics/space';
@@ -352,6 +354,8 @@ export class CombatEngine {
   private paused = false;
   private disposed = false;
   private timerHandle: number | null = null;
+  private timerKind:'raf'|'timeout'='raf';
+  private frameEpoch=0;private framePacer=new FramePacer();private visibilitySuspended=false;
   private lastTime = performance.now();
 
   private phase: CombatHudSnapshot['phase'] = 'active';
@@ -491,8 +495,7 @@ export class CombatEngine {
       if(this.disposed)return;
       this.renderer.render(this.scene,this.camera);
       this.preparing=false;
-      this.lastTime=this.lastSample=performance.now();
-      this.sampleFrames=0;
+      this.visibilitySuspended=document.hidden;this.resetFrameClock();
       this.emitHud(true);
       this.loop();
     };
@@ -831,10 +834,10 @@ export class CombatEngine {
   };
 
   private onVisibilityChange = () => {
-    if (document.hidden) {
-      this.keys.clear();
-      this.touchFire = false;
-    }
+    this.visibilitySuspended=document.hidden;
+    if(this.visibilitySuspended)this.onWindowBlur();
+    this.resetFrameClock();
+    if(!this.preparing&&!this.disposed){this.cancelFrame();this.scheduleFrame();}
   };
 
   private onResize = () => {
@@ -844,6 +847,7 @@ export class CombatEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    if(this.paused&&!this.preparing)this.renderer.render(this.scene,this.camera);
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -941,10 +945,15 @@ export class CombatEngine {
   }
 
   public setPaused(p: boolean): void {
-    this.paused = p;
+    if(this.paused===p)return;this.paused=p;
     if(p)this.onWindowBlur();
-    if (p && document.pointerLockElement) {
-      document.exitPointerLock?.();
+    if(p&&typeof document!=='undefined'&&document.pointerLockElement)document.exitPointerLock?.();
+    this.resetFrameClock();
+    if(this.renderer&&!this.preparing&&!this.disposed){
+      this.cancelFrame();
+      // Present the final frozen scene, then stop GPU submissions while paused.
+      if(p&&!this.visibilitySuspended)this.renderer.render(this.scene,this.camera);
+      this.scheduleFrame();
     }
   }
 
@@ -954,11 +963,12 @@ export class CombatEngine {
   }
 
   public setTouchMove(x: number, y: number): void {
-    this.touchMove.x = x;
-    this.touchMove.y = y;
+    this.touchMove.x=clampTouchAxis(x);
+    this.touchMove.y=clampTouchAxis(y);
   }
 
   public setTouchLook(dx: number, dy: number): void {
+    if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const sens = 0.004 * this.config.sensitivity;
     this.player.yaw -= dx * sens;
     this.player.pitch = Math.max(-0.72, Math.min(0.68, this.player.pitch - dy * sens));
@@ -1826,11 +1836,28 @@ export class CombatEngine {
     }
   }
 
+  private resetFrameClock(){
+    this.lastTime=this.lastSample=performance.now();this.sampleFrames=0;this.accumulator=0;
+    this.framePacer.reset();this.qualityState=initialQualityState();
+  }
+  private cancelFrame(){
+    this.frameEpoch++;
+    if(this.timerHandle!==null){if(this.timerKind==='raf')cancelAnimationFrame(this.timerHandle);else clearTimeout(this.timerHandle);this.timerHandle=null;}
+  }
+  private scheduleFrame(){
+    if(this.disposed||this.preparing)return;
+    const epoch=this.frameEpoch,run=()=>{if(epoch===this.frameEpoch)this.loop();};
+    if(this.paused||this.visibilitySuspended){this.timerKind='timeout';this.timerHandle=window.setTimeout(run,200);}
+    else{this.timerKind='raf';this.timerHandle=requestAnimationFrame(run);}
+  }
+
   private loop = () => {
     if (this.disposed || this.preparing) return;
+    this.timerHandle=null;
+    if(this.paused||this.visibilitySuspended){this.scheduleFrame();return;}
     const now = performance.now();
+    if(!this.framePacer.shouldRender(now,this.config.frameLimit)){this.scheduleFrame();return;}
     const rawDt = (now - this.lastTime) / 1000;
-    if(this.config.frameLimit && rawDt < 1/this.config.frameLimit-.001){this.timerHandle=requestAnimationFrame(this.loop);return;}
     this.lastTime = now;
     const dt = Math.min(rawDt, 0.18);
     this.sampleFrames++;
@@ -1885,10 +1912,8 @@ export class CombatEngine {
     }
 
     if (this.isSoftwareGl) {
-      this.timerHandle = afterDraw(this.renderer, this.loop);
-    } else {
-      this.timerHandle = requestAnimationFrame(this.loop);
-    }
+      const epoch=this.frameEpoch;this.timerKind='timeout';this.timerHandle=afterDraw(this.renderer,()=>{if(epoch===this.frameEpoch)this.loop();});
+    }else this.scheduleFrame();
   };
 
   public advanceSimulation(frames: number) {
@@ -2731,10 +2756,7 @@ export class CombatEngine {
     this.disposed = true;
     for(const c of this.combatants)detachFieldOperator(c.rig);this.activeExternalBots.clear();
     if(!this.renderer){disposeTree(this.scene);this.tex.dispose();return;}
-    if (this.timerHandle !== null) {
-      if (this.isSoftwareGl) clearTimeout(this.timerHandle);
-      else cancelAnimationFrame(this.timerHandle);
-    }
+    this.cancelFrame();
     if (document.pointerLockElement === this.renderer.domElement) {
       document.exitPointerLock?.();
     }

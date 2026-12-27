@@ -1,3 +1,5 @@
+import {TouchOwner,joystickVector} from '../touchInput';
+import {detachFieldOperator} from '../three/fieldOperator';
 import * as T from 'three';
 import {buildCombatWorld} from '../three/worldBuilder';
 import {createConfiguredRenderer,releaseConfiguredRenderer,createTexturePack,setupStudioEnvironment} from '../three/materials';
@@ -31,16 +33,21 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
   const control=idleInput(player.yaw);
   const keys=new Set<string>();
   let pending:Commands[]=[];
+  let connectionActive=true;
+  const movementOwner=new TouchOwner(),lookOwner=new TouchOwner();
+  const fingers=new Map<number,{x:number;y:number;move:boolean}>();
   const events=new AbortController(), opts={signal:events.signal};
   function reset(){
-    keys.clear();
-    Object.assign(control,{fire:false,aim:false,forward:0,side:0,sprint:false,jump:false});
+    keys.clear();fingers.clear();movementOwner.reset();lookOwner.reset();
+    Object.assign(control,{fire:false,aim:false,forward:0,side:0,sprint:false,jump:false,heal:false,reload:false});
   }
   function look(x:number,y:number){
+    if(!Number.isFinite(x)||!Number.isFinite(y))return;
     control.yaw-=x*.0027*settings.sensitivity;
     control.pitch=T.MathUtils.clamp(control.pitch-y*.0027*settings.sensitivity,-.83,.83);
   }
   window.addEventListener('blur',reset,opts);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();},opts);
   window.addEventListener('keydown',e=>{
     const code=settings.bindings?.[e.code]??e.code;
     keys.add(code);
@@ -53,18 +60,21 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
   window.addEventListener('keyup',e=>keys.delete(settings.bindings?.[e.code]??e.code),opts);
   const canvas=renderer.domElement;
   canvas.addEventListener('contextmenu',e=>e.preventDefault(),opts);
-  const fingers=new Map<number,{x:number;y:number;move:boolean}>();
   canvas.addEventListener('pointerdown',e=>{
+    if(!connectionActive)return;
     if(e.pointerType!=='mouse'){
-      fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,move:e.clientX<innerWidth*.45});
-      canvas.setPointerCapture(e.pointerId);return;
+      const rect=canvas.getBoundingClientRect(),moveSide=e.clientX<rect.left+rect.width*.45,owner=moveSide?movementOwner:lookOwner;
+      if(!owner.begin(e.pointerId))return;
+      fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,move:moveSide});
+      try{canvas.setPointerCapture(e.pointerId);}catch{}return;
     }
     if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch(()=>{});
     if(e.button===0)control.fire=true;
     if(e.button===2)control.aim=true;
   },opts);
   function end(e:PointerEvent){
-    if(fingers.get(e.pointerId)?.move){control.forward=0;control.side=0;}
+    const finger=fingers.get(e.pointerId);if(finger?.move&&movementOwner.end(e.pointerId)){control.forward=0;control.side=0;}
+    else if(finger&&!finger.move)lookOwner.end(e.pointerId);
     fingers.delete(e.pointerId);
     if(e.pointerType==='mouse'){
       if(e.button===0)control.fire=false;
@@ -73,11 +83,13 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
   }
   window.addEventListener('pointerup',end,opts);
   window.addEventListener('pointercancel',end,opts);
+  canvas.addEventListener('lostpointercapture',end,opts);
   window.addEventListener('pointermove',e=>{
+    if(!connectionActive)return;
     const f=fingers.get(e.pointerId);
     if(f){
       if(f.move){
-        control.forward=(f.y-e.clientY)/45; control.side=(f.x-e.clientX)/45;
+        const v=joystickVector(f.x-e.clientX,f.y-e.clientY,Math.max(32,Math.min(55,canvas.clientWidth*.07)));control.forward=v.y;control.side=v.x;
       }else{look((e.clientX-f.x)*2,(e.clientY-f.y)*2);f.x=e.clientX;f.y=e.clientY;}
     } else if(e.pointerType==='mouse' && (document.pointerLockElement===canvas || control.fire || control.aim))look(e.movementX,e.movementY);
   },opts);
@@ -87,7 +99,8 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
   },opts);
   let seq=player.seq;
   const timer=window.setInterval(()=>{
-    const c={...control, seq:++seq, sprint:keys.has('ShiftLeft') || control.forward>1,
+    if(!connectionActive)return;
+    const c={...control, seq:++seq, sprint:keys.has('ShiftLeft') || control.forward>.93,
       forward: T.MathUtils.clamp(control.forward+Number(keys.has('KeyW'))-Number(keys.has('KeyS')),-1,1),
       side: T.MathUtils.clamp(control.side+Number(keys.has('KeyA'))-Number(keys.has('KeyD')),-1,1)};
     send(c);
@@ -147,9 +160,13 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
       pending=pending.filter(c=>c.seq>player.seq);
       if(player.hp && !s.countdown)for(const c of pending)move(player,c,world.obstacles);
     },
+    setConnectionActive(active:boolean){
+      if(connectionActive===active)return;connectionActive=active;reset();pending=[];player={...local(state)};
+    },
     dispose(){
       clearInterval(timer);cancelAnimationFrame(raf);events.abort();
       if(document.pointerLockElement===canvas)document.exitPointerLock();
+      for(const rig of rigs.values())detachFieldOperator(rig);
       disposeTree(scene);env.dispose();tex.dispose();releaseConfiguredRenderer(renderer);
     },
   };

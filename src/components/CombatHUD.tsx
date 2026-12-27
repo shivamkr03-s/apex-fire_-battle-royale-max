@@ -1,6 +1,7 @@
+import {TouchOwner,joystickVector,dragBounds,boundedDrag} from '../game/touchInput';
 import { sunSites, coastSites as emberSites, coastRadius as emberRadius } from '../game/three/coast';
 import { keyLabel } from '../game/controls';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Backpack,
   Crosshair,
@@ -65,9 +66,15 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const [selectedControl, setSelectedControl] = useState<HudControlKey>('fire');
 
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
-  const joyOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const joyOwner=useRef(new TouchOwner());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const dragOwner=useRef(new TouchOwner());
+  const joyOriginRef = useRef<{ x: number; y: number; radius:number; scale:number } | null>(null);
   const lookOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const dragControlRef = useRef<{ key: HudControlKey; startX: number; startY: number; origDx: number; origDy: number } | null>(null);
+  const hudRoot=useRef<HTMLDivElement|null>(null);
+  const [displayOffsets,setDisplayOffsets]=useState<Partial<Record<HudControlKey,{dx:number;dy:number}>>>({});
+  const [dragPreview,setDragPreview]=useState<{key:HudControlKey;dx:number;dy:number}|null>(null);
+  const dragControlRef = useRef<{ key: HudControlKey; startX: number; startY: number; origDx: number; origDy: number; bounds:ReturnType<typeof dragBounds>; dx:number;dy:number } | null>(null);
+  const resetInputs=()=>{joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();dragOwner.current.reset();lookOriginRef.current=null;joyOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+  const capture=(element:HTMLElement,id:number)=>{try{element.setPointerCapture(id);}catch{/* pointer may already be lost */}};
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -92,77 +99,85 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     const open = backpackOpen || mapOpen || layoutEditMode;
     engineRef.current?.setOverlay(open);
     if (open || isPaused) {
-      lookOriginRef.current = null;
-      joyOriginRef.current = null;
-      setJoyOffset({x:0,y:0});
+      resetInputs();
     }
     if (hud.phase === 'match_end' || hud.phase === 'buy') {
       setBackpackOpen(false); setMapOpen(false); setLayoutEditMode(false);
     }
   },[engineRef,backpackOpen,mapOpen,layoutEditMode,isPaused,hud.phase]);
 
+  useEffect(()=>{
+    const interrupted=()=>resetInputs();const visibility=()=>{if(document.hidden)interrupted();};
+    window.addEventListener('blur',interrupted);document.addEventListener('visibilitychange',visibility);
+    return ()=>{window.removeEventListener('blur',interrupted);document.removeEventListener('visibilitychange',visibility);joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();dragOwner.current.reset();engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+  },[engineRef]);
+  useEffect(()=>{if(hud.phase==='buy'||hud.phase==='match_end'||hud.phase==='round_end'||hud.hp<=0)resetInputs();},[hud.phase,hud.hp<=0]);
+
+  // A saved layout can originate on a very different viewport. Constrain
+  // its visual projection on rotate/resize without erasing the user's saved layout.
+  useLayoutEffect(()=>{
+    const project=()=>{
+      const root=hudRoot.current;if(!root||dragControlRef.current)return;
+      const outer=root.getBoundingClientRect(),next:Partial<Record<HudControlKey,{dx:number;dy:number}>>={};
+      for(const el of root.querySelectorAll<HTMLElement>('[data-hud-control]')){
+        const key=el.dataset.hudControl as HudControlKey;const saved=settings.hudLayout[key];if(!saved)continue;
+        const applied=displayOffsets[key]??saved,bounds=dragBounds(outer,el.getBoundingClientRect(),applied.dx,applied.dy);
+        const dx=Math.round(boundedDrag(saved.dx,bounds.minX,bounds.maxX)*10)/10,dy=Math.round(boundedDrag(saved.dy,bounds.minY,bounds.maxY)*10)/10;
+        if(Math.abs(dx-saved.dx)>.5||Math.abs(dy-saved.dy)>.5)next[key]={dx,dy};
+      }
+      setDisplayOffsets(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
+    };
+    project();window.addEventListener('resize',project);
+    return ()=>window.removeEventListener('resize',project);
+  },[settings.hudLayout,displayOffsets,showTouchControls,hud.phase,isPaused,mapOpen,backpackOpen,layoutEditMode]);
+
   const handleJoyStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (layoutEditMode) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    if (layoutEditMode || !joyOwner.current.begin(e.pointerId)) return;
+    capture(e.currentTarget,e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
-    joyOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const scale=Math.max(.1,rect.width/(e.currentTarget.offsetWidth||rect.width||1));
+    joyOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, radius:Math.max(18,rect.width*.32),scale };
+    handleJoyMove(e);
   };
 
   const handleJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (layoutEditMode || !joyOriginRef.current) return;
-    const dx = e.clientX - joyOriginRef.current.x;
-    const dy = e.clientY - joyOriginRef.current.y;
-    const maxR = 40;
-    const dist = Math.hypot(dx, dy);
-    const clamped = dist > maxR ? maxR / dist : 1;
-    const nx = (dx * clamped) / maxR;
-    const ny = (dy * clamped) / maxR;
-    setJoyOffset({ x: dx * clamped, y: dy * clamped });
-    engineRef.current?.setTouchMove(nx, ny);
+    if(layoutEditMode || !joyOriginRef.current || !joyOwner.current.owns(e.pointerId))return;
+    const o=joyOriginRef.current;
+    const v=joystickVector(e.clientX-o.x,e.clientY-o.y,o.radius);
+    setJoyOffset({x:v.visualX/o.scale,y:v.visualY/o.scale});engineRef.current?.setTouchMove(v.x,v.y);
   };
 
-  const handleJoyEnd = () => {
-    joyOriginRef.current = null;
-    setJoyOffset({ x: 0, y: 0 });
-    engineRef.current?.setTouchMove(0, 0);
+  const handleJoyEnd=(e:React.PointerEvent<HTMLElement>)=>{
+    if(!joyOwner.current.end(e.pointerId))return;
+    joyOriginRef.current=null;setJoyOffset({x:0,y:0});engineRef.current?.setTouchMove(0,0);
   };
 
   // Drag-to-reposition controls in HUD Layout Editor
   const startLayoutDrag = (key: HudControlKey, e: React.PointerEvent<HTMLElement>) => {
-    if (!layoutEditMode) return;
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setSelectedControl(key);
-    const cur = settings.hudLayout[key];
-    dragControlRef.current = {
-      key,
-      startX: e.clientX,
-      startY: e.clientY,
-      origDx: cur.dx,
-      origDy: cur.dy,
-    };
+    if (!layoutEditMode||!dragOwner.current.begin(e.pointerId))return;
+    e.stopPropagation();capture(e.currentTarget,e.pointerId);setSelectedControl(key);
+    const saved=settings.hudLayout[key]||defaultHudLayout[key];const cur={...saved,...displayOffsets[key]};
+    const outer=e.currentTarget.closest('.combat-hud')?.getBoundingClientRect()??{left:0,top:0,right:window.innerWidth,bottom:window.innerHeight};
+    const bounds=dragBounds(outer,e.currentTarget.getBoundingClientRect(),cur.dx,cur.dy);
+    dragControlRef.current={key,startX:e.clientX,startY:e.clientY,origDx:cur.dx,origDy:cur.dy,bounds,dx:cur.dx,dy:cur.dy};
   };
-
-  const moveLayoutDrag = (e: React.PointerEvent<HTMLElement>) => {
-    if (!layoutEditMode || !dragControlRef.current) return;
-    const d = dragControlRef.current;
-    const dx = Math.max(-180, Math.min(180, d.origDx + (e.clientX - d.startX)));
-    const dy = Math.max(-220, Math.min(120, d.origDy + (e.clientY - d.startY)));
-    onUpdateSettings({
-      ...settings,
-      hudLayout: {
-        ...settings.hudLayout,
-        [d.key]: { ...settings.hudLayout[d.key], dx, dy },
-      },
-    });
+  const moveLayoutDrag=(e:React.PointerEvent<HTMLElement>)=>{
+    const d=dragControlRef.current;if(!layoutEditMode||!d||!dragOwner.current.owns(e.pointerId))return;
+    d.dx=boundedDrag(d.origDx+e.clientX-d.startX,d.bounds.minX,d.bounds.maxX);
+    d.dy=boundedDrag(d.origDy+e.clientY-d.startY,d.bounds.minY,d.bounds.maxY);
+    setDragPreview({key:d.key,dx:d.dx,dy:d.dy});
   };
-
-  const endLayoutDrag = () => {
-    dragControlRef.current = null;
+  const endLayoutDrag=(e:React.PointerEvent<HTMLElement>,save=true)=>{
+    if(!dragOwner.current.end(e.pointerId))return;
+    const d=dragControlRef.current;dragControlRef.current=null;setDragPreview(null);
+    if(save&&d)onUpdateSettings({...settings,hudLayout:{...settings.hudLayout,[d.key]:{...settings.hudLayout[d.key],dx:d.dx,dy:d.dy}}});
   };
+  const handleLookEnd=(e:React.PointerEvent<HTMLElement>)=>{if(lookOwner.current.end(e.pointerId))lookOriginRef.current=null;};
+  const handleFireEnd=(e:React.PointerEvent<HTMLElement>)=>{if(fireOwner.current.end(e.pointerId))engineRef.current?.setTouchFire(false);};
 
   const controlStyle = (key: HudControlKey): React.CSSProperties => {
-    const cfg = settings.hudLayout[key] || { dx: 0, dy: 0, scale: 1 };
+    const saved=settings.hudLayout[key] || { dx:0,dy:0,scale:1 };
+    const cfg=dragPreview?.key===key?{...saved,...dragPreview}:{...saved,...displayOffsets[key]};
     return {
       opacity: layoutEditMode ? 1 : (settings.opacity ?? 1),
       touchAction: "none",
@@ -191,26 +206,25 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const inDropPhase = hud.phase === 'plane' || hud.phase === 'freefall' || hud.phase === 'parachuting';
 
   return (
-    <div className="combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden">
+    <div ref={hudRoot} className={'combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden'+(showTouchControls?' touch-hud':'')}>
       {/* Touch Camera Look Zone (Right half behind buttons) */}
       {showTouchControls && !layoutEditMode && !backpackOpen && !mapOpen && !isPaused && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting') && (
         <div
           className="absolute inset-y-0 right-0 w-1/2 pointer-events-auto touch-none"
-          onLostPointerCapture={()=>{lookOriginRef.current=null;}}
+          onLostPointerCapture={handleLookEnd}
+          onPointerCancel={handleLookEnd}
           onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
+            if(!lookOwner.current.begin(e.pointerId))return;capture(e.currentTarget,e.pointerId);
             lookOriginRef.current = { x: e.clientX, y: e.clientY };
           }}
           onPointerMove={(e) => {
-            if (!lookOriginRef.current) return;
+            if (!lookOriginRef.current||!lookOwner.current.owns(e.pointerId)) return;
             const dx = e.clientX - lookOriginRef.current.x;
             const dy = e.clientY - lookOriginRef.current.y;
             lookOriginRef.current = { x: e.clientX, y: e.clientY };
             engineRef.current?.setTouchLook(dx, dy);
           }}
-          onPointerUp={() => {
-            lookOriginRef.current = null;
-          }}
+          onPointerUp={handleLookEnd}
         />
       )}
 
@@ -772,9 +786,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       )}
 
       {/* BOTTOM HUD: UTILITY + HP/ARMOR + WEAPON CARDS */}
-      <div className="absolute bottom-0 inset-x-0 p-2 sm:p-3 flex flex-wrap sm:flex-nowrap items-end justify-between gap-1.5 sm:gap-2">
+      <div className="hud-bottom absolute bottom-0 inset-x-0 p-2 sm:p-3 flex flex-wrap sm:flex-nowrap items-end justify-between gap-1.5 sm:gap-2">
         {/* Bottom-Left Utility Buttons */}
-        <div className="order-2 sm:order-1 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
+        <div className="hud-utility order-2 sm:order-1 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
           <button
             type="button"
             onClick={() => setBackpackOpen((v) => !v)}
@@ -792,7 +806,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           <button
             type="button"
             onClick={() => engineRef.current?.triggerGlooWall()}
-            title={'Deploy Flux Wall ['+label('KeyQ')+']'}
+            aria-label="Deploy Flux Wall" title={'Deploy Flux Wall ['+label('KeyQ')+']'}
             className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-cyan-400/60 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
           >
             <Shield className="w-3.5 h-3.5 text-cyan-400" />
@@ -802,7 +816,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           <button
             type="button"
             onClick={() => engineRef.current?.triggerMedkit()}
-            title={'Use Medkit ['+label('Digit4')+']'}
+            aria-label="Use medkit" title={'Use Medkit ['+label('Digit4')+']'}
             className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-emerald-400/60 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
           >
             <Heart className="w-3.5 h-3.5 text-emerald-400" />
@@ -813,7 +827,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <button
               type="button"
               onClick={() => engineRef.current?.triggerBandage()}
-              title={'Use Bandage ['+label('KeyV')+']'}
+              aria-label="Use bandage" title={'Use Bandage ['+label('KeyV')+']'}
               className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-slate-500 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
             >
               <PlusSquare className="w-3.5 h-3.5 text-slate-300" />
@@ -836,7 +850,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
 
         {/* Bottom-Center HP / EP / Armor Bars */}
-        <div className="order-1 basis-full sm:basis-auto sm:order-2 max-w-[270px] mx-auto w-full bg-slate-950/92 border border-slate-700 px-2 py-1 sm:py-1.5">
+        <div className="hud-health order-1 basis-full sm:basis-auto sm:order-2 max-w-[270px] mx-auto w-full bg-slate-950/92 border border-slate-700 px-2 py-1 sm:py-1.5">
           <div className="flex justify-between gap-2 text-[10px] sm:text-[11px] font-mono mb-1 tabular-nums whitespace-nowrap">
             <span className="text-amber-300">EP {hud.ep}</span>
             <span className="text-cyan-300">ARM {hud.armor}</span>
@@ -854,7 +868,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
 
         {/* Bottom-Right Weapon Slots & Ammo */}
-        <div className="order-3 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
+        <div className="hud-slots order-3 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
           {hud.slots.map((s, idx) => {
             const active = hud.activeSlot === idx;
             return (
@@ -885,7 +899,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         <>
           {/* Left Virtual Joystick */}
           <div
-            style={controlStyle('joystick')}
+            data-hud-control="joystick" style={controlStyle('joystick')}
             onPointerDown={(e) => {
               if (layoutEditMode) startLayoutDrag('joystick', e);
               else handleJoyStart(e);
@@ -894,12 +908,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               if (layoutEditMode) moveLayoutDrag(e);
               else handleJoyMove(e);
             }}
-            onPointerUp={() => {
-              if (layoutEditMode) endLayoutDrag();
-              else handleJoyEnd();
-            }}
-            onPointerCancel={handleJoyEnd}
-            className={`absolute bottom-28 left-4 w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 bg-slate-950/40 pointer-events-auto flex items-center justify-center touch-none ${
+            onPointerUp={(e)=>{if(layoutEditMode)endLayoutDrag(e);else handleJoyEnd(e);}}
+            onPointerCancel={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleJoyEnd(e);}}
+            onLostPointerCapture={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleJoyEnd(e);}}
+            aria-label="Movement joystick"
+            className={`hud-joystick absolute bottom-28 left-4 w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 bg-slate-950/40 pointer-events-auto flex items-center justify-center touch-none ${
               layoutEditMode && selectedControl === 'joystick' ? 'border-amber-400' : 'border-white/30'
             }`}
           >
@@ -910,14 +923,17 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </div>
 
           {/* Right Action Buttons (Individually movable/scalable in HUD Layout Mode) */}
+          {(!inDropPhase||layoutEditMode)&&<>
           <button
             type="button"
-            style={controlStyle('scope')}
+            data-hud-control="scope" style={controlStyle('scope')}
             onPointerDown={(e) => startLayoutDrag('scope', e)}
             onPointerMove={moveLayoutDrag}
-            onPointerUp={endLayoutDrag}
+            onPointerUp={(e)=>endLayoutDrag(e)}
+            onPointerCancel={(e)=>endLayoutDrag(e,false)}
+            onLostPointerCapture={(e)=>endLayoutDrag(e,false)}
             onClick={() => !layoutEditMode && engineRef.current?.toggleAim()}
-            className={`absolute bottom-44 right-20 w-12 h-12 bg-slate-950/80 border text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+            className={`hud-action hud-scope absolute bottom-44 right-20 w-12 h-12 bg-slate-950/80 border text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
               layoutEditMode && selectedControl === 'scope' ? 'border-amber-400 text-amber-300' : 'border-cyan-400 text-cyan-300'
             }`}
           >
@@ -926,12 +942,14 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           <button
             type="button"
-            style={controlStyle('jump')}
+            data-hud-control="jump" style={controlStyle('jump')}
             onPointerDown={(e) => startLayoutDrag('jump', e)}
             onPointerMove={moveLayoutDrag}
-            onPointerUp={endLayoutDrag}
+            onPointerUp={(e)=>endLayoutDrag(e)}
+            onPointerCancel={(e)=>endLayoutDrag(e,false)}
+            onLostPointerCapture={(e)=>endLayoutDrag(e,false)}
             onClick={() => !layoutEditMode && engineRef.current?.triggerJump()}
-            className={`absolute bottom-44 right-4 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+            className={`hud-action hud-jump absolute bottom-44 right-4 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
               layoutEditMode && selectedControl === 'jump' ? 'border-amber-400' : 'border-slate-400'
             }`}
           >
@@ -940,12 +958,14 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           <button
             type="button"
-            style={controlStyle('crouch')}
+            data-hud-control="crouch" style={controlStyle('crouch')}
             onPointerDown={(e) => startLayoutDrag('crouch', e)}
             onPointerMove={moveLayoutDrag}
-            onPointerUp={endLayoutDrag}
+            onPointerUp={(e)=>endLayoutDrag(e)}
+            onPointerCancel={(e)=>endLayoutDrag(e,false)}
+            onLostPointerCapture={(e)=>endLayoutDrag(e,false)}
             onClick={() => !layoutEditMode && engineRef.current?.triggerCrouch()}
-            className={`absolute bottom-28 right-36 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+            className={`hud-action hud-crouch absolute bottom-28 right-36 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
               layoutEditMode && selectedControl === 'crouch' ? 'border-amber-400' : 'border-slate-400'
             }`}
           >
@@ -954,12 +974,14 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           <button
             type="button"
-            style={controlStyle('reload')}
+            data-hud-control="reload" style={controlStyle('reload')}
             onPointerDown={(e) => startLayoutDrag('reload', e)}
             onPointerMove={moveLayoutDrag}
-            onPointerUp={endLayoutDrag}
+            onPointerUp={(e)=>endLayoutDrag(e)}
+            onPointerCancel={(e)=>endLayoutDrag(e,false)}
+            onLostPointerCapture={(e)=>endLayoutDrag(e,false)}
             onClick={() => !layoutEditMode && engineRef.current?.triggerReload()}
-            className={`absolute bottom-28 right-20 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
+            className={`hud-action hud-reload absolute bottom-28 right-20 w-12 h-12 bg-slate-950/80 border text-white text-[10px] font-bold flex items-center justify-center pointer-events-auto ${
               layoutEditMode && selectedControl === 'reload' ? 'border-amber-400' : 'border-slate-400'
             }`}
           >
@@ -968,24 +990,23 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           <button
             type="button"
-            style={controlStyle('fire')}
+            data-hud-control="fire" style={controlStyle('fire')}
             onPointerDown={(e) => {
               if (layoutEditMode) startLayoutDrag('fire', e);
-              else { e.currentTarget.setPointerCapture(e.pointerId); engineRef.current?.setTouchFire(true); }
+              else if(fireOwner.current.begin(e.pointerId)){capture(e.currentTarget,e.pointerId);engineRef.current?.setTouchFire(true);}
             }}
             onPointerMove={moveLayoutDrag}
-            onPointerUp={() => {
-              if (layoutEditMode) endLayoutDrag();
-              else engineRef.current?.setTouchFire(false);
-            }}
-            onLostPointerCapture={() => engineRef.current?.setTouchFire(false)}
-            onPointerCancel={() => engineRef.current?.setTouchFire(false)}
-            className={`absolute bottom-28 right-4 w-14 h-14 bg-red-600/90 border-2 text-white font-display font-bold text-xs flex items-center justify-center pointer-events-auto ${
+            onPointerUp={(e)=>{if(layoutEditMode)endLayoutDrag(e);else handleFireEnd(e);}}
+            onLostPointerCapture={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleFireEnd(e);}}
+            onPointerCancel={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleFireEnd(e);}}
+            aria-label="Fire"
+            className={`hud-action hud-fire absolute bottom-28 right-4 w-14 h-14 bg-red-600/90 border-2 text-white font-display font-bold text-xs flex items-center justify-center pointer-events-auto ${
               layoutEditMode && selectedControl === 'fire' ? 'border-amber-300' : 'border-white'
             }`}
           >
             <Crosshair className="w-5 h-5" />
           </button>
+          </>}
         </>
       )}
 

@@ -3,6 +3,7 @@ import type { CharacterHero, OutfitBundle } from '../catalog';
 import { bindOperator, copyOperator } from '../animation/skin';
 import { assets } from '../rendering/AssetManager';
 import { Surface } from './modeling';
+import {buildFantasyCostume,fantasyCostumeFor} from './fantasyCostumes';
 
 const rubber = 0x18191a, webbing = 0x353432, seam = 0x555452, steel = 0x838488;
 const muted = (c: string, amount = 0.55) => new THREE.Color(c).lerp(new THREE.Color(0x272725), amount);
@@ -32,6 +33,23 @@ function weaveTexture() {
   return tex;
 }
 const weave = weaveTexture();
+function patinaTexture(){
+  const size=128,pixels=new Uint8Array(size*size*4);
+  let seed=23;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const grain=(seed/4294967296-.5)*18;
+    const brush=Math.sin(x*.6+Math.sin(y*.13)*.24)*11;
+    const scratches=(x+Math.floor(y/24)*17)%43===0?28:0;
+    const v=Math.round(Math.max(60,Math.min(246,174+grain+brush+scratches)));
+    pixels.set([v,v,v,255],(y*size+x)*4);
+  }
+  const tex=new THREE.DataTexture(pixels,size,size);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;
+  return tex;
+}
+const patina=patinaTexture();
 
 function joint(parent: THREE.Object3D, name: string, x: number, y: number, z = 0) {
   const part = new THREE.Group();
@@ -42,9 +60,9 @@ function joint(parent: THREE.Object3D, name: string, x: number, y: number, z = 0
 }
 
 // Continuous section loft with local displacements in metres.
-function sculpt(head:THREE.Group, tone:string, detailed:boolean){
+function sculpt(head:THREE.Group, tone:string, detailed:boolean, moderate=false){
   const rows=[[-44,23,32,54],[-36,42,47,44],[-15,62,72,23],[9,71,83,13],[39,82,94,5],[65,84,98,0],[106,83,98,-4],[141,73,87,-8],[162,51,66,-9],[174,1,1,-9]];
-  const n=detailed?112:40,m=detailed?92:28;
+  const n=detailed?(moderate?64:112):40,m=detailed?(moderate?48:92):28;
   const pos:number[]=[],colors:number[]=[],uv:number[]=[],idx:number[]=[];
   const base=new THREE.Color(tone),lip=new THREE.Color(0x8d453f);
   for(let j=0;j<=m;j++){
@@ -70,7 +88,7 @@ function sculpt(head:THREE.Group, tone:string, detailed:boolean){
   g.computeVertexNormals();
   head.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({name:'complexion',vertexColors:true,roughness:.63})));
 }
-function headGear(head: THREE.Group, hero: CharacterHero, colors: OutfitBundle['colors'], detailed: boolean) {
+function headGear(head: THREE.Group, hero: CharacterHero, colors: OutfitBundle['colors'], detailed: boolean, moderate=false) {
   const face = new Surface(detailed ? 24 : 10), metal = new Surface(detailed ? 16 : 8);
   const skin = hero.skinTone, hair = muted(colors.head?.style === 'hair_only' ? colors.head.primary : hero.hairColor, 0.32);
   const style = colors.head?.style;
@@ -78,7 +96,7 @@ function headGear(head: THREE.Group, hero: CharacterHero, colors: OutfitBundle['
   const trim = muted(colors.head?.accent ?? colors.top.accent, 0.24);
   const shell = muted(colors.head?.primary ?? colors.top.primary);
   const mask = colors.mask;
-  sculpt(head,skin,detailed);
+  sculpt(head,skin,detailed,moderate);
   for (const s of [-1, 1]) {
     face.oval(skin, s * .083, .045, 0, .014, .031, .017);
     const eye=joint(head,s===1?'leftEye':'rightEye',s*.033,.061,.086);
@@ -153,6 +171,10 @@ function headGear(head: THREE.Group, hero: CharacterHero, colors: OutfitBundle['
 }
 
 function outfitGeometry(hips: THREE.Group, hero: CharacterHero, outfit: OutfitBundle, detailed: boolean) {
+  if(fantasyCostumeFor(outfit.id)){
+    buildFantasyCostume(hips,hero,outfit,detailed,{weave,patina},headGear);
+    return;
+  }
   const c = outfit.colors;
   const shirt = muted(c.top.primary, .31), pants = muted(c.bottom.primary, .38);
   const panel = muted(c.top.secondary, .85), trim = muted(c.top.secondary, .34);
@@ -359,7 +381,7 @@ export function loadOperator(hero: string, outfit: string, detailed = true) {
   if (hero !== 'phantom' || outfit !== 'golden_oni' || typeof document === 'undefined' || (location.protocol === 'file:' || window.__apexOffline) && !window.__apexModels) return;
   const key = [hero,outfit,detailed].join('/');
   const url = '/assets/characters/phantom-' + (detailed ? 'studio' : 'field') + '.glb';
-  return assets.operator(window.__apexModels?.[detailed?'studio':'field'] ?? url, weave).then(model => { if (model) templates.set(key,model); });
+  return assets.operator(window.__apexModels?.[detailed?'studio':'field'] ?? url, weave, detailed?patina:undefined).then(model => { if (model) templates.set(key,model); });
 }
 
 export function createBody(hero: CharacterHero, outfit: OutfitBundle, detailed: boolean) {

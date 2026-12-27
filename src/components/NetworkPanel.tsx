@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState} from 'react';
+import {TouchOwner} from '../game/touchInput';
+import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import type {SettingsState} from '../game/types';
 import {startArena} from '../game/networking/ArenaView';
 import {loadout,type Snapshot} from '../game/networking/arena';
@@ -19,6 +20,7 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
   const [leaders,setLeaders]=useState<LeaderboardEntry[]>([]);
   const [rank,setRank]=useState<RankSummary>();
   const [connected,ready]=useState(false);
+  const fireOwner=useRef(new TouchOwner());
   const [unavailable,setUnavailable]=useState(false);
   const send=(type:string,data={})=>{
     if(socket.current?.readyState===1)socket.current.send(JSON.stringify({type,...data}));
@@ -57,7 +59,7 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
       s.onclose=()=>{
         clearTimeout(handshake);
         if(stopped||socket.current!==s)return;
-        ready(false);
+        view.current?.setConnectionActive(false);fireOwner.current.reset();ready(false);
         const delay=policy.nextDelay();
         if(delay===null){
           setUnavailable(true);
@@ -79,9 +81,11 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
     view.current=startArena(host.current,state,id,settings,input=>send('input',{input}));
     return ()=>{view.current?.dispose();view.current=null;soundEngine.startLobbyAmbience();};
   },[playing,id]);
+  useEffect(()=>{view.current?.setConnectionActive(connected);if(!connected||!playing)fireOwner.current.reset();},[connected,playing]);
   const me=state?.players.find(p=>p.id===id);
   const touch=settings.controlScheme==='touch' || (settings.controlScheme==='auto' && navigator.maxTouchPoints>0);
   const ctl=view.current?.control;
+  const endFire=(e:PointerEvent<HTMLButtonElement>)=>{if(fireOwner.current.end(e.pointerId)&&view.current)view.current.control.fire=false;};
   return <section className="arena fixed inset-0 z-50 bg-slate-950 grid place-items-center">
     <div ref={host} className="absolute inset-0"/>
     {playing && me && state ? <>
@@ -90,18 +94,18 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
         {!connected?status:state.countdown>0?'Starting in '+Math.ceil(state.countdown):me.hp?me.team+' team':'Eliminated · Wait for next round'}
       </div>
       <div className="pointer-events-none text-white text-xl absolute">＋</div>
-      <div className="absolute bottom-3 flex items-center gap-2 text-sm bg-slate-950/85 p-2">
+      <div className="online-health absolute bottom-3 flex items-center gap-2 text-sm bg-slate-950/85 p-2">
         HP {me.hp} · {me.healing?'Healing':me.reload?'Reloading':loadout[me.slot].name+' '+me.ammo[me.slot]+'/'+me.reserve[me.slot]}
         <button onClick={()=>{if(ctl)ctl.slot=1-me.slot;}}>Swap</button>
         <button onClick={()=>{if(ctl)ctl.heal=true;}}>Heal {me.meds}</button>
       </div>
-      {touch && <div className="absolute right-2 bottom-20 grid grid-cols-2 gap-2">
+      {touch && <div className="online-touch-actions absolute right-2 bottom-20 grid grid-cols-2 gap-2">
         <button onClick={()=>{if(ctl)ctl.jump=true;}}>Jump</button>
         <button onClick={()=>{if(ctl)ctl.crouch=!ctl.crouch;}}>Crouch</button>
         <button onClick={()=>{if(ctl)ctl.reload=true;}}>Reload</button>
         <button onClick={()=>{if(ctl)ctl.aim=!ctl.aim;}}>Aim</button>
-        <button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);if(ctl)ctl.fire=true;}}
-          onLostPointerCapture={()=>{if(ctl)ctl.fire=false;}}>Fire</button>
+        <button disabled={!connected} aria-label="Fire" onPointerDown={e=>{if(!connected||!fireOwner.current.begin(e.pointerId))return;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}if(ctl)ctl.fire=true;}}
+          onPointerUp={endFire} onPointerCancel={endFire} onLostPointerCapture={endFire}>Fire</button>
       </div>}
       <button className="absolute top-3 right-2" onClick={()=>send('leave')}>Leave</button>
     </> :

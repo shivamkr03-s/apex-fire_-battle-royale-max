@@ -18,7 +18,8 @@
     font-family: var(--font-sans);
     background-color: #0b0e14;
     color: #f8fafc;
-    touch-action: none;
+    touch-action: auto;
+    overscroll-behavior: none;
   }
 }
 
@@ -236,3 +237,44 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .recovery-actions button:first-child{background:#77d9ed;color:#071720;border-color:#77d9ed;}
 .recovery-card small{display:block;margin-top:15px;color:#a7bec6;line-height:1.5;font-size:11px;}
 @media(max-width:420px){.recovery-actions{grid-template-columns:1fr}.recovery-card{padding:20px}.recovery-shell{place-items:start center;}}
+
+/* Touch HUD: preserve native scroll in menus; only the 3D canvas and input surfaces suppress gestures. */
+canvas{touch-action:none;}
+.touch-hud .hud-action{border-radius:32%;box-shadow:0 4px 12px #0007;font-weight:700;}
+.touch-hud .hud-fire{border-radius:50%;background:linear-gradient(145deg,#d54950ed,#872132ee);}
+.touch-hud .hud-joystick{box-shadow:0 4px 14px #07192688;border-color:#a5eaf082;}
+.touch-hud .hud-health{border-radius:8px;}
+@media (max-width:600px) and (min-height:500px){
+  .touch-hud .hud-bottom{display:grid;grid-template-columns:1fr;gap:4px;padding:5px 8px;}
+  .touch-hud .hud-health{order:0;max-width:100%;width:100%;margin:0;padding:4px 8px;}
+  .touch-hud .hud-slots{order:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px;}
+  .touch-hud .hud-slots button{min-width:0!important;max-width:none!important;min-height:37px;padding:4px 6px;}
+  .touch-hud .hud-utility{order:2;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;gap:4px;}
+  .touch-hud .hud-utility button{min-height:34px;justify-content:center;padding:4px;}
+  .touch-hud .hud-joystick{bottom:132px;left:10px;width:88px;height:88px;}
+  .touch-hud .hud-action{width:48px;height:48px;bottom:132px;}
+  .touch-hud .hud-fire{width:54px;height:54px;right:9px;}
+  .touch-hud .hud-reload{right:70px;}
+  .touch-hud .hud-crouch{right:124px;}
+  .touch-hud .hud-scope{bottom:191px;right:70px;}
+  .touch-hud .hud-jump{bottom:191px;right:10px;}
+  .touch-hud .hud-bottom .hud-health span{font-size:10px;}
+}
+@media (max-height:540px) and (orientation:landscape){
+  .touch-hud .hud-bottom{display:flex;flex-wrap:nowrap;gap:4px;padding:4px 7px;}
+  .touch-hud .hud-utility,.touch-hud .hud-slots{flex-shrink:1;min-width:0;}
+  .touch-hud .hud-slots button{min-width:0!important;max-width:13vw!important;padding:4px 5px;}
+  .touch-hud .hud-utility button{min-width:31px;min-height:35px;padding:4px;}
+  .touch-hud .hud-joystick{bottom:65px;left:12px;width:84px;height:84px;}
+  .touch-hud .hud-action{bottom:65px;width:44px;height:44px;}
+  .touch-hud .hud-fire{width:54px;height:54px;right:10px;}
+  .touch-hud .hud-reload{right:72px;}
+  .touch-hud .hud-crouch{right:122px;}
+  .touch-hud .hud-scope{bottom:122px;right:72px;}
+  .touch-hud .hud-jump{bottom:122px;right:12px;}
+}
+
+.arena .online-touch-actions{touch-action:none;right:max(10px,env(safe-area-inset-right,0px));bottom:max(82px,calc(env(safe-area-inset-bottom,0px) + 70px));}
+.arena .online-touch-actions button{min-width:66px;min-height:44px;border:1px solid #a8e8ed60;border-radius:8px;background:#0c3548df;color:#e1f7ff;font-size:12px;padding:6px;}
+.arena .online-touch-actions button[aria-label=Fire]{grid-column:2;background:#a92f38ef;border-color:#ffc7ca;}
+@media(max-width:480px){.arena .online-health{max-width:94vw;font-size:11px;bottom:max(5px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;justify-content:center}.arena .online-health button{min-height:35px;padding:5px 8px}.arena .online-touch-actions{gap:5px}.arena .online-touch-actions button{min-width:56px;min-height:42px;}}

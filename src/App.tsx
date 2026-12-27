@@ -1,4 +1,5 @@
 import { readProfile, persist, reward, record } from './game/profile';
+import {DEFAULT_HUD_LAYOUT,SETTINGS_STORAGE_KEY,loadSavedSettings,sanitizeSettings} from './game/settings';
 import { NetworkPanel } from './components/NetworkPanel';
 import { loadOperator } from './game/three/operator';
 import {preloadFieldOperator,fieldVariantFor} from './game/three/fieldOperator';
@@ -15,7 +16,7 @@ import {
 import { soundEngine } from './game/audio';
 import { LobbyScene } from './game/three/LobbyScene';
 import { CombatEngine, type CombatHudSnapshot } from './game/three/CombatEngine';
-import type { BrSquadMode, HudLayoutConfig, PlayerProfileState, SettingsState } from './game/types';
+import type { BrSquadMode, PlayerProfileState, SettingsState } from './game/types';
 import { TitleSplash } from './components/TitleSplash';
 import { LobbyHUD, type ActiveLobbyModal } from './components/LobbyHUD';
 import { VaultModal } from './components/VaultModal';
@@ -28,41 +29,7 @@ import { CombatHUD } from './components/CombatHUD';
 
 type AppScreenState = 'title' | 'lobby' | 'playing' | 'paused' | 'gameover';
 
-export const DEFAULT_HUD_LAYOUT: HudLayoutConfig = {
-  joystick: { dx: 0, dy: 0, scale: 1 },
-  fire: { dx: 0, dy: 0, scale: 1 },
-  scope: { dx: 0, dy: 0, scale: 1 },
-  jump: { dx: 0, dy: 0, scale: 1 },
-  crouch: { dx: 0, dy: 0, scale: 1 },
-  reload: { dx: 0, dy: 0, scale: 1 },
-};
-
-const SETTINGS_STORAGE_KEY = 'apex_fire_settings_v1';
-
-function loadSavedSettings(): SettingsState {
-  const defaults: SettingsState = {
-    graphicsPreset: navigator.hardwareConcurrency<=4?'low':navigator.maxTouchPoints>0?'medium':'high',
-    controlScheme: 'auto',
-    sensitivity: 1.0,
-    sfxVolume: 0.7,
-    bgmVolume: 0.5,
-    autoFire: false,
-    hudLayout: DEFAULT_HUD_LAYOUT,
-  };
-  if (typeof window === 'undefined') return defaults;
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw);
-    return {
-      ...defaults,
-      ...parsed,
-      hudLayout: { ...DEFAULT_HUD_LAYOUT, ...(parsed.hudLayout || {}) },
-    };
-  } catch {
-    return defaults;
-  }
-}
+export {DEFAULT_HUD_LAYOUT} from './game/settings';
 
 export default function App() {
   const autostart =
@@ -89,8 +56,8 @@ export default function App() {
   const [combatHud, setCombatHud] = useState<CombatHudSnapshot | null>(null);
   const [matchNonce, setMatchNonce] = useState(0);
 
-  const updateSettings = useCallback((next: SettingsState) => {
-    setSettings(next);
+  const updateSettings = useCallback((input: SettingsState) => {
+    const next=sanitizeSettings(input);setSettings(next);
     soundEngine.setVolumes(1, next.sfxVolume, next.bgmVolume);
     combatEngineRef.current?.setAutoFire(next.autoFire);
     try {

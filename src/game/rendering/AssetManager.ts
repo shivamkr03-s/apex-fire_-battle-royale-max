@@ -7,15 +7,15 @@ class AssetManager {
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private models = new Map<string, Promise<THREE.Group | null>>();
   progress = { loaded: 0, total: 0, failed: 0 };
-  operator(url: string, weave: THREE.Texture) {
+  operator(url: string, weave: THREE.Texture, patina?:THREE.Texture) {
     const pending = this.models.get(url);
     if (pending) return pending;
     this.progress.total++;
-    const promise = this.load(url, weave);
+    const promise = this.load(url, weave, patina);
     this.models.set(url, promise);
     return promise;
   }
-  private async load(url: string, weave: THREE.Texture) {
+  private async load(url: string, weave: THREE.Texture, patina?:THREE.Texture) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const { scene, animations } = await this.loader.loadAsync(url);
@@ -32,6 +32,10 @@ class AssetManager {
           if (o instanceof THREE.SkinnedMesh && o.material.name === 'fabric' && !o.material.map) {
             o.material.map = o.material.bumpMap = o.material.roughnessMap = weave;
             o.material.bumpScale = .002;
+          }
+          if(patina&&o instanceof THREE.SkinnedMesh&&o.material.name==='hardware'){
+            o.material.bumpMap=o.material.roughnessMap=patina;
+            o.material.bumpScale=.00065;
           }
         });
         this.progress.loaded++;
