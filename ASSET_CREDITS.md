@@ -43,3 +43,5 @@ Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.co
 - Two solid central map landmarks: tevy Corner Shop Block v2 LOD2 (https://tevy.dev/models/corner-shop-block), 438 triangles, and Car Workshop v2 LOD2 (https://tevy.dev/models/workshop-building), 9,196 triangles, CC0 1.0. Locally repacked textures and exterior fitted to existing solid collision boxes; no interior navigation promised.
 
 - Port decor and solid cargo cover: tevy 20 ft Shipping Container LOD2 (https://tevy.dev/models/shipping-container-20ft), 664 triangles; tevy Circuit Floodlight Mast LOD2 (https://tevy.dev/models/floodlight-mast), 1,858 triangles. CC0 1.0, locally repacked and used as visual-only scenery.
+
+- Sport motorcycle visuals: tevy Sport Motorcycle v1 LOD1/LOD2 (https://tevy.dev/models/sport-motorcycle), CC0 1.0. Measured 20,412/5,704 triangles, locally transcoded KTX2 textures to PNG and retained meshopt geometry; independent wheel visual nodes, no change to driving/collision simulation. Opaque glass avoids costly refraction.

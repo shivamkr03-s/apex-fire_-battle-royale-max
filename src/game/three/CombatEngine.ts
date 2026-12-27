@@ -56,6 +56,7 @@ import {
 } from './characterBuilder';
 import { buildCombatWorld, createLootMesh, type BuiltWorld, type LootSpot, type ObstacleBox } from './worldBuilder';
 import { buildDropPlane, type VehicleInstance } from './vehicleBuilder';
+import { animateParachuteVisual, resetParachuteVisual } from './parachuteVisual';
 
 export type TeamSide = 'A' | 'B';
 export type AiPolicy = 'rusher' | 'flanker' | 'cover' | 'sniper';
@@ -1020,7 +1021,7 @@ export class CombatEngine {
     if (c.dropState !== 'freefall') return;
     c.dropState = 'parachuting';
     c.isParachuting = true;
-    if (c.parachute) c.parachute.visible = true;
+    if (c.parachute) { resetParachuteVisual(c.parachute); c.parachute.visible = true; }
     if (c.isPlayer) {
       this.phase = 'parachuting';
       this.showBanner('PARACHUTE DEPLOYED · STEER TO POI', 2.0);
@@ -2123,6 +2124,7 @@ export class CombatEngine {
         c.parachute.visible = c.dropState === 'parachuting' && distToCam < 125;
         c.parachute.position.copy(c.position);
         c.parachute.rotation.y = c.yaw;
+        if(c.parachute.visible) animateParachuteVisual(c.parachute,dt,time,(c.velocity.x*Math.cos(c.yaw)-c.velocity.z*Math.sin(c.yaw))/16);
       }
 
       // Distance LOD for 50-player rig animation performance
@@ -2584,7 +2586,7 @@ export class CombatEngine {
       : p.dropState === 'freefall'
         ? 5.8
         : p.dropState === 'parachuting'
-          ? 5.5
+          ? 7.5
           : p.isAiming
             ? 2.15
             : 3.5;
@@ -2593,7 +2595,7 @@ export class CombatEngine {
 
     const lookTarget = new THREE.Vector3(
       p.position.x - Math.cos(p.yaw) * shoulder * 0.6,
-      p.position.y + camHeight - 0.2,
+      p.position.y + camHeight - 0.2 + (p.dropState === 'parachuting' ? .72 : 0),
       p.position.z + Math.sin(p.yaw) * shoulder * 0.6,
     );
 

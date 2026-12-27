@@ -105,6 +105,17 @@ export default function App() {
   const combatMountRef = useRef<HTMLDivElement | null>(null);
   const combatEngineRef = useRef<CombatEngine | null>(null);
 
+  // Apply saved audio sliders even when an embedded/mobile session auto-starts.
+  // The engine waits for a real pointer or keyboard gesture to unlock audio.
+  useEffect(() => {
+    soundEngine.setVolumes(1, settings.sfxVolume, settings.bgmVolume);
+  }, [settings.sfxVolume, settings.bgmVolume]);
+
+  useEffect(() => {
+    soundEngine.setAmbience(screen === 'lobby' ? 'lobby' : screen === 'playing' ? 'match' : 'quiet');
+    return () => soundEngine.setAmbience('quiet');
+  }, [screen]);
+
   // Sync document.body.dataset.state for testability & state clarity
   useEffect(() => {
     document.body.dataset.state = screen;
@@ -125,7 +136,6 @@ export default function App() {
   const enterLobby = useCallback(() => {
     soundEngine.setVolumes(1, settings.sfxVolume, settings.bgmVolume);
     soundEngine.playUiClick();
-    soundEngine.startLobbyAmbience();
     setScreen('lobby');
   }, [settings.sfxVolume, settings.bgmVolume]);
 
@@ -275,7 +285,6 @@ export default function App() {
 
   const handleStartMatch = () => {
     soundEngine.playUiClick();
-    soundEngine.stopLobbyAmbience();
     setActiveModal(null);
     setCombatHud(null);
     setMatchNonce((n) => n + 1);
@@ -411,7 +420,6 @@ export default function App() {
               }}
               onReturnLobby={() => {
                 setCombatHud(null);
-                soundEngine.startLobbyAmbience();
                 setScreen('lobby');
               }}
               onPlayAgain={() => {

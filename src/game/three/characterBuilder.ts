@@ -4,6 +4,7 @@ import { createBody } from './operator';
 import {attachFieldOperator,fieldVariantFor} from './fieldOperator';
 import { Surface } from './modeling';
 import {attachFoxCompanion} from './companionVisual';
+import { createParachuteVisual } from './parachuteVisual';
 import * as THREE from 'three';
 import type { CharacterHero, EmoteDef, OutfitBundle, PetDef, WeaponDef } from '../catalog';
 import { buildWeaponMesh } from './weaponBuilder';
@@ -408,32 +409,5 @@ export function buildCompanionPet(pet: PetDef): THREE.Group {
 }
 
 export function buildParachute(accentColor: string = '#f59e0b'): THREE.Group {
-  const g = new THREE.Group();
-  const canopyMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(accentColor),
-    roughness: 0.55,
-    side: THREE.DoubleSide,
-  });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, side: THREE.DoubleSide });
-
-  const canopy = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), canopyMat);
-  canopy.scale.set(1.3, 0.72, 0.9);
-  canopy.position.y = 2.6;
-  g.add(canopy);
-
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.35), trimMat);
-  stripe.position.y = 3.55;
-  g.add(stripe);
-
-  const cordMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-  for (const sx of [-1, 1]) {
-    for (const sz of [-0.6, 0.6]) {
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 2.2, 4), cordMat);
-      cord.position.set(sx * 0.85, 2.0, sz * 0.45);
-      cord.rotation.z = sx * 0.42;
-      cord.rotation.x = -sz * 0.22;
-      g.add(cord);
-    }
-  }
-  return g;
+  return createParachuteVisual(accentColor);
 }

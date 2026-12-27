@@ -1,6 +1,6 @@
 import { Surface } from './modeling';
 import {attachTransportVisual} from './transportVisual';
-import {attachPickupVisual} from './vehicleVisual';
+import {attachPickupVisual,attachMotorcycleVisual} from './vehicleVisual';
 import * as THREE from 'three';
 
 export interface VehicleInstance {
@@ -126,6 +126,7 @@ export function buildVehicleMesh(type: 'jeep' | 'moto', colorHex?: string): { gr
   });
 
   if(type==='jeep')attachPickupVisual(group,wheels,colorHex);
+  else attachMotorcycleVisual(group,wheels,Boolean(colorHex));
   return { group, wheels };
 }
 

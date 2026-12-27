@@ -69,7 +69,7 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
   const playing=state?.phase==='playing' && !unavailable;
   useEffect(()=>{
     if(!playing || !host.current || !state)return;
-    soundEngine.stopLobbyAmbience();
+    soundEngine.startMatchAmbience();
     view.current=startArena(host.current,state,id,settings,input=>send('input',{input}));
     return ()=>{view.current?.dispose();view.current=null;soundEngine.startLobbyAmbience();};
   },[playing,id]);
