@@ -1,5 +1,6 @@
 import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
 import {terrainBiome} from './terrainBiome';
+import {attachLandmarkVisual} from './landmarkVisual';
 import { addPalmTree, dressMap, tile } from './landscape';
 import * as THREE from 'three';
 import type { MapId } from '../catalog';
@@ -408,6 +409,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   // 1. Central Military Compound, Watchtower & Vaultable Perimeter Walls
   addBoxObstacle(group, obstacles, 'mil_hq', -16, 0, -16, 13, 6.2, 11, stoneMat, true);
   addBoxObstacle(group, obstacles, 'mil_hangar', 18, 0, -18, 15, 5.8, 12, metalBlueMat, true);
+  for(const o of obstacles)if(o.id==='mil_hq'||o.id==='mil_hangar')attachLandmarkVisual(group,o);
   addBoxObstacle(group, obstacles, 'mil_tower', 0, 0, -34, 5, 11.5, 5, ochreMat, true);
   addBoxObstacle(group, obstacles, 'mil_low_1', -4, 0, -10, 5.5, 1.25, 0.75, stoneMat, true);
   addBoxObstacle(group, obstacles, 'mil_low_2', 6, 0, -10, 5.5, 1.25, 0.75, stoneMat, true);

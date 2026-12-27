@@ -39,3 +39,5 @@ Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.co
 - Mochi Kitsune visual: tevy Red Fox LOD1, CC0 1.0 (https://tevy.dev/models/red-fox), 4,500 triangles, skinned model with original idle clip; embedded textures locally transcoded for portable browser use.
 
 - Civilian pickup visuals for original jeep-class vehicles: tevy Crew-Cab Pickup (https://tevy.dev/models/pickup-truck), CC0 1.0, actual measured GLB geometry 10,098 triangles detail and 3,159 triangles budget. Local texture transcode; visual wheels only, existing vehicle simulation unchanged.
+
+- Two solid central map landmarks: tevy Corner Shop Block v2 LOD2 (https://tevy.dev/models/corner-shop-block), 438 triangles, and Car Workshop v2 LOD2 (https://tevy.dev/models/workshop-building), 9,196 triangles, CC0 1.0. Locally repacked textures and exterior fitted to existing solid collision boxes; no interior navigation promised.

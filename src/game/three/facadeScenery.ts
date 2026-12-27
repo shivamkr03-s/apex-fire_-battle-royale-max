@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import type {ObstacleBox} from './worldBuilder';
+import {landmarkAsset} from './landmarkVisual';
 
 type WindowPlacement={x:number,y:number,z:number,yaw:number,scale:number};
 /** Decoration only: apply licensed window modules to already-solid building
  * faces, never to existing open doors, stairs, collision or traversal paths. */
 export function facadePlacements(obstacles:ObstacleBox[],max=156):WindowPlacement[]{
   const result:WindowPlacement[]=[];
-  const buildings=obstacles.filter(o=>!o.door&&!o.destructible && (o.minY??0)<.08 && o.maxY>=5 &&
+  const buildings=obstacles.filter(o=>!landmarkAsset(o.id)&&!o.door&&!o.destructible && (o.minY??0)<.08 && o.maxY>=5 &&
     o.maxX-o.minX>=8 && o.maxZ-o.minZ>=6)
     .sort((a,b)=>Math.hypot((a.minX+a.maxX)/2,(a.minZ+a.maxZ)/2)-Math.hypot((b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2));
   for(const o of buildings.slice(0,22)){

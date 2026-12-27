@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MapId } from '../catalog';
 import type { ObstacleBox } from './worldBuilder';
+import {landmarkAsset} from './landmarkVisual';
 
 function rng(seed: number) {
   return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
@@ -233,7 +234,7 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
   const shadows=new THREE.InstancedMesh(shadowGeo,shadowMat,obstacles.length);
   const tShadow=new THREE.Object3D();tShadow.rotation.x=-Math.PI/2;
   obstacles.forEach((o,i)=>{
-    facade(b,o);
+    if(o.mesh&&landmarkAsset(o.id)){const detail=new Details(),decor=new THREE.Group();facade(detail,o);detail.build(decor);group.add(decor);o.mesh.userData.landmarkFallback=decor;}else facade(b,o);
     tShadow.position.set((o.maxX+o.minX)/2,.013,(o.maxZ+o.minZ)/2);
     tShadow.scale.set((o.maxX-o.minX)*1.6+1.7,(o.maxZ-o.minZ)*1.6+1.7,1);
     tShadow.updateMatrix();shadows.setMatrixAt(i,tShadow.matrix);
