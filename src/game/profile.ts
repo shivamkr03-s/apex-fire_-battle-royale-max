@@ -76,7 +76,16 @@ export function normalizeProfile(input:unknown,now=Date.now()):PlayerProfileStat
   for(const w of WEAPONS)if(w.isEvo)p.evoLevels[w.id]=Math.min(w.maxEvoLevel,Math.max(1,nonnegative(evo[w.id],1)));
   const missions=Array.isArray(s.missions)?s.missions.map(obj):[];
   p.missions=p.missions.map(m=>{const old=missions.find(v=>v.id===m.id);return old?{...m,progress:Math.min(m.target,nonnegative(old.progress,0)),claimed:old.claimed===true}:m;});
-  p.matchHistory=Array.isArray(s.matchHistory)?s.matchHistory.slice(0,12).map(obj).filter(h=>typeof h.id==='string').map(h=>({id:txt(h.id,'match',80),mode:txt(h.mode,'MATCH'),map:txt(h.map,'Unknown'),won:h.won===true,kills:nonnegative(h.kills,0),damage:nonnegative(h.damage,0),headshots:nonnegative(h.headshots,0),timestamp:txt(h.timestamp,'',80),...(typeof h.survivalSec==='number'&&Number.isFinite(h.survivalSec)?{survivalSec:nonnegative(h.survivalSec,0,3600)}:{})})):[];
+  const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+  p.matchHistory=Array.isArray(s.matchHistory)?s.matchHistory.slice(0,12).map(obj).filter(h=>typeof h.id==='string').map(h=>({
+    id:txt(h.id,'match',80),mode:txt(h.mode,'MATCH'),map:txt(h.map,'Unknown'),won:h.won===true,
+    kills:nonnegative(h.kills,0),damage:nonnegative(h.damage,0),headshots:nonnegative(h.headshots,0),timestamp:txt(h.timestamp,'',80),
+    ...(typeof h.survivalSec==='number'&&Number.isFinite(h.survivalSec)?{survivalSec:nonnegative(h.survivalSec,0,3600)}:{}),
+    ...(finite(h.xpGained)?{xpGained:nonnegative(h.xpGained,0)}:{}),
+    ...(finite(h.goldGained)?{goldGained:nonnegative(h.goldGained,0)}:{}),
+    ...(typeof h.mode==='string'&&['BR-RANKED','CS-RANKED'].includes(h.mode.toUpperCase().replace('_','-'))&&finite(h.rankPointsBefore)&&finite(h.rankPointsAfter)
+      ?{rankPointsBefore:nonnegative(h.rankPointsBefore,0),rankPointsAfter:nonnegative(h.rankPointsAfter,0)}:{}),
+  })):[];
   if(typeof s.daily==='string')p.daily=s.daily.slice(0,50);
   if(typeof s.dailyMissionsDate==='string')p.dailyMissionsDate=s.dailyMissionsDate;
   if(Array.isArray(s.dailyMissions))p.dailyMissions=s.dailyMissions as MissionItem[];
@@ -95,8 +104,8 @@ export function persist(p:PlayerProfileState){
   try{localStorage.setItem(key,JSON.stringify(normalized));}catch{console.warn('Profile storage unavailable');}
   return normalized;
 }
-export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,headshots,glooWalls,survivalSec=60}:{
-  mode:string;map:string;won:boolean;kills:number;damage:number;headshots:number;glooWalls:number;survivalSec?:number
+export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,headshots,glooWalls,survivalSec=60,matchId}:{
+  mode:string;map:string;won:boolean;kills:number;damage:number;headshots:number;glooWalls:number;survivalSec?:number;matchId?:string
 }){
   const profileState=refreshDailyMissions(refreshMembership(structuredClone(profile)));
     const isBr = String(mode).startsWith('br');
@@ -140,7 +149,7 @@ export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,hea
       if(m.id==='daily_win'&&won)m.progress=Math.min(m.target,m.progress+1);
     }
     profileState.matchHistory.unshift({
-      id: `mh_${Date.now()}`,
+      id: matchId??`mh_${Date.now()}_${profileState.stats.matches}`,
       mode: String(mode).toUpperCase().replace('_', '-'),
       map: String(map),
       won: Boolean(won),
@@ -149,6 +158,9 @@ export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,hea
       headshots: headshots,
       timestamp: new Date().toLocaleString(),
       survivalSec:nonnegative(survivalSec,60,3600),
+      xpGained:rewards.xpGained,
+      goldGained:rewards.goldGained,
+      ...(mode==='br_ranked'||mode==='cs_ranked'?{rankPointsBefore:currentPoints,rankPointsAfter:rewards.newRankPoints}:{}),
     });
     profileState.matchHistory = profileState.matchHistory.slice(0, 12);
 

@@ -7,12 +7,7 @@ export function preloadTransportVisual(){
   if(typeof document==='undefined')return Promise.resolve(null);
   return cached??=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/transport-aircraft.glb').then(g=>g.scene).catch(()=>null);
 }
-/** Decorative replacement only; traversal, camera and flight logic stay on the existing group. */
-export async function attachTransportVisual(group:THREE.Group,propellers:THREE.Object3D[]):Promise<boolean>{
-  const fallback=[...group.children];
-  const template=await preloadTransportVisual();
-  if(!template||!group.parent)return false;
-  const asset=template.clone(true);
+export function fitTransportModel(asset:THREE.Object3D):boolean{
   const bounds=new THREE.Box3().setFromObject(asset);
   const size=bounds.getSize(new THREE.Vector3());
   if(!Number.isFinite(size.x)||size.x<.01)return false;
@@ -21,6 +16,15 @@ export async function attachTransportVisual(group:THREE.Group,propellers:THREE.O
   asset.scale.setScalar(k);
   asset.position.copy(center.multiplyScalar(-k));
   asset.position.y+=1.05;
+  return true;
+}
+/** Decorative replacement only; traversal, camera and flight logic stay on the existing group. */
+export async function attachTransportVisual(group:THREE.Group,propellers:THREE.Object3D[]):Promise<boolean>{
+  const fallback=[...group.children];
+  const template=await preloadTransportVisual();
+  if(!template||!group.parent)return false;
+  const asset=template.clone(true);
+  if(!fitTransportModel(asset))return false;
   asset.name='licensed-cargo-transport';
   const newProps:THREE.Object3D[]=[];
   asset.traverse(o=>{

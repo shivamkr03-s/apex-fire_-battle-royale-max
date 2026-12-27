@@ -10,18 +10,16 @@ import {
   Move,
   Pause,
   PlusSquare,
-  RotateCcw,
   Shield,
   ShoppingCart,
   Skull,
-  Sparkles,
-  Trophy,
   Zap,
   X,
 } from 'lucide-react';
 import { WEAPONS } from '../game/catalog';
 import { isInsideSafeZone, type LootRarity } from '../game/rules';
-import type { HudControlKey, HudLayoutConfig, SettingsState } from '../game/types';
+import type { HudControlKey, HudLayoutConfig, MatchRecord, PlayerProfileState, SettingsState } from '../game/types';
+import {MatchResults} from './MatchResults';
 import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
 
 interface CombatHUDProps {
@@ -34,6 +32,9 @@ interface CombatHUDProps {
   onTogglePause: () => void;
   onReturnLobby: () => void;
   onPlayAgain: () => void;
+  completedRecord?:MatchRecord;
+  profile?:PlayerProfileState;
+  onOpenCareer?:()=>void;
 }
 
 const RARITY_STYLES: Record<LootRarity, string> = {
@@ -53,6 +54,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   onTogglePause,
   onReturnLobby,
   onPlayAgain,
+  completedRecord,
+  profile,
+  onOpenCareer,
 }) => {
   const isTouchDevice =
     typeof window !== 'undefined' &&
@@ -382,7 +386,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 </div>
                 {inDropPhase && (
                   <div className="text-center">
-                    <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">ALT</div>
+                    <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">AGL</div>
                     <div className="font-display font-bold text-xs sm:text-base text-cyan-300 tabular-nums">{hud.altitude}m</div>
                   </div>
                 )}
@@ -400,6 +404,10 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </div>
 
           <div className="bearing">{['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]} · {String(heading).padStart(3,'0')}°</div>
+          {inDropPhase && !mapOpen && <div className="w-full max-w-[170px] rounded-sm border border-cyan-100/30 bg-slate-950/85 px-2 py-1 text-[9px] sm:text-[10px] text-cyan-100 text-center font-mono leading-tight" aria-label="Drop telemetry">
+            <div className="flex items-center justify-between gap-2"><span className="font-bold text-amber-300">{hud.phase==='plane'?'TRANSPORT':hud.phase==='freefall'?'FREE FALL':'GLIDE'}</span><span className="tabular-nums">{hud.phase==='plane'?Math.round(hud.planeProgress*100)+'%':hud.descentSpeed.toFixed(1)+' m/s ↓'}</span></div>
+            <div className="mt-1 h-[3px] overflow-hidden bg-slate-700 rounded"><div className="h-full bg-cyan-300 transition-[width] duration-100" style={{width:Math.max(0,Math.min(100,hud.phase==='plane'?hud.planeProgress*100:100*hud.altitude/Math.max(1,hud.planePath?.altitude??68)))+'%'}}/></div>
+          </div>}
           {settings.telemetry && <output className="performance-data">{hud.telemetry}</output>}
           {hud.bannerText && !backpackOpen && !layoutEditMode && (
             <div className="mt-1 px-3 sm:px-5 py-1 sm:py-1.5 bg-amber-500 text-slate-950 font-display font-bold text-[11px] sm:text-sm tracking-wider sm:tracking-widest uppercase border border-amber-200 shadow-lg text-center max-w-[230px] sm:max-w-none">
@@ -1030,57 +1038,10 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
       )}
 
-      {/* MATCH END / VICTORY SCREEN */}
+      {/* MATCH END / LOCAL CAREER REPORT */}
       {hud.phase === 'match_end' && (
-        <div className="fixed inset-0 z-40 bg-slate-950/90 flex items-center justify-center p-4 pointer-events-auto">
-          <div className="w-full max-w-md bg-slate-900 border-2 border-amber-400 p-6 text-center flex flex-col gap-4 shadow-2xl">
-            <div className="flex justify-center">
-              {hud.winnerTeam === 'A' ? (
-                <Trophy className="w-12 h-12 text-amber-400" />
-              ) : (
-                <Sparkles className="w-12 h-12 text-rose-400" />
-              )}
-            </div>
-            <div className="font-display font-bold text-4xl tracking-widest text-amber-400">
-              {hud.winnerTeam === 'A' ? 'VICTORY!' : 'MATCH OVER'}
-            </div>
-            <div className="grid grid-cols-3 gap-2 bg-slate-950 border border-slate-800 p-3">
-              <div>
-                <div className="text-[10px] font-mono text-slate-400">
-                  {hud.mode.startsWith('br_') ? 'RANK' : 'SCORE'}
-                </div>
-                <div className="font-display font-bold text-lg text-white tabular-nums">
-                  {hud.mode.startsWith('br_') ? `#${hud.winnerTeam === 'A' ? 1 : Math.min(hud.totalCount,hud.aliveCount + 1)}` : `${hud.scoreA} - ${hud.scoreB}`}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-slate-400">KILLS</div>
-                <div className="font-display font-bold text-lg text-red-400 tabular-nums">{hud.kills}</div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-slate-400">DAMAGE</div>
-                <div className="font-display font-bold text-lg text-cyan-300 tabular-nums">{hud.damageDealt}</div>
-              </div>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={onPlayAgain}
-                className="flex-1 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                <RotateCcw className="w-4 h-4" /> PLAY AGAIN
-              </button>
-              <button
-                type="button"
-                onClick={onReturnLobby}
-                className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-sm tracking-wider border border-slate-600 cursor-pointer"
-              >
-                LOBBY
-              </button>
-            </div>
-          </div>
-        </div>
+        <MatchResults hud={hud} record={completedRecord} profile={profile}
+          onPlayAgain={onPlayAgain} onReturnLobby={onReturnLobby} onOpenCareer={onOpenCareer}/>
       )}
     </div>
   );

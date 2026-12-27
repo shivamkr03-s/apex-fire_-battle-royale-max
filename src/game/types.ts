@@ -20,6 +20,12 @@ export interface MatchRecord {
   headshots: number;
   timestamp: string;
   survivalSec?: number;
+  // Recorded only on new completed local matches. Older records retain
+  // their original data and make no claim about historical rewards/RP.
+  xpGained?: number;
+  goldGained?: number;
+  rankPointsBefore?: number;
+  rankPointsAfter?: number;
 }
 
 export interface CustomRoom {

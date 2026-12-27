@@ -88,6 +88,20 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
         assert.ok(shell?.mesh?.parent===district,id+' city shell fallback');
       }
     }
+    if(id==='suryagarh'||id==='ember_coast'){
+      const researchNames=id==='suryagarh'?['Mountain Observatory','Hilltop Research Center']:['Storm Ridge','Horizon Observatory','Abandoned Research Facility'];
+      for(const name of researchNames){
+        const landmark=world.group.getObjectByName(name+' research tower');
+        assert.ok(landmark,id+' actual science landmark');
+        assert.ok(landmark.getObjectByName('observatory-shaft'));
+        assert.ok(landmark.getObjectByName('observatory-dish-fallback'));
+        const collision=world.obstacles.filter(o=>o.id===name);
+        assert.equal(collision.length,1);
+        assert.equal(collision[0].maxX-collision[0].minX,6);
+        assert.equal(collision[0].maxZ-collision[0].minZ,6);
+        assert.equal(collision[0].maxY,13);
+      }
+    }
     if(id==='suryagarh'){
       assert.equal(world.arenaRadius,1247);
       assert.ok(world.vehicles.length>=25);

@@ -1,207 +1,90 @@
-import React, { useState } from 'react';
-import { Award, ShieldCheck, ThumbsUp, Trophy, X } from 'lucide-react';
-import { OUTFIT_BUNDLES } from '../game/catalog';
-import { getRankTierName } from '../game/rules';
-import type { PlayerProfileState } from '../game/types';
+import React,{useState} from 'react';
+import {Activity,Award,Check,ShieldCheck,ThumbsUp,Trophy,X} from 'lucide-react';
+import {OUTFIT_BUNDLES} from '../game/catalog';
+import type {PlayerProfileState} from '../game/types';
+import {careerSummary,countFormat,decimalFormat,historyFilter,percentFormat,type CareerHistoryFilter} from '../game/careerPresentation';
+import {CareerMatchRow,CareerRankCard,CareerXp,LocalCareerNotice} from './CareerPresentation';
 
-interface ProfileModalProps {
-  profile: PlayerProfileState;
-  onClose: () => void;
-  onRename: (name: string) => void;
+interface ProfileModalProps{
+  profile:PlayerProfileState;
+  onClose:()=>void;
+  onRename:(name:string)=>void;
+  initialTab?:'gallery'|'overview'|'history';
 }
+const tabs=[{id:'overview',label:'CAREER'},{id:'gallery',label:'COLLECTION'},{id:'history',label:'MATCH HISTORY'}] as const;
+const historyTabs=[{id:'all',label:'All'},{id:'br',label:'BR'},{id:'cs',label:'CS'},{id:'other',label:'Other'}] as const;
 
-export const ProfileModal: React.FC<ProfileModalProps> = ({ profile, onClose, onRename }) => {
-  const [tab, setTab] = useState<'gallery' | 'overview' | 'history'>('gallery');
-  const [nameInput, setNameInput] = useState(profile.name);
-
-  const brTier = getRankTierName(profile.brRankPoints);
-  const csTier = getRankTierName(profile.csRankPoints);
-  const kd = (profile.stats.kills / Math.max(1, profile.stats.matches - profile.stats.wins)).toFixed(2);
-  const hsRate = Math.round((profile.stats.headshots / Math.max(1, profile.stats.kills)) * 100);
-
-  return (
-    <div className="fixed inset-4 md:inset-10 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl max-w-5xl mx-auto">
-      {/* Banner Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-slate-900 via-amber-950/40 to-slate-900 border-b border-slate-800">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-red-600 border-2 border-amber-200 flex items-center justify-center font-display font-bold text-2xl text-slate-950">
-            {profile.level}
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-display font-bold text-xl text-white">{profile.name}</span>
-              <span className="text-xs font-mono bg-amber-500/20 text-amber-300 border border-amber-400/50 px-2 py-0.5">
-                PRIME {profile.primeLevel}
-              </span>
-              <span className="text-xs font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 px-2 py-0.5">
-                {profile.veteranYears} YEARS
-              </span>
-            </div>
-            <div className="text-xs text-slate-300 mt-1 flex items-center gap-4">
-              <span>UID: {profile.uid}</span>
-              <span>GUILD: {profile.guild}</span>
-              <span className="flex items-center gap-1 text-amber-300">
-                <ThumbsUp className="w-3.5 h-3.5" /> {profile.likes.toLocaleString()} Likes
-              </span>
-            </div>
-          </div>
+export const ProfileModal:React.FC<ProfileModalProps>=({profile,onClose,onRename,initialTab='overview'})=>{
+  const [tab,setTab]=useState(initialTab);
+  const [nameInput,setNameInput]=useState(profile.name);
+  const [nameNotice,setNameNotice]=useState('');
+  const [filter,setFilter]=useState<CareerHistoryFilter>('all');
+  const stats=careerSummary(profile);
+  const matches=historyFilter(profile.matchHistory,filter);
+  const overviewStats=[
+    ['MATCHES PLAYED',countFormat(stats.matches)],['VICTORIES',countFormat(stats.wins)],
+    ['WIN RATE',percentFormat(stats.winRate)],['ELIMINATIONS',countFormat(stats.kills)],
+    ['ELIMS / MATCH',decimalFormat(stats.killsPerMatch)],['HEADSHOT SHARE',percentFormat(stats.headshotShare)],
+    ['TOTAL DAMAGE',countFormat(stats.damage)],['DAMAGE / MATCH',decimalFormat(stats.damagePerMatch)]
+  ];
+  return <div className="career-shell" role="dialog" aria-modal="true" aria-label="Local player career and collection">
+    <header className="career-header">
+      <div className="career-profile-crest"><Award size={35}/><strong>{profile.level}</strong></div>
+      <div className="career-identity"><span>COASTAL COMMAND · PLAYER DOSSIER</span><h2>{profile.name}</h2><div className="career-identity-badges"><span>PRIME {profile.primeLevel}</span><span>{profile.veteranYears} YEARS</span><span><ThumbsUp size={11}/> {countFormat(profile.likes)}</span></div>
+      <p>UID {profile.uid} <i/> {profile.guild}</p></div>
+      <button type="button" aria-label="Close Profile" className="career-close" onClick={onClose}><X size={20}/></button>
+      <CareerXp profile={profile}/>
+    </header>
+    <nav className="career-tabs" aria-label="Profile sections">
+      {tabs.map(t=><button type="button" key={t.id} aria-pressed={tab===t.id} className={tab===t.id?'active':''} onClick={()=>setTab(t.id)}>{t.label}</button>)}
+    </nav>
+    <main className="career-content">
+      <LocalCareerNotice/>
+      {tab==='overview'&&<>
+        <section className="career-section">
+          <div className="career-section-title"><div><span>PERSONAL PROGRESSION</span><h3>Local rank career</h3></div><ShieldCheck size={19}/></div>
+          <div className="career-ranks"><CareerRankCard mode="BR" points={profile.brRankPoints}/><CareerRankCard mode="CS" points={profile.csRankPoints}/></div>
+        </section>
+        <section className="career-section">
+          <div className="career-section-title"><div><span>LIFETIME LOCAL MATCHES</span><h3>Career performance</h3></div><Activity size={19}/></div>
+          <div className="career-stat-grid">{overviewStats.map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
+          <p className="career-footnote">Headshot share uses recorded eliminations. Deaths are not recorded, so no K/D estimate is displayed.</p>
+        </section>
+        <section className="career-section">
+          <div className="career-section-title"><div><span>RETAINED HISTORY</span><h3>Recent form</h3></div><button type="button" className="career-link" onClick={()=>setTab('history')}>View history →</button></div>
+          {stats.recentCount?<div className="career-form"><div><strong>{stats.recentWins} / {stats.recentCount}</strong><span> recent victories</span></div><div className="career-form-pips" aria-label={stats.recentWins+' victories in '+stats.recentCount+' recent local matches'}>
+            {profile.matchHistory.slice().reverse().map((m,i)=><i key={m.id+'-'+i} className={m.won?'won':'lost'} title={modeLabelForTitle(m.mode)+' · '+(m.won?'Victory':'Match complete')}>{m.won?'W':'•'}</i>)}
+          </div></div>:<div className="career-empty-form"><Trophy size={22}/><p>Complete your first local match to start tracking your progress.</p></div>}
+        </section>
+        <form className="career-rename" onSubmit={e=>{e.preventDefault();const name=nameInput.trim();if(name.length>=2){onRename(name);setNameNotice('Callsign updated.');}}}>
+          <div><strong>OPERATOR CALLSIGN</strong><small aria-live="polite">{nameNotice||'Local profile name'}</small></div>
+          <label><span className="career-sr-only">Callsign</span><input id="profile-rename" aria-label="Profile callsign" value={nameInput} onChange={e=>{setNameInput(e.target.value);setNameNotice('');}} maxLength={24}/></label>
+          <button type="submit" disabled={nameInput.trim().length<2||nameInput.trim()===profile.name}>UPDATE NAME</button>
+        </form>
+      </>}
+      {tab==='gallery'&&<section className="career-section">
+        <div className="career-section-title"><div><span>YOUR SAVED SHOWCASE</span><h3>Collection gallery</h3></div><span>{profile.showcaseOutfits.length} outfits</span></div>
+        <p className="career-footnote">Your existing saved showcase. Equip and inspect cosmetics from the Vault.</p>
+        <div className="career-gallery">
+          {profile.showcaseOutfits.map(oid=>{
+            const item=OUTFIT_BUNDLES.find(o=>o.id===oid);
+            if(!item)return null;
+            return <article key={oid} style={{'--career-skin':item.colors.top.accent} as React.CSSProperties}>
+              <div><span>{item.rarity} · {item.collectionTag}</span>{profile.equippedOutfitId===oid&&<span className="career-equipped"><Check size={12}/> EQUIPPED</span>}</div>
+              <strong>{item.name}</strong>
+              <div className="career-gallery-swatches">{[item.colors.top.primary,item.colors.top.secondary,item.colors.top.accent].map((color,i)=><i key={i} style={{background:color}}/>)}</div>
+            </article>;
+          })}
+          {!profile.showcaseOutfits.length&&<p>No saved showcase outfits yet.</p>}
         </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close Profile"
-          className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-slate-800 bg-slate-900/70">
-        {[
-          { id: 'gallery' as const, label: 'GALLERY & SHOWCASE' },
-          { id: 'overview' as const, label: 'RANK & STATS' },
-          { id: 'history' as const, label: 'MATCH HISTORY' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`px-5 py-2.5 text-xs font-display font-bold tracking-wider border-b-2 cursor-pointer ${
-              tab === t.id ? 'border-amber-400 text-amber-300 bg-slate-900' : 'border-transparent text-slate-400'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-4">
-        {tab === 'gallery' && (
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="bg-slate-900 border border-amber-500/40 p-3.5 flex items-center justify-between">
-                <div>
-                  <div className="text-[11px] font-mono text-slate-400">BR-RANKED SEASON 50</div>
-                  <div className="font-display font-bold text-lg text-amber-400">{brTier}</div>
-                  <div className="text-xs font-mono text-slate-300 tabular-nums">{profile.brRankPoints} RP</div>
-                </div>
-                <Trophy className="w-8 h-8 text-amber-400" />
-              </div>
-              <div className="bg-slate-900 border border-cyan-500/40 p-3.5 flex items-center justify-between">
-                <div>
-                  <div className="text-[11px] font-mono text-slate-400">CS-RANKED SEASON 36</div>
-                  <div className="font-display font-bold text-lg text-cyan-400">{csTier}</div>
-                  <div className="text-xs font-mono text-slate-300 tabular-nums">{profile.csRankPoints} RP</div>
-                </div>
-                <Award className="w-8 h-8 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="text-xs font-display font-bold text-slate-300 uppercase tracking-wider mb-2">
-                {profile.showcaseOutfits.length} SHOWCASE COLLECTION OUTFITS
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {profile.showcaseOutfits.map((oid) => {
-                  const bundle = OUTFIT_BUNDLES.find((b) => b.id === oid) || OUTFIT_BUNDLES[0];
-                  return (
-                    <div key={oid} className="bg-slate-900 border border-slate-800 p-3">
-                      <div className="text-[10px] font-mono text-amber-400 uppercase">{bundle.collectionTag}</div>
-                      <div className="font-display font-bold text-sm text-white mt-0.5">{bundle.name}</div>
-                      <div className="flex gap-1 mt-2">
-                        <span className="h-2 flex-1" style={{ backgroundColor: bundle.colors.top.primary }} />
-                        <span className="h-2 flex-1" style={{ backgroundColor: bundle.colors.top.secondary }} />
-                        <span className="h-2 flex-1" style={{ backgroundColor: bundle.colors.top.accent }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Rename Handle */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (nameInput.trim().length >= 2) onRename(nameInput.trim());
-              }}
-              className="flex items-center gap-2 pt-2 border-t border-slate-800"
-            >
-              <label htmlFor="profile-rename" className="text-xs font-mono text-slate-400">
-                CALLSIGN:
-              </label>
-              <input
-                id="profile-rename"
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                maxLength={24}
-                className="bg-slate-900 border border-slate-700 px-3 py-1.5 text-sm text-white font-semibold flex-1 max-w-xs"
-              />
-              <button
-                type="submit"
-                className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs cursor-pointer"
-              >
-                UPDATE NAME
-              </button>
-            </form>
-          </div>
-        )}
-
-        {tab === 'overview' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { label: 'MATCHES PLAYED', val: profile.stats.matches.toLocaleString() },
-              { label: 'VICTORY WINS', val: profile.stats.wins.toLocaleString() },
-              { label: 'ELIMINATIONS', val: profile.stats.kills.toLocaleString() },
-              { label: 'K/D RATIO', val: kd },
-              { label: 'HEADSHOT RATE', val: `${hsRate}%` },
-              { label: 'TOTAL DAMAGE', val: profile.stats.totalDamage.toLocaleString() },
-              { label: 'WIN RATE', val: Math.round(100*profile.stats.wins/Math.max(1,profile.stats.matches))+'%' },
-              { label: 'ACCOUNT LEVEL', val: `LV.${profile.level}` },
-            ].map((s) => (
-              <div key={s.label} className="bg-slate-900 border border-slate-800 p-3.5">
-                <div className="text-[11px] font-mono text-slate-400">{s.label}</div>
-                <div className="font-display font-bold text-xl text-white mt-1 tabular-nums">{s.val}</div>
-              </div>
-            ))}
-            <div className="col-span-full bg-emerald-950/40 border border-emerald-700/50 p-3 flex items-center gap-2 text-xs text-emerald-300">
-              <ShieldCheck className="w-4 h-4" /> Local bot career · Online results are tracked separately.
-            </div>
-          </div>
-        )}
-
-        {tab === 'history' && (
-          <div className="flex flex-col gap-2">
-            {!profile.matchHistory.length && <p>Complete a bot match to start your history.</p>}
-              {profile.matchHistory.map((m) => (
-              <div
-                key={m.id}
-                className={`p-3 border flex flex-wrap items-center justify-between gap-2 ${
-                  m.won ? 'bg-amber-500/10 border-amber-500/40' : 'bg-slate-900 border-slate-800'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className={`font-display font-bold text-sm ${m.won ? 'text-amber-400' : 'text-rose-400'}`}>
-                      {m.won ? 'VICTORY!' : 'DEFEAT'}
-                    </span>
-                    <span className="text-xs font-mono text-white">{m.mode}</span>
-                    <span className="text-xs text-slate-400">· {m.map}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400">{m.timestamp}{m.survivalSec!==undefined?` · ${Math.floor(m.survivalSec/60)}m ${m.survivalSec%60}s`:''}</div>
-                </div>
-                <div className="flex items-center gap-4 text-xs font-mono text-slate-200 tabular-nums">
-                  <span>{m.kills} KILLS</span>
-                  <span>{m.headshots} HS</span>
-                  <span>{m.damage.toLocaleString()} DMG</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+      </section>}
+      {tab==='history'&&<section className="career-section">
+        <div className="career-section-title"><div><span>YOUR LAST {profile.matchHistory.length} SAVED MATCHES</span><h3>Match history</h3></div><span>{matches.length} shown</span></div>
+        <div className="career-history-filters" aria-label="Filter match history">{historyTabs.map(t=><button type="button" key={t.id} aria-pressed={filter===t.id} onClick={()=>setFilter(t.id)}>{t.label}</button>)}</div>
+        {matches.length?matches.map((match,i)=><CareerMatchRow key={match.id+'-'+i} record={match}/>):<div className="career-empty-form"><Trophy size={25}/><p>{profile.matchHistory.length?'No saved matches for this filter.':'Complete a local bot match to start your history.'}</p></div>}
+        <p className="career-footnote">Only retained local matches are shown. Older records without recorded rewards or rank changes do not invent those values.</p>
+      </section>}
+    </main>
+  </div>;
 };
+function modeLabelForTitle(mode:string){return mode.replaceAll('_',' ').replaceAll('-',' ');}

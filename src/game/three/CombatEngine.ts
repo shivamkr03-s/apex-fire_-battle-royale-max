@@ -62,6 +62,7 @@ import { buildDropPlane, type VehicleInstance } from './vehicleBuilder';
 import { animateParachuteVisual, resetParachuteVisual } from './parachuteVisual';
 import {attachFieldOperator,detachFieldOperator,fieldVariantFor,selectNearbyOperators} from './fieldOperator';
 import {buildFluxWallVisual} from './fluxWallVisual';
+import {aerialDetail,applyAerialDetail,DropCameraRig,type AerialDetail} from './dropPresentation';
 
 export type TeamSide = 'A' | 'B';
 export type AiPolicy = 'rusher' | 'flanker' | 'cover' | 'sniper';
@@ -184,6 +185,7 @@ export interface CombatHudSnapshot {
   nearbyLoot: { id: string; label: string; rarity: LootRarity } | null;
   healChannel: { kind: 'bandage' | 'medkit'; progress: number } | null;
   altitude: number;
+  descentSpeed: number;
   planePath: PlanePath | null;
   planeProgress: number;
   autoFire: boolean;
@@ -295,7 +297,8 @@ export class CombatEngine {
   private maxRatio = 1;
   private qualityState = initialQualityState();
   private aerialVisuals=false;
-  private planeTerrainLod=false;
+  private detailState:AerialDetail={air:false,coarseTerrain:false,hideDetail:false};
+  private dropCamera=new DropCameraRig();
   private preparing=true;
   private activeExternalBots=new Set<Combatant>();
   private nextOperatorUpdate=0;
@@ -483,12 +486,12 @@ export class CombatEngine {
         const scan=scannedCoast(this.world.arenaRadius,config.graphicsPreset==='medium'?2:4);
         void scan.then(mesh=>{
           if(this.disposed){disposeTree(mesh);return;}
-          mesh.visible=!this.aerialVisuals;this.world.group.add(mesh);
+          mesh.visible=!this.detailState.hideDetail;this.world.group.add(mesh);
         }).catch(()=>{});
         void loadFacadeWindows(this.world.obstacles).then(group=>{
           if(!group)return;
           if(this.disposed){disposeTree(group);return;}
-          group.visible=!this.aerialVisuals;this.world.group.add(group);this.renderer.domElement.dataset.facadeWindows=String(group.userData.windowCount);
+          group.visible=!this.detailState.hideDetail;this.world.group.add(group);this.renderer.domElement.dataset.facadeWindows=String(group.userData.windowCount);
         }).catch(()=>{});
       }
       try{await Promise.race([this.renderer.compileAsync(this.scene,this.camera),new Promise<void>(r=>setTimeout(r,2200))]);}catch{}
@@ -506,26 +509,28 @@ export class CombatEngine {
     return this.config.resolutionScale||this.config.graphicsPreset==='ultra'?this.maxRatio:Math.min(this.maxRatio,.85);
   }
   private updateAerialVisuals(){
-    const plane=this.player?.dropState==='in_plane'&&this.br;
-    if(plane!==this.planeTerrainLod){
-      this.planeTerrainLod=plane;
-      this.world.group.traverse(o=>{if(o.userData.flightTerrainFull)o.visible=!plane;if(o.userData.flightTerrainLow)o.visible=plane;});
-      this.renderer.domElement.dataset.terrainLod=plane?'flight':'full';
+    const p=this.player;
+    const altitude=p.position.y-this.world.groundHeightAt(p.position.x,p.position.z);
+    const next=aerialDetail(this.br?p.dropState:'landed',altitude,this.detailState);
+    if(this.config.mapId!=='suryagarh'&&this.config.mapId!=='ember_coast')next.coarseTerrain=false;
+    const before=this.detailState;
+    applyAerialDetail(this.world.group,next,before);
+    if(next.coarseTerrain!==before.coarseTerrain)this.renderer.domElement.dataset.terrainLod=next.coarseTerrain?'flight':'full';
+    if(next.hideDetail!==before.hideDetail){
+      this.renderer.shadowMap.autoUpdate=!next.hideDetail;
+      this.renderer.shadowMap.needsUpdate=!next.hideDetail;
+      this.renderer.domElement.dataset.aerialDetail=next.hideDetail?'reduced':'full';
     }
-    const air=this.player?.dropState!=='landed' && this.br;
-    if(air===this.aerialVisuals)return;
-    this.aerialVisuals=air;
-    // Decorative grass and contact decals are invisible at flight altitude.
-    // Skip their draws and shadow passes; restore exactly when the player lands.
-    this.world.group.traverse(o=>{if(o.userData.airHidden)o.visible=!air;});
-    this.renderer.shadowMap.autoUpdate=!air;
-    this.renderer.shadowMap.needsUpdate=!air;
-    if(air && this.renderer.getPixelRatio()>this.flightRatio())this.renderer.setPixelRatio(this.flightRatio());
+    this.detailState=next;
+    if(next.air===this.aerialVisuals)return;
+    this.aerialVisuals=next.air;
+    if(next.air&&this.renderer.getPixelRatio()>this.flightRatio())this.renderer.setPixelRatio(this.flightRatio());
     this.qualityState=initialQualityState();
   }
   private sun!: THREE.DirectionalLight;
 
   private setupMatch(): void {
+    this.dropCamera.reset();
     this.round = 1;
     this.scoreA = 0;
     this.scoreB = 0;
@@ -624,7 +629,7 @@ export class CombatEngine {
       const pos = spawnPos.clone();
       if (isBR && this.planePath) {
         const pp = getPlanePositionAt(this.planePath, this.planeProgress);
-        pos.set(pp.x, pp.y - 2, pp.z);
+        pos.set(pp.x, pp.y, pp.z);
         rig.root.visible = false;
       }
       rig.root.position.copy(pos);
@@ -650,7 +655,7 @@ export class CombatEngine {
         parachute,
         position: pos,
         velocity: new THREE.Vector3(),
-        yaw: team === 'A' ? Math.PI : 0,
+        yaw: isBR&&this.planePath?getPlanePositionAt(this.planePath,this.planeProgress).yaw:team === 'A' ? Math.PI : 0,
         pitch: 0,
         hp: 200,
         maxHp: 200,
@@ -2163,7 +2168,7 @@ export class CombatEngine {
         c.parachute.visible = c.dropState === 'parachuting' && distToCam < 125;
         c.parachute.position.copy(c.position);
         c.parachute.rotation.y = c.yaw;
-        if(c.parachute.visible) animateParachuteVisual(c.parachute,dt,time,(c.velocity.x*Math.cos(c.yaw)-c.velocity.z*Math.sin(c.yaw))/16);
+
       }
 
       // Distance LOD for 50-player rig animation performance
@@ -2186,6 +2191,16 @@ export class CombatEngine {
           strafe: (Math.cos(c.yaw)*c.velocity.x - Math.sin(c.yaw)*c.velocity.z) / Math.max(.01,horizSpeed*5.5),
           fireKick: c.fireKick,
         });
+      }
+      if(c.parachute?.visible){
+        let grips:readonly [THREE.Vector3,THREE.Vector3]|undefined;
+        if(c.isPlayer){
+          const root=c.rig.root;
+          const right=root.worldToLocal(c.rig.rightForearm.localToWorld(new THREE.Vector3(0,-.299,0)));
+          const left=root.worldToLocal(c.rig.leftForearm.localToWorld(new THREE.Vector3(0,-.299,0)));
+          grips=[right,left];
+        }
+        animateParachuteVisual(c.parachute,dt,time,(c.velocity.x*Math.cos(c.yaw)-c.velocity.z*Math.sin(c.yaw))/16,grips);
       }
     }
 
@@ -2603,54 +2618,44 @@ export class CombatEngine {
     const sy = (Math.random() - 0.5) * shake;
 
     const p = this.player;
-    const activeStats = this.getEffectiveWeaponStats(p, p.activeSlot);
-    const targetFov =
-      p.dropState === 'in_plane' ? 68 :
-      p.dropState === 'freefall' ? 74 :
-      p.isAiming ? activeStats.adsFov :
-      p.vehicleId ? 68 : (this.config.fieldOfView??64);
-    this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 10);
-    this.camera.updateProjectionMatrix();
-
-    if (p.dropState === 'in_plane' && this.dropPlane) {
-      const planePos = this.dropPlane.group.position;
-      const pyaw = this.dropPlane.group.rotation.y;
-      const desired = new THREE.Vector3(
-        planePos.x - Math.sin(pyaw) * 22 + Math.cos(pyaw) * 8,
-        planePos.y + 8.5,
-        planePos.z - Math.cos(pyaw) * 22 - Math.sin(pyaw) * 8,
-      );
-      if(this.camera.position.lengthSq()<1)this.camera.position.copy(desired);
-      this.camera.position.lerp(desired, Math.min(1, dt * 8));
-      this.camera.lookAt(planePos.x + Math.sin(pyaw) * 4, planePos.y - 3.5, planePos.z + Math.cos(pyaw) * 4);
+    if(p.dropState!=='landed'){
+      const plane=p.dropState==='in_plane'&&this.dropPlane?this.dropPlane.group:null;
+      const anchor=plane?.position??p.position,yaw=plane?.rotation.y??p.yaw;
+      const frame=this.dropCamera.step(p.dropState,anchor,yaw,p.pitch,this.camera.aspect,dt);
+      this.camera.fov+= (frame.fov-this.camera.fov)*Math.min(1,dt*12);
+      this.camera.updateProjectionMatrix();
+      if(!plane&&p.position.y-this.world.groundHeightAt(p.position.x,p.position.z)<9){
+        const center=p.position.clone();center.y+=1.4;
+        const fraction=intercept(center,frame.position,this.nearby(p,20),.19);
+        frame.position.lerp(center,1-Math.max(0,fraction-.015));
+      }
+      frame.position.y=Math.max(this.world.groundHeightAt(frame.position.x,frame.position.z)+.26,frame.position.y);
+      this.camera.position.copy(frame.position);
+      this.camera.lookAt(frame.target);
       return;
     }
-
-    const dist = p.vehicleId
-      ? 6.8
-      : p.dropState === 'freefall'
-        ? 5.8
-        : p.dropState === 'parachuting'
-          ? 7.5
-          : p.isAiming
-            ? 2.15
-            : 3.5;
+    this.dropCamera.reset();
+    const activeStats=this.getEffectiveWeaponStats(p,p.activeSlot);
+    const targetFov=p.isAiming?activeStats.adsFov:p.vehicleId?68:(this.config.fieldOfView??64);
+    this.camera.fov+=(targetFov-this.camera.fov)*Math.min(1,dt*10);
+    this.camera.updateProjectionMatrix();
+    const dist=p.vehicleId?6.8:p.isAiming?2.15:3.5;
     const camHeight = p.vehicleId ? 2.6 : p.isCrouching ? 1.35 : 1.78;
-    const shoulder = p.vehicleId || p.dropState !== 'landed' ? 0 : this.shoulder*(p.isAiming ? .8 : 1.02);
+    const shoulder = p.vehicleId ? 0 : this.shoulder*(p.isAiming ? .8 : 1.02);
 
     const lookTarget = new THREE.Vector3(
       p.position.x - Math.cos(p.yaw) * shoulder * 0.6,
-      p.position.y + camHeight - 0.2 + (p.dropState === 'parachuting' ? .72 : 0),
+      p.position.y + camHeight - 0.2,
       p.position.z + Math.sin(p.yaw) * shoulder * 0.6,
     );
 
     const desiredPos = new THREE.Vector3(
       lookTarget.x - Math.sin(p.yaw) * dist,
-      lookTarget.y + (p.dropState !== 'landed' ? 2.2 : 0.55) - Math.sin(p.pitch) * dist * 0.65,
+      lookTarget.y + 0.55 - Math.sin(p.pitch) * dist * 0.65,
       lookTarget.z - Math.cos(p.yaw) * dist,
     );
 
-    if (p.dropState === 'landed') {
+    {
       const anchor=p.position.clone();
       anchor.y+=camHeight-.2;
       const near=this.nearby(p,10);
@@ -2662,7 +2667,7 @@ export class CombatEngine {
     this.camera.position.set(desiredPos.x+sx,desiredPos.y+sy,desiredPos.z);
     const aimAhead = new THREE.Vector3(
       p.position.x + Math.sin(p.yaw)*24,
-      p.position.y + (p.isCrouching?1.1:1.52) + Math.tan(p.pitch)*24 - (p.dropState!=='landed'?11:0),
+      p.position.y + (p.isCrouching?1.1:1.52) + Math.tan(p.pitch)*24,
       p.position.z + Math.cos(p.yaw)*24,
     );
     this.camera.lookAt(aimAhead);
@@ -2721,7 +2726,8 @@ export class CombatEngine {
       healChannel: this.healChannel
         ? { kind: this.healChannel.kind, progress: Math.min(1, this.healChannel.elapsed / this.healChannel.duration) }
         : null,
-      altitude: Math.max(0, Math.round(p.position.y)),
+      altitude: Math.max(0,Math.round(p.position.y-this.world.groundHeightAt(p.position.x,p.position.z))),
+      descentSpeed:p.dropState==='freefall'||p.dropState==='parachuting'?Math.max(0,Math.round(-p.velocity.y*10)/10):0,
       planePath: this.planePath,
       planeProgress: this.planeProgress,
       autoFire: this.autoFire,

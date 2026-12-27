@@ -26,6 +26,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { ModeSelectModal } from './components/ModeSelectModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CombatHUD } from './components/CombatHUD';
+import './components/CareerPresentation.css';
 
 type AppScreenState = 'title' | 'lobby' | 'playing' | 'paused' | 'gameover';
 
@@ -55,6 +56,7 @@ export default function App() {
 
   const [combatHud, setCombatHud] = useState<CombatHudSnapshot | null>(null);
   const [matchNonce, setMatchNonce] = useState(0);
+  const [completedMatchId,setCompletedMatchId]=useState<string|null>(null);
 
   const updateSettings = useCallback((input: SettingsState) => {
     const next=sanitizeSettings(input);setSettings(next);
@@ -210,10 +212,12 @@ export default function App() {
       sfxVolume: settings.sfxVolume,
       onHudUpdate: (snap) => setCombatHud(snap),
       onMatchFinished: (result) => {
+        const matchId=`mh_${Date.now()}_${matchNonce}`;
+        setCompletedMatchId(matchId);
         setScreen('gameover');
         soundEngine.playBooyahFanfare(result.won);
         const summary = combatEngineRef.current?.getStatsSummary();
-        updateProfile(prev=>record(prev,{...result, map:MAPS_INFO[result.mapId].name,glooWalls:summary?.glooUsed??0,survivalSec:summary?.survivalSec??60}));
+        updateProfile(prev=>record(prev,{...result,matchId,map:MAPS_INFO[result.mapId].name,glooWalls:summary?.glooUsed??0,survivalSec:summary?.survivalSec??60}));
       },
     });
     combatEngineRef.current = engine;
@@ -255,6 +259,7 @@ export default function App() {
     soundEngine.playUiClick();
     setActiveModal(null);
     setCombatHud(null);
+    setCompletedMatchId(null);
     setMatchNonce((n) => n + 1);
     setScreen('playing');
   };
@@ -378,6 +383,8 @@ export default function App() {
           {combatHud && (
             <CombatHUD
               hud={combatHud}
+              completedRecord={completedMatchId?profile.matchHistory.find(record=>record.id===completedMatchId):undefined}
+              profile={profile}
               engineRef={combatEngineRef}
               settings={settings}
               onUpdateSettings={updateSettings}
@@ -392,11 +399,19 @@ export default function App() {
               }}
               onReturnLobby={() => {
                 setCombatHud(null);
+                setCompletedMatchId(null);
+                setScreen('lobby');
+              }}
+              onOpenCareer={()=>{
+                setCombatHud(null);
+                setCompletedMatchId(null);
+                setActiveModal('profile');
                 setScreen('lobby');
               }}
               onPlayAgain={() => {
                 setCombatHud(null);
-    setMatchNonce((n) => n + 1);
+                setCompletedMatchId(null);
+                setMatchNonce((n) => n + 1);
                 setScreen('playing');
               }}
             />

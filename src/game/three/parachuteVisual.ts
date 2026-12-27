@@ -44,17 +44,33 @@ export function createParachuteVisual(accentColor='#f59e0b'):THREE.Group {
   const cords:number[]=[];
   for(const side of [-1,1])for(let k=0;k<5;k++)for(const j of [1,segments-1]){
     const [x,y,z]=point(side<0?3+k*3:across-3-k*3,j,false);
-    cords.push(side*.38,-.05,.02,x,y,z);
+    cords.push(side*.431,-.339,.445,x,y,z);
   }
-  const cordGeo=new THREE.BufferGeometry();cordGeo.setAttribute('position',new THREE.Float32BufferAttribute(cords,3));
-  cloth.add(new THREE.LineSegments(cordGeo,new THREE.LineBasicMaterial({color:0xc7d3da})));
+  const cordGeo=new THREE.BufferGeometry();cordGeo.setAttribute('position',new THREE.Float32BufferAttribute(cords,3).setUsage(THREE.DynamicDrawUsage));
+  const suspension=new THREE.LineSegments(cordGeo,new THREE.LineBasicMaterial({color:0xc7d3da}));suspension.name='canopy-suspension-lines';suspension.frustumCulled=false;
+  cloth.add(suspension);
   root.userData.inflation=0;return root;
 }
+const gripInverse=new THREE.Matrix4(),gripA=new THREE.Vector3(),gripB=new THREE.Vector3();
 export function resetParachuteVisual(root:THREE.Group){root.userData.inflation=0;}
-export function animateParachuteVisual(root:THREE.Group,dt:number,time:number,sideVisual:number){
+export function animateParachuteVisual(root:THREE.Group,dt:number,time:number,sideVisual:number,grips?:readonly [THREE.Vector3,THREE.Vector3]){
   const cloth=root.children[0]; if(!cloth)return;
   const t=Math.min(1,(root.userData.inflation??0)+Math.max(0,dt)*2.7);root.userData.inflation=t;
   const eased=1-Math.pow(1-t,3);
   cloth.scale.set(.18+.82*eased,.42+.58*eased,.35+.65*eased);
   cloth.rotation.set(Math.sin(time*2.1)*.025,Math.sin(time*1.4)*.025,THREE.MathUtils.clamp(sideVisual,-1,1)*-.12+Math.sin(time*1.7)*.035);
+  // Keep the visible suspension endpoints attached to the avatar while
+  // the canopy opens and sways. The port/starboard endpoints are game art.
+  const line=cloth.getObjectByName('canopy-suspension-lines') as THREE.LineSegments|undefined;
+  if(line){
+    cloth.updateMatrix();
+    const inverse=gripInverse.copy(cloth.matrix).invert();
+    const bob=1.841+Math.sin(time*2.5)*.04;
+    const a=grips?gripA.copy(grips[0]):gripA.set(-.431,bob,.445);
+    const b=grips?gripB.copy(grips[1]):gripB.set(.431,bob,.445);
+    a.applyMatrix4(inverse);b.applyMatrix4(inverse);
+    const pos=line.geometry.getAttribute('position');
+    for(let i=0;i<pos.count;i+=2){const p=i<pos.count/2?a:b;pos.setXYZ(i,p.x,p.y,p.z);}
+    pos.needsUpdate=true;
+  }
 }

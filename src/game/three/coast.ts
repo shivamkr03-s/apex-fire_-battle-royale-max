@@ -7,6 +7,7 @@ import {addCityDistrict} from './cityDistrict';
 import {CottageInteriorBatch} from './cottageInterior';
 import {addRoyalFort} from './fortDistrict';
 import {addRailDistrict} from './railDistrict';
+import {addObservatoryDistrict} from './observatoryDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -125,8 +126,6 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         b.box(s*k,.05,0,3,.02,.14,0xe7ce8d);
       }
     }
-    const mastGeometry=new THREE.SphereGeometry(5,18,10);
-    const mastPaint=new THREE.MeshStandardMaterial({color:0xe6dfc9,roughness:.6});
     (sun?sunSites:coastSites).forEach(([name,cx,cz],i)=>{
       if (!sun && (i===3 || i===7)) return;
       b.box(cx/2,.026,cz,Math.abs(cx),.04,7,asphalt);
@@ -198,10 +197,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         b.box(cx,.06,cz+45,122,.08,19,asphalt);
         for(let j=-6;j<=6;j++) b.box(cx+j*9,.11,cz+45,5,.04,.35,0xf4eddc);
       } else if ((sun?[6,12]:[4,9,14]).includes(i)) {
-        wall(name,cx,0,cz+35,6,13,6,trim);
-        const dome=new THREE.Mesh(mastGeometry,mastPaint);
-        dome.position.set(cx,14,cz+35);
-        group.add(dome);
+        addObservatoryDistrict(group,obstacles,name,cx,cz+35,concreteMaterial);
       } else if(i===(sun?15:12)) {
         for(let row=0; row<3;row++) for(let k=-5;k<6;k++) {
           const x=cx+k*8,z=cz+34+row*6;
