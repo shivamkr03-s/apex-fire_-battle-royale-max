@@ -97,6 +97,16 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
         assert.equal(plant.userData.hallCount,4);
         for(let i=0;i<4;i++){const hall=world.obstacles.filter(o=>o.id===name+i&&o.maxY===7&&o.maxX-o.minX===14&&o.maxZ-o.minZ===11);assert.equal(hall.length,1);}
       }
+      const solar=id==='suryagarh'?'Solar Power Station':'Solar Fields';
+      const solarField=world.group.getObjectByName(solar+' photovoltaic field');
+      assert.ok(solarField);assert.ok(solarField.getObjectByName('solar-panel-solid-plinths'));
+      assert.ok(solarField.getObjectByName('solar-panel-fallback'));
+      assert.equal(solarField.userData.panelTableCount,33);assert.equal(world.obstacles.filter(o=>o.id===solar).length,33);
+      const air=id==='suryagarh'?'International Airstrip':'Eclipse Airfield';
+      const airfield=world.group.getObjectByName(air+' paved airstrip');
+      assert.ok(airfield);assert.ok(airfield.getObjectByName('airstrip-photo-asphalt'));
+      assert.ok(airfield.getObjectByName('airstrip-paint'));assert.ok(airfield.getObjectByName('airstrip-wear'));
+      assert.equal(world.obstacles.filter(o=>o.id===air).length,0);
       const city=id==='suryagarh'?'Suryagarh City':'Ashfall City';
       const district=world.group.getObjectByName(city+' streetscape');
       assert.ok(district,id+' actual city district group');

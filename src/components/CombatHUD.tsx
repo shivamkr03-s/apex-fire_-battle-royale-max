@@ -21,6 +21,8 @@ import { isInsideSafeZone, type LootRarity } from '../game/rules';
 import type { HudControlKey, HudLayoutConfig, MatchRecord, PlayerProfileState, SettingsState } from '../game/types';
 import {MatchResults} from './MatchResults';
 import {PreparationClock,RoundScore,RoundIntermission} from './RoundPresentation';
+import {PracticeGuide,ControlsHelp} from './PracticeGuide';
+import {observedPractice} from '../game/trainingPractice';
 import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
 
 interface CombatHUDProps {
@@ -68,6 +70,10 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const [mapOpen, setMapOpen] = useState(false);
   const label = (code:string)=>keyLabel(settings.bindings,code);
   const [backpackOpen, setBackpackOpen] = useState(false);
+  const [practiceMapOpened,setPracticeMapOpened]=useState(false);
+  const [practiceBagOpened,setPracticeBagOpened]=useState(false);
+  useEffect(()=>{if(hud.mode==='training'&&mapOpen)setPracticeMapOpened(true);},[hud.mode,mapOpen]);
+  useEffect(()=>{if(hud.mode==='training'&&backpackOpen)setPracticeBagOpened(true);},[hud.mode,backpackOpen]);
   const [layoutEditMode, setLayoutEditMode] = useState(false);
   const [selectedControl, setSelectedControl] = useState<HudControlKey>('fire');
 
@@ -407,6 +413,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <div className="flex items-center justify-between gap-2"><span className="font-bold text-amber-300">{hud.phase==='plane'?'TRANSPORT':hud.phase==='freefall'?'FREE FALL':'GLIDE'}</span><span className="tabular-nums">{hud.phase==='plane'?Math.round(hud.planeProgress*100)+'%':hud.descentSpeed.toFixed(1)+' m/s ↓'}</span></div>
             <div className="mt-1 h-[3px] overflow-hidden bg-slate-700 rounded"><div className="h-full bg-cyan-300 transition-[width] duration-100" style={{width:Math.max(0,Math.min(100,hud.phase==='plane'?hud.planeProgress*100:100*hud.altitude/Math.max(1,hud.planePath?.altitude??68)))+'%'}}/></div>
           </div>}
+          {hud.mode==='training'&&hud.phase==='active'&&<div className={mapOpen||backpackOpen||layoutEditMode||isPaused?'hidden':''}><PracticeGuide data={observedPractice(hud.trainingPractice,practiceMapOpened,practiceBagOpened)} touch={showTouchControls} bindings={settings.bindings}/></div>}
           {settings.telemetry && <output className="performance-data">{hud.telemetry}</output>}
           {hud.bannerText && hud.phase!=='round_end' && !backpackOpen && !layoutEditMode && (
             <div className="mt-1 px-3 sm:px-5 py-1 sm:py-1.5 bg-amber-500 text-slate-950 font-display font-bold text-[11px] sm:text-sm tracking-wider sm:tracking-widest uppercase border border-amber-200 shadow-lg text-center max-w-[230px] sm:max-w-none">
@@ -1016,9 +1023,10 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         <div className="fixed inset-0 z-40 bg-slate-950/85 flex items-center justify-center p-4 pointer-events-auto">
           <div className="w-full max-w-sm max-h-[95dvh] overflow-y-auto bg-slate-900 border border-amber-500/60 p-6 flex flex-col gap-3 text-center">
             <div className="font-display font-bold text-2xl text-amber-400 tracking-wider">MATCH PAUSED</div>
-            <p className="text-xs text-slate-300">
+            <ControlsHelp touch={showTouchControls} bindings={settings.bindings}/>
+            {!showTouchControls&&<p className="text-xs text-slate-300">
               {label('Space')} Jump · {label('KeyR')} Reload · {label('Tab')} Bag · {label('KeyM')} Map · {label('Digit4')} Heal · {label('KeyQ')} Cover · {label('KeyE')} Skill · {label('KeyF')} Interact · {label('KeyX')} Shoulder
-            </p>
+            </p>}
             <button
               type="button"
               onClick={onTogglePause}

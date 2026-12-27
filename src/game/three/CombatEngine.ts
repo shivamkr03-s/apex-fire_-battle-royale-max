@@ -1,3 +1,5 @@
+import {setupOutdoorEnvironment,createOutdoorLights,updateOutdoorWeather,SUN_OFFSET,type OutdoorEnvironment} from './outdoorLighting';
+import {emptyPractice,type TrainingPracticeData} from '../trainingPractice';
 import {updateGrassDetail} from './grassVisual';
 import {updatePalmDetail} from './palmVisual';
 import {updateLootDetail} from './lootVisual';
@@ -52,7 +54,6 @@ import {
   createConfiguredRenderer,
   releaseConfiguredRenderer,
   createTexturePack,
-  setupStudioEnvironment,
   type ProceduralTexturePack,
 } from './materials';
 import {
@@ -163,6 +164,8 @@ export interface CombatHudSnapshot {
   roundTimer: number;
   /** Countdown for preparation/intermission; roundTimer remains active-round time. */
   phaseRemaining?: number;
+  /** Local-only training observations; absent in other game modes. */
+  trainingPractice?: TrainingPracticeData;
   aliveCount: number;
   totalCount: number;
   hp: number;
@@ -289,7 +292,7 @@ export class CombatEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private tex: ProceduralTexturePack;
-  private envTex!: THREE.Texture;
+  private outdoor!: OutdoorEnvironment;
   private world: BuiltWorld;
   private space: Space;
   private skyTime!: {value:number};
@@ -391,6 +394,7 @@ export class CombatEngine {
   private popupSeq = 1;
   private hudEmitAccum = 0;
   private glooUsedCount = 0;
+  private trainingPractice=emptyPractice();
   private matchReported = false;
 
   private raycaster = new THREE.Raycaster();
@@ -428,7 +432,6 @@ export class CombatEngine {
 
     this.scene = new THREE.Scene();
     this.tex = createTexturePack(renderer);
-    this.envTex = setupStudioEnvironment(renderer, this.scene);
 
     this.world = buildCombatWorld(config.mapId, this.tex);
     this.space=new Space(this.world.obstacles);
@@ -439,18 +442,14 @@ export class CombatEngine {
 
     this.scene.background = new THREE.Color(this.world.skyColor);
     this.skyTime=addSky(this.scene,config.mapId);
+    this.outdoor=setupOutdoorEnvironment(this.scene,config.mapId,config.graphicsPreset,this.isSoftwareGl);
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
     this.camera = new THREE.PerspectiveCamera(58, w / h, 0.105, config.mapId==='suryagarh'?2900:config.mapId==='ember_coast'?1550:420);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0xb6d6ef, 0x87745e, .97);
-    this.scene.add(hemi);
-
-    const sun = this.sun = new THREE.DirectionalLight(0xffc98f, 2.95);
-    sun.position.set(64, 34, 56);
-    this.scene.add(sun.target);
+    const {sun}=createOutdoorLights(this.scene,config.mapId);this.sun=sun;
     if (!isSoftwareGl && config.graphicsPreset !== 'low') {
       sun.castShadow = true;
       const resolution = ['high','ultra'].includes(config.graphicsPreset) ? 2048 : 1024;
@@ -464,7 +463,6 @@ export class CombatEngine {
       sun.shadow.camera.bottom = -d;
       sun.shadow.camera.far = 192;
     }
-    this.scene.add(sun);
 
     this.safeZone = createInitialSafeZone(this.world.safeZoneMaxRadius);
     const szGeo = new THREE.CylinderGeometry(1, 1, 28, 48, 1, true);
@@ -489,7 +487,7 @@ export class CombatEngine {
     // Load the local texture atlas and shader variants before starting the
     // flight clock. First-frame compile stalls no longer count as plane travel.
     const prepare=async()=>{
-      await Promise.race([Promise.all([this.tex.ready??Promise.resolve(),this.dropPlane?.ready??Promise.resolve(false)]),new Promise<void>(r=>setTimeout(r,2200))]);
+      await Promise.race([Promise.all([this.tex.ready??Promise.resolve(),this.dropPlane?.ready??Promise.resolve(false),this.outdoor.ready]),new Promise<void>(r=>setTimeout(r,2200))]);
       if(this.dropPlane)void this.dropPlane.ready.then(loaded=>{if(loaded&&!this.disposed)this.renderer.domElement.dataset.transportVisual='cc0-pbr';});
       if(this.disposed)return;
       prepareWoodlandDetail(this.world.group,config.graphicsPreset,this.isSoftwareGl);
@@ -917,7 +915,9 @@ export class CombatEngine {
     const locked = document.pointerLockElement === this.renderer.domElement;
     if (locked || this.keys.has('MouseLeft') || this.player.isAiming) {
       const sens = 0.0022 * this.config.sensitivity;
+      const beforeYaw=this.player.yaw;
       this.player.yaw -= e.movementX * sens;
+      this.observeTrainingTurn(beforeYaw);
       this.player.pitch = Math.max(-0.72, Math.min(0.68, this.player.pitch - e.movementY * sens));
     }
   };
@@ -986,8 +986,19 @@ export class CombatEngine {
   public setTouchLook(dx: number, dy: number): void {
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const sens = 0.004 * this.config.sensitivity;
+    const beforeYaw=this.player.yaw;
     this.player.yaw -= dx * sens;
+    this.observeTrainingTurn(beforeYaw);
     this.player.pitch = Math.max(-0.72, Math.min(0.68, this.player.pitch - dy * sens));
+  }
+
+  private observeTrainingTurn(before:number):void{
+    if(this.config.mode==='training'&&this.phase==='active'&&!this.paused&&!this.overlay&&this.player.alive){
+      const degrees=Math.abs(this.player.yaw-before)*180/Math.PI;if(Number.isFinite(degrees))this.trainingPractice.cameraDegrees+=degrees;
+    }
+  }
+  private observeTrainingJump():void{
+    if(this.config.mode==='training'&&this.phase==='active'&&!this.paused&&!this.overlay&&this.player.alive)this.trainingPractice.jumps++;
   }
 
   public setTouchFire(firing: boolean): void {
@@ -1018,11 +1029,13 @@ export class CombatEngine {
         p.vaultStart.copy(p.position);
         p.vaultEnd.set(vaultCheck.targetX, vaultCheck.targetY, vaultCheck.targetZ);
         p.isGrounded = false;
+        this.observeTrainingJump();
         soundEngine.playFootstep();
         return;
       }
       p.velocity.y = 7.4;
       p.isGrounded = false;
+      this.observeTrainingJump();
     }
   }
 
@@ -1922,12 +1935,7 @@ export class CombatEngine {
           this.accumulator-=1/60;
         }
         this.skyTime.value=this.stepTime;
-        if(this.config.mapId==='suryagarh'&&this.scene.fog instanceof THREE.FogExp2){
-          const cloud=.5-.5*Math.cos(this.stepTime*.038);
-          this.scene.fog.density=.00105+cloud*.00145;
-          this.sun.intensity=2.95-1.1*cloud;
-          this.sun.color.setRGB(1,.71+.18*cloud,.42+.42*cloud);
-        }
+        if(this.config.mapId==='suryagarh')updateOutdoorWeather(this.scene,this.sun,this.config.mapId,this.stepTime);
         if(this.wind)this.wind.value=this.stepTime;
       }
       this.updateAerialVisuals();
@@ -1945,7 +1953,7 @@ export class CombatEngine {
       if (this.sun.castShadow) {
         const {x,z} = this.player.position;
         const cx = Math.round(x/8)*8, cz = Math.round(z/8)*8;
-        this.sun.position.set(cx+64,34,cz+56);
+        this.sun.position.set(cx+SUN_OFFSET.x,SUN_OFFSET.y,cz+SUN_OFFSET.z);
         this.sun.target.position.set(cx,0,cz);
       }
     }
@@ -2156,7 +2164,12 @@ export class CombatEngine {
 
       if(!c.alive) continue;
       if (c.isPlayer) {
-        this.stepPlayer(c, dt);
+        if(this.config.mode==='training'&&this.phase==='active'&&!this.paused&&!this.overlay){
+          const x=c.position.x,z=c.position.z,walking=!c.vehicleId;
+          this.stepPlayer(c,dt);
+          this.trainingPractice.activeSeconds+=dt;
+          if(walking&&!c.vehicleId){const d=Math.hypot(c.position.x-x,c.position.z-z);if(Number.isFinite(d))this.trainingPractice.walkedMeters+=d;}
+        }else this.stepPlayer(c, dt);
       } else {
         this.stepAi(c, dt);
       }
@@ -2713,6 +2726,7 @@ export class CombatEngine {
       scoreB: this.scoreB,
       roundTimer: Math.ceil(this.roundTimer),
       phaseRemaining: this.phase==='buy'?Math.max(0,Math.ceil(this.buyTimer)):this.phase==='round_end'?Math.max(0,Math.ceil(this.roundEndTimer)):undefined,
+      trainingPractice:this.config.mode==='training'?{...this.trainingPractice}:undefined,
       aliveCount: this.combatants.filter((c) => c.alive).length,
       totalCount: this.combatants.length,
       hp: Math.round(p.hp),
@@ -2826,7 +2840,7 @@ export class CombatEngine {
     this.renderer.domElement.removeEventListener('contextmenu', this.onContextMenu);
     disposeTree(this.scene);
     this.tex.dispose();
-    this.envTex.dispose();
+    this.outdoor.dispose();
     releaseConfiguredRenderer(this.renderer);
   }
 }

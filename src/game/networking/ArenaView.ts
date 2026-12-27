@@ -1,8 +1,9 @@
+import {setupOutdoorEnvironment,createOutdoorLights} from '../three/outdoorLighting';
 import {TouchOwner,joystickVector} from '../touchInput';
 import {detachFieldOperator} from '../three/fieldOperator';
 import * as T from 'three';
 import {buildCombatWorld} from '../three/worldBuilder';
-import {createConfiguredRenderer,releaseConfiguredRenderer,createTexturePack,setupStudioEnvironment} from '../three/materials';
+import {createConfiguredRenderer,releaseConfiguredRenderer,createTexturePack} from '../three/materials';
 import {buildHumanRig,animateHumanRig,attachWeaponToRig,type HumanRig} from '../three/characterBuilder';
 import {disposeTree} from '../animation/skin';
 import {CHARACTERS, OUTFIT_BUNDLES} from '../catalog';
@@ -13,14 +14,13 @@ import {soundEngine} from '../audio';
 import type {SettingsState} from '../types';
 
 export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings:SettingsState, send:(input:Commands)=>void) {
-  const {renderer}=createConfiguredRenderer(el,settings.graphicsPreset,settings.resolutionScale);
+  const {renderer,isSoftwareGl}=createConfiguredRenderer(el,settings.graphicsPreset,settings.resolutionScale);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(settings.fieldOfView??64,el.clientWidth/el.clientHeight,.1,400);
-  const tex=createTexturePack(renderer),env=setupStudioEnvironment(renderer,scene);
+  const tex=createTexturePack(renderer);
   const world=buildCombatWorld(mapId,tex);
-  scene.add(world.group,new T.HemisphereLight(0xe4f3ff,0xd5b691,1.6));
-  const sky=addSky(scene,mapId);
-  const sun=new T.DirectionalLight(0xffdeb5,2.65);
-  sun.position.set(28,50,22);scene.add(sun);
+  scene.add(world.group);
+  const sky=addSky(scene,mapId),env=setupOutdoorEnvironment(scene,mapId,settings.graphicsPreset,isSoftwareGl);
+  createOutdoorLights(scene,mapId);
   const rigs=new Map<string,HumanRig>();
   for(const p of initial.players) {
     const rig=buildHumanRig(CHARACTERS.find(c=>c.id===p.hero)??CHARACTERS[p.team==='Amber'?0:3],OUTFIT_BUNDLES.find(o=>o.id===p.outfit)??OUTFIT_BUNDLES[p.team==='Amber'?0:4],loadout[p.slot],1,{detailed:false,contactShadowTex:tex.contactShadow});

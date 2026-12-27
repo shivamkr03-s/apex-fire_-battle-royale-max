@@ -12,6 +12,8 @@ import {addObservatoryDistrict} from './observatoryDistrict';
 import {addMarketDistrict} from './marketDistrict';
 import {addIndustrialDistrict,createIndustrialSteel} from './industrialDistrict';
 import {addCivicTowerDistrict} from './civicTowerDistrict';
+import {addSolarDistrict} from './solarDistrict';
+import {addAirstripDistrict} from './airstripDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -123,7 +125,6 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   };
   for(const [x,z] of [[-24,24],[-24,44],[24,24],[24,44],[-42,34],[42,34]]) house(x,z,x>0?0xd5ae78:0xd4cbb2,'cottage'+x+z,true);
   if(extended) {
-    const asphalt=0x474d4e;
     let industrialSteel:THREE.MeshStandardMaterial|undefined;
     (sun?sunSites:coastSites).forEach(([name,cx,cz],i)=>{
       if (!sun && (i===3 || i===7)) return;
@@ -185,16 +186,11 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
           b.box(x,h+.27,z,14.5,.61,11.6,trim);
         }
       } else if (i===(sun?5:2)) {
-        b.box(cx,.06,cz+45,122,.08,19,asphalt);
-        for(let j=-6;j<=6;j++) b.box(cx+j*9,.11,cz+45,5,.04,.35,0xf4eddc);
+        addAirstripDistrict(group,name,cx,cz,roadMaterial);
       } else if ((sun?[6,12]:[4,9,14]).includes(i)) {
         addObservatoryDistrict(group,obstacles,name,cx,cz+35,concreteMaterial);
       } else if(i===(sun?15:12)) {
-        for(let row=0; row<3;row++) for(let k=-5;k<6;k++) {
-          const x=cx+k*8,z=cz+34+row*6;
-          wall(name,x,0,z,6,1.14,3,0x234153);
-          for(let j=-2;j<=2;j++) b.box(x+j,1.16,z,.05,.05,3,0x779bad);
-        }
+        addSolarDistrict(group,obstacles,name,cx,cz,concreteMaterial);
       } else {
         for(let k=-3;k<4;k++) wall(name+k,cx+k*7,0,cz+38,4,2.8+(k%2===0 ? 2.8:0),9,k%2?rust:trim);
       }

@@ -1,3 +1,4 @@
+import {skyPalette,SKY_YAW,SUN_DIRECTION} from './outdoorLighting';
 import {addGrassChunks} from './grassVisual';
 import {addPalmTree,finishPalmTrees} from './palmVisual';
 export {addPalmTree} from './palmVisual';
@@ -12,14 +13,14 @@ function rng(seed: number) {
 
 // Fixed to the eye, so the horizon remains continuous during the plane drop.
 export function addSky(scene: THREE.Scene, map: MapId) {
-  const warm = map !== 'skydeck_arena';
-  const haze = new THREE.Color(warm ? 0xd4ac8c : 0xc2dce8);
-  scene.fog = new THREE.FogExp2(haze, (map === 'ember_coast'||map==='suryagarh') ? .00105 : map === 'emerald_island' ? .0056 : .009);
+  const palette=skyPalette(map),haze=new THREE.Color(palette.horizon);
+  scene.fog=new THREE.FogExp2(haze,palette.density);
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
       clock: { value: 0 }, horizon: { value: haze },
-      zenith: { value: new THREE.Color(warm ? 0x25496a : 0x1f5b88) },
+      zenith: { value: new THREE.Color(palette.zenith) },
+      photoSky:{value:null},photoReady:{value:0},photoGain:{value:palette.photo},skyYaw:{value:SKY_YAW},sunDirection:{value:SUN_DIRECTION},weatherCloud:{value:0},
     },
     vertexShader: `
       varying vec3 dir;
@@ -30,7 +31,7 @@ export function addSky(scene: THREE.Scene, map: MapId) {
       }`,
     fragmentShader: `
       varying vec3 dir;
-      uniform vec3 horizon,zenith; uniform float clock;
+      uniform vec3 horizon,zenith,sunDirection; uniform float clock,photoReady,photoGain,skyYaw,weatherCloud; uniform sampler2D photoSky;
       float hash(vec2 p) {
         vec3 q = fract(vec3(p.xyx)*.1031);
         q += dot(q,q.yzx+33.33);
@@ -51,14 +52,22 @@ export function addSky(scene: THREE.Scene, map: MapId) {
         float clouds=smoothstep(.49,.76,f)*smoothstep(.025,.20,h);
         vec3 cloudColor=mix(vec3(.46,.54,.67),vec3(1.,.82,.62),smoothstep(.47,.74,f));
         c=mix(c,cloudColor,clouds*.86);
-        float sun = max(dot(ray,normalize(vec3(64.,34.,56.))),0.);
+        float sun = max(dot(ray,sunDirection),0.);
         c += vec3(1.,.67,.34)*(.28*pow(sun,8.)+.68*pow(sun,150.)+2.*smoothstep(.9995,.9999,sun));
+        if(photoReady>.5){
+          vec2 pUV=vec2(fract(atan(ray.z,ray.x)/6.2831853+.5+skyYaw/6.2831853),asin(clamp(ray.y,-1.,1.))/3.14159265+.5);
+          vec3 photo=texture2D(photoSky,pUV).rgb*photoGain;
+          // Filmic compression in linear space; keep fog/sky continuous near sea level.
+          photo=clamp((photo*(2.51*photo+.03))/(photo*(2.43*photo+.59)+.14),0.,1.);
+          photo=mix(photo,vec3(.61,.67,.71),weatherCloud*.12);
+          c=mix(c,photo,smoothstep(.025,.19,h));
+        }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), material);
-  sky.frustumCulled = false;
+  sky.name='outdoor-sky';sky.frustumCulled = false;
   sky.renderOrder = -100;
   scene.add(sky);
   return material.uniforms.clock;

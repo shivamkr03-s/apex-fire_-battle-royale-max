@@ -1,3 +1,5 @@
+import {setupOutdoorEnvironment,createOutdoorLights} from '../game/three/outdoorLighting';
+import {addSky} from '../game/three/landscape';
 import {updateGrassDetail} from '../game/three/grassVisual';
 import {updatePalmDetail} from '../game/three/palmVisual';
 import {useEffect,useRef,useState} from 'react';
@@ -30,11 +32,8 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     renderer.setPixelRatio(previewPixelRatio(preset,devicePixelRatio));
     const pack=createTexturePack(renderer);
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(47,1,.2,5200);
-    scene.background=new T.Color(0x9fbec9);
-    scene.fog=new T.FogExp2(0xc9d9db,.00145);
-    const sun=new T.DirectionalLight(0xffe3b3,2.6);
-    sun.position.set(70,65,22);
-    scene.add(sun,new T.HemisphereLight(0xe4f4ff,0x94826a,1.95));
+    scene.background=new T.Color(0x9fbec9);addSky(scene,id);
+    const env=setupOutdoorEnvironment(scene,id,preset,software);createOutdoorLights(scene,id);
     const controls=new OrbitControls(camera,renderer.domElement);
     controls.minDistance=6;controls.maxPolarAngle=1.51;controls.maxDistance=2550;
     let world:T.Group|undefined,disposed=false,frame=0;
@@ -67,12 +66,12 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
       try{
         const built=buildCombatWorld(id,pack);world=built.group;vehicles=built.vehicles;scene.add(world);prepareWoodlandDetail(world,preset,software);view(id,0);
         controls.addEventListener('change',render);snapshot();setStatus('ready');
-        void pack.ready?.then(snapshot).catch(()=>{});
+        void pack.ready?.then(snapshot).catch(()=>{});void env.ready.then(snapshot);
         // A few bounded draws reveal asynchronously loaded original geometry.
         for(const ms of [400,1200,2200])timers.push(window.setTimeout(snapshot,ms));
       }catch{setStatus('unavailable');}
     });
-    return ()=>{disposed=true;cancelAnimationFrame(frame);timers.forEach(clearTimeout);move.current=()=>{};ro.disconnect();controls.dispose();if(world)disposeWoodlandDetail(world);disposeVehicleVisuals(vehicles);disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
+    return ()=>{disposed=true;cancelAnimationFrame(frame);timers.forEach(clearTimeout);move.current=()=>{};ro.disconnect();controls.dispose();if(world)disposeWoodlandDetail(world);disposeVehicleVisuals(vehicles);disposeTree(scene);env.dispose();pack.dispose();releaseConfiguredRenderer(renderer);};
   },[id,preset,update]);
   return <section className="mb-5">
     <h2 className="font-display text-lg text-white">{MAPS_INFO[id].name}</h2>
