@@ -16,3 +16,7 @@ This is an incremental browser-game upgrade, not a claim of AAA completion.
 4. Evaluate WebGPU, optimized physics and asset compression with WebGL fallback; avoid expensive engine migration without measured benefit.
 5. Original or licensed sound and music; genuine online arena service and separate-player verification. The static Vercel build is local bot play, not full online BR. No purchases or proprietary assets without authorization.
 6. Final screenshots/recording, tested source and playable deployment. Do not label final release AAA before meeting actual quality criteria.
+
+## Facade and landscape verification
+
+- 24 instanced photographic/PBR window modules loaded in the exact standalone browser build, with no browser console errors. Two optimized CC0 modules from Poly Haven Modular Urban Apartments Facade, 256540-byte GLB. CS Ranked Saltwind Village buy menu, round launch and return to lobby tested. Scanned perimeter rocks reduced and distant ridges use textured surfaces. 35 tests, lint and portable build passed. This is an incremental environment upgrade, not a fully replaced map.

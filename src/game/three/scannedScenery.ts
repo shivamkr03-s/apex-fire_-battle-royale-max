@@ -14,16 +14,16 @@ export async function scannedCoast(radius:number,count:number){
   const bounds=geometry.boundingBox!;
   const center=bounds.getCenter(new THREE.Vector3());
   geometry.translate(-center.x,-bounds.min.y,-center.z);
-  const scale=44/Math.max(.01,bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z);
+  const scale=24/Math.max(.01,bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z);
   const batch=new THREE.InstancedMesh(geometry,source.material,count);
   batch.name='cc0-photogrammetry-coast';batch.userData.airHidden=true;
   batch.receiveShadow=true;
   const t=new THREE.Object3D();
   for(let i=0;i<count;i++){
-    const a=(i/count)*Math.PI*2+.65, r=radius+19;
-    t.position.set(Math.cos(a)*r,-3,Math.sin(a)*r);
+    const a=(i/count)*Math.PI*2+.65, r=Math.max(radius+45,radius<200?120:radius+45);
+    t.position.set(Math.cos(a)*r,-5,Math.sin(a)*r);
     t.rotation.y=-a;
-    t.scale.setScalar(scale*(.86+i/count*.22));
+    const s=scale*(.86+i/count*.22);t.scale.set(s,s*.48,s*1.3);
     t.updateMatrix();batch.setMatrixAt(i,t.matrix);
   }
   batch.computeBoundingSphere();

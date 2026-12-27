@@ -4,6 +4,7 @@ import { Space, groundAt, areAllies, route, squadSize, intercept } from '../phys
 import { disposeTree } from '../animation/skin';
 import { addSky } from './landscape';
 import {scannedCoast} from './scannedScenery';
+import {loadFacadeWindows} from './facadeScenery';
 import * as THREE from 'three';
 import {
   CHARACTERS,
@@ -471,6 +472,11 @@ export class CombatEngine {
         void scan.then(mesh=>{
           if(this.disposed){disposeTree(mesh);return;}
           mesh.visible=!this.aerialVisuals;this.world.group.add(mesh);
+        }).catch(()=>{});
+        void loadFacadeWindows(this.world.obstacles).then(group=>{
+          if(!group)return;
+          if(this.disposed){disposeTree(group);return;}
+          group.visible=!this.aerialVisuals;this.world.group.add(group);this.renderer.domElement.dataset.facadeWindows=String(group.userData.windowCount);
         }).catch(()=>{});
       }
       try{await Promise.race([this.renderer.compileAsync(this.scene,this.camera),new Promise<void>(r=>setTimeout(r,2200))]);}catch{}

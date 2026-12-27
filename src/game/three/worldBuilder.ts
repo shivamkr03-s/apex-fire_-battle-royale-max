@@ -230,7 +230,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       addBoxObstacle(group, obstacles, `wall_${wx}_${wz}`, wx, 0, wz, ww, 2.2, wd, stoneMat, true);
     }
 
-    dressMap(group, obstacles, mapId, tex.contactShadow);
+    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
     return {
       group,
       obstacles,
@@ -281,7 +281,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       addBoxObstacle(group, obstacles, `skywall_${wx}_${wz}`, wx, 0, wz, ww, 2.8, wd, stoneMat, true);
     }
 
-    dressMap(group, obstacles, mapId, tex.contactShadow);
+    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
     return {
       group,
       obstacles,
@@ -323,7 +323,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       addBoxObstacle(group, obstacles, `yardwall_${wx}_${wz}`, wx, 0, wz, ww, 3.2, wd, stoneMat, true);
     }
 
-    dressMap(group, obstacles, mapId, tex.contactShadow);
+    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
     return {
       group,
       obstacles,
@@ -516,7 +516,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       { x: 26, z: 66, kind: 'medkit', rarity: 'rare', label: 'Medkit' },
       { x: 0, z: 74, kind: 'ammo', rarity: 'common', label: 'Ammo Pack x60' },
     ];
-  dressMap(group, obstacles, mapId, tex.contactShadow);
+  dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
   let cache=0;
   const rifles=['m4a1_draco','mp40_chromasonic','awm_duke','m1014_scorpio','groza_pop'];
   addCoast(group,obstacles,extended,(x,z,gun)=>{

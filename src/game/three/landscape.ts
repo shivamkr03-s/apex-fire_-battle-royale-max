@@ -226,7 +226,7 @@ function facade(b: Details, o: ObstacleBox) {
   }
 }
 
-export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapId, contact: THREE.Texture) {
+export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapId, contact: THREE.Texture, rockTexture?:THREE.Texture) {
   const b = new Details(), rand = rng(823), island = map === 'emerald_island' || (map === 'ember_coast'||map==='suryagarh');
   const shadowMat = new THREE.MeshBasicMaterial({ map: contact, transparent: true, opacity: .93, depthWrite: false });
   const shadowGeo=new THREE.PlaneGeometry(1,1);
@@ -271,7 +271,7 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
   }
 
   // Silhouettes outside the playable perimeter, never on a firing lane.
-  const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ flatShading: true }), 76);
+  const rock = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ map:rockTexture??null,roughness:.96,color:0xb9b1a2 }), 76);
   const t = new THREE.Object3D();
   for (let i = 0; i < 76; i++) {
     const a = i * 2.4, r = ((map === 'ember_coast'||map==='suryagarh') ? (map==='suryagarh'?1320:1050) : island ? 218 : 120) + rand() * 34;
@@ -280,7 +280,7 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
     t.scale.set(19 + rand() * 37, 11 + rand() * 32, 24 + rand() * 19);
     t.updateMatrix();
     rock.setMatrixAt(i, t.matrix);
-    rock.setColorAt(i, new THREE.Color(rand() > .47 ? 0x536553 : 0x807963));
+    rock.setColorAt(i, new THREE.Color(rand() > .47 ? 0x72756a : 0x897b68));
   }
   group.add(rock);
   b.build(group);

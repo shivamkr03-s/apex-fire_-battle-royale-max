@@ -30,3 +30,4 @@ Original API file MD5s verified before encoding. Packed 512px albedo, 256px norm
 
 ## V3 operator pilot
 Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.com/microsoft/Microsoft-Rocketbox), converted GLB obtained from https://models.codelove.in/models/military-male-04/. Copyright (c) 2020 Microsoft; MIT license embedded in the GLB, also reproduced in the adjacent notice. 14,907 triangles, 80+ bone rig, four materials and eight PBR textures; retargeted to the existing gameplay control rig. Existing outfits remain selectable.
+- Modular Urban Apartments Facade (https://polyhaven.com/a/modular_urban_apartments_facade), James Ray Cock, CC0. Two window modules extracted with resized 512px diffuse/normal/rough-metal textures; instanced within a visual budget on already-solid buildings. Original collision is unchanged. The full kit is not distributed.
