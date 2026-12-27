@@ -28,6 +28,7 @@ import { ModeSelectModal } from './components/ModeSelectModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CombatHUD } from './components/CombatHUD';
 import './components/CareerPresentation.css';
+import './components/RoundPresentation.css';
 import './components/LaunchPresentation.css';
 
 type AppScreenState = 'title' | 'lobby' | 'playing' | 'paused' | 'gameover';

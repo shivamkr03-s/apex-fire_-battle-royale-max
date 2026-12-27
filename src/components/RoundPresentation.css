@@ -1,0 +1,21 @@
+.round-score{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 9px;background:linear-gradient(120deg,#0c2532f2,#0b1724f5);border:1px solid #91c8d04d;box-shadow:0 4px 18px #0005;border-radius:4px;color:#e5f3fc;font-variant-numeric:tabular-nums;font-family:var(--font-display,system-ui)}
+.round-track{display:grid;gap:3px;justify-items:center;min-width:0}.round-track strong{font-size:20px;line-height:1;font-weight:900}.round-track>div{display:flex;gap:2px}.round-track i{width:7px;height:4px;background:#5c74845e;transform:skew(-12deg);border-radius:1px}.round-team-A{color:#a5f4f4}.round-team-B{color:#fbb0a0}.round-team-A i.won{background:#82e6e9}.round-team-B i.won{background:#ffad97}
+.round-score-clock{display:grid;gap:2px;justify-items:center;min-width:60px}.round-score-clock span{font-size:8px;letter-spacing:.06em;color:#aecbd4;white-space:nowrap}.round-score-clock strong{font-size:15px;color:#ffc479;line-height:1.1}
+.round-intermission{position:fixed;inset:0;z-index:25;display:grid;place-content:center;pointer-events:none;color:#f3f9fb;background:radial-gradient(ellipse at center,#030d17aa,transparent 62%);font-family:var(--font-display,system-ui)}
+.round-intermission-card{width:min(88vw,460px);display:grid;justify-items:center;gap:12px;padding:20px 24px;background:linear-gradient(110deg,#0b2531f5,#09131ff7);border:1px solid #98c5d276;border-left:4px solid #97e8e8;border-radius:5px;box-shadow:0 20px 50px #0008}
+.round-intermission.is-defeat .round-intermission-card{border-left-color:#ffad97}.round-intermission.is-victory h2{color:#9deae6}.round-intermission.is-defeat h2{color:#ffad97}
+.round-intermission-kicker{display:flex;gap:7px;align-items:center;color:#9bc7da;font-size:10px;font-weight:800;letter-spacing:.12em}
+.round-intermission h2{font-size:clamp(25px,6vw,42px);font-weight:900;margin:0;text-transform:uppercase;line-height:1}
+.round-intermission-score{display:flex;align-items:center;justify-content:center;gap:18px}.round-intermission-score .round-track strong{font-size:32px}.round-intermission-score .round-track i{width:10px;height:6px}
+.round-intermission-score>span{font-size:9px;letter-spacing:.12em;color:#adcfda;font-weight:700}
+.round-intermission p{display:flex;align-items:center;gap:5px;color:#ffc479;font-weight:800;font-size:12px;margin:0}
+.round-prep-clock{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#ffc479;white-space:nowrap}
+.round-buy-shell{top:max(56px,9dvh)!important;bottom:max(72px,13dvh)!important;border-radius:7px;overflow:hidden;border-color:#8fc9d35e!important}
+.round-buy-header{flex-wrap:wrap;gap:8px;background:linear-gradient(105deg,#102c38,#081824)!important}
+.party-summary{display:grid;gap:5px;margin:0 0 8px;padding:10px;border-bottom:1px solid #7dcae735;font:600 12px/1.4 var(--font-sans,system-ui);text-transform:none;letter-spacing:0;color:#dbf4f6;min-width:0;max-width:240px;white-space:normal}
+.party-summary>span{display:flex;gap:5px;align-items:center}.party-summary small{font-size:10px!important;line-height:1.35!important;color:#afd0d9!important;letter-spacing:normal!important;text-transform:none!important;margin:0!important}
+.crew .party-menu{min-width:200px;max-width:min(88vw,270px)}
+@media(max-width:600px){.round-score{gap:4px;padding:4px}.round-track strong{font-size:15px}.round-track i{width:4px;height:3px}.round-score-clock{min-width:42px}.round-score-clock span{font-size:7px;letter-spacing:0}.round-score-clock strong{font-size:12px}.round-buy-shell{inset-inline:8px!important}.round-buy-header{padding:8px!important}.round-buy-header>div{font-size:11px!important}.round-prep-clock{font-size:10px}}
+@media(max-height:480px){.round-buy-shell{top:43px!important;bottom:42px!important}.round-buy-header{padding:5px 8px!important}.round-intermission-card{padding:12px;gap:7px}}
+.round-mobile-team{font-size:9px;font-weight:800;color:#a9e0e9;border:1px solid #7dcae744;background:#091a29df;padding:3px 5px;display:flex;gap:6px;border-radius:3px}.round-mobile-knocked{color:#ffba9c}
+@media(min-width:640px){.round-mobile-team{display:none}}

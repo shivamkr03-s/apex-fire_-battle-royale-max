@@ -20,6 +20,7 @@ import { WEAPONS } from '../game/catalog';
 import { isInsideSafeZone, type LootRarity } from '../game/rules';
 import type { HudControlKey, HudLayoutConfig, MatchRecord, PlayerProfileState, SettingsState } from '../game/types';
 import {MatchResults} from './MatchResults';
+import {PreparationClock,RoundScore,RoundIntermission} from './RoundPresentation';
 import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
 
 interface CombatHUDProps {
@@ -346,6 +347,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             </div>
           )}
 
+          {/* Actual allied status is also visible on compact touch viewports. */}
+          {hud.teammates.length>0&&<div className="round-mobile-team sm:hidden" aria-label="Allied bots status">
+            <span>{hud.teammates.filter(t=>t.alive&&!t.knocked).length}/{hud.teammates.length} ready</span>
+            {hud.teammates.some(t=>t.alive&&t.knocked)&&<span className="round-mobile-knocked">{hud.teammates.filter(t=>t.alive&&t.knocked).length} down</span>}
+          </div>}
           {/* Teammate Status Stack */}
           {hud.teammates.length > 0 && (
             <div className="hidden sm:flex flex-col gap-1 w-44">
@@ -371,7 +377,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
         {/* Top-Center Score / Alive Counter + Banner */}
         <div className="flex flex-col items-center gap-1 min-w-0">
-          <div className="bg-slate-950/90 border border-amber-500/60 px-2 sm:px-4 py-1 sm:py-1.5 flex items-center gap-2 sm:gap-4">
+          <div className={hud.mode.startsWith('br_')||hud.mode==='training'?"bg-slate-950/90 border border-amber-500/60 px-2 sm:px-4 py-1 sm:py-1.5 flex items-center gap-2 sm:gap-4":"min-w-0"}>
             {hud.mode.startsWith('br_') || hud.mode === 'training' ? (
               <>
                 <div className="text-center">
@@ -392,14 +398,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 )}
               </>
             ) : (
-              <>
-                <div className="font-display font-bold text-sm sm:text-lg text-cyan-400 tabular-nums">{hud.scoreA}</div>
-                <div className="text-center leading-tight">
-                  <div className="text-[9px] sm:text-[10px] font-mono text-amber-300">R{hud.round}</div>
-                  <div className="font-mono font-bold text-xs sm:text-sm text-white tabular-nums">{hud.roundTimer}s</div>
-                </div>
-                <div className="font-display font-bold text-sm sm:text-lg text-rose-400 tabular-nums">{hud.scoreB}</div>
-              </>
+              <RoundScore hud={hud}/>
             )}
           </div>
 
@@ -409,7 +408,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <div className="mt-1 h-[3px] overflow-hidden bg-slate-700 rounded"><div className="h-full bg-cyan-300 transition-[width] duration-100" style={{width:Math.max(0,Math.min(100,hud.phase==='plane'?hud.planeProgress*100:100*hud.altitude/Math.max(1,hud.planePath?.altitude??68)))+'%'}}/></div>
           </div>}
           {settings.telemetry && <output className="performance-data">{hud.telemetry}</output>}
-          {hud.bannerText && !backpackOpen && !layoutEditMode && (
+          {hud.bannerText && hud.phase!=='round_end' && !backpackOpen && !layoutEditMode && (
             <div className="mt-1 px-3 sm:px-5 py-1 sm:py-1.5 bg-amber-500 text-slate-950 font-display font-bold text-[11px] sm:text-sm tracking-wider sm:tracking-widest uppercase border border-amber-200 shadow-lg text-center max-w-[230px] sm:max-w-none">
               {hud.bannerText}
             </div>
@@ -564,7 +563,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       {/* BACKPACK INVENTORY DRAWER */}
       {backpackOpen && !isPaused && (
         <div className="fixed inset-x-4 top-20 bottom-24 max-w-2xl mx-auto z-30 bg-slate-950/95 border border-amber-500/70 flex flex-col pointer-events-auto shadow-2xl">
-          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
+          <div className="round-buy-header flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
             <div className="flex items-center gap-2 font-display font-bold text-base text-amber-400">
               <Backpack className="w-4 h-4" /> TACTICAL BACKPACK ({hud.backpack.items.length}/{hud.backpack.maxSlots} SLOTS)
             </div>
@@ -706,14 +705,16 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
       )}
 
+      {hud.phase==='round_end'&&!isPaused&&!mapOpen&&!backpackOpen&&!layoutEditMode&&<RoundIntermission hud={hud}/>}
       {/* BETWEEN-ROUND CLASH SQUAD BUY STORE */}
       {hud.phase === 'buy' && !isPaused && (
-        <div className="fixed inset-x-4 top-20 bottom-28 max-w-4xl mx-auto z-30 bg-slate-950/95 border border-amber-500/70 flex flex-col pointer-events-auto shadow-2xl">
+        <div className="round-buy-shell fixed inset-x-4 top-20 bottom-28 max-w-4xl mx-auto z-30 bg-slate-950/95 border border-amber-500/70 flex flex-col pointer-events-auto shadow-2xl">
           <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
             <div className="flex items-center gap-2 font-display font-bold text-base text-amber-400">
-              <ShoppingCart className="w-4 h-4" /> CLASH SQUAD ARMORY · ROUND {hud.round}
+              <ShoppingCart className="w-4 h-4" /> ROUND {hud.round} · LOCAL PREPARATION
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <PreparationClock hud={hud}/>
               <span className="font-mono font-bold text-sm text-emerald-400 tabular-nums">
                 CS CASH: ${hud.csMoney}
               </span>

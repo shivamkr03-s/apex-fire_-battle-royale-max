@@ -11,6 +11,7 @@ import {
   type MapId,
 } from '../game/catalog';
 import type { BrSquadMode, PlayerProfileState } from '../game/types';
+import {localParty,PartySummary} from './RoundPresentation';
 
 export type ActiveLobbyModal =
   | null
@@ -58,6 +59,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
   const [friendsExpanded, setFriendsExpanded] = useState(false);
   const currentMode = GAME_MODES.find(m => m.id === selectedMode)!;
   const hero = CHARACTERS.find(h => h.id === profile.equippedCharacterId) ?? CHARACTERS[0];
+  const roster=localParty(selectedMode,brSquadMode,squadMembers);
   const missions = profile.missions.filter(m => !m.claimed && m.progress >= m.target).length;
   const menu = [
     ['vault', 'Operators', Package], ['armory','Armory', Crosshair],
@@ -89,12 +91,12 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
     </nav>
     <div className="crew">
       {currentArenaEndpoint()!==null && <button onClick={()=>onOpenModal('online')}><Radio size={17}/>Online arena<ChevronRight size={17}/></button>}
-      <button onClick={()=>setFriendsExpanded(!friendsExpanded)}><Users size={17}/>Bot squad　{squadMembers.length+1}/4 {friendsExpanded ? <X size={16}/> : <Plus size={16}/>}</button>
-      {friendsExpanded && <aside>{friends.map(f=>{
+      <button aria-expanded={friendsExpanded} onClick={()=>setFriendsExpanded(!friendsExpanded)}><Users size={17}/>Local party　{roster.capacity}P {friendsExpanded ? <X size={16}/> : <Plus size={16}/>}</button>
+      {friendsExpanded && <aside className="party-menu"><PartySummary mode={selectedMode} squad={brSquadMode} selected={squadMembers}/>{friends.map(f=>{
         const added=squadMembers.some(s=>s.uid===f.uid);
         return <button key={f.uid} disabled={!added && squadMembers.length===3}
-          onClick={()=>{if(added) onRemoveSquadMember(f.uid);else {onInviteFriend(f);onToggleBrSquadMode('squad');}}}>
-          {f.name} {added ? <X size={16}/> : <Plus size={16}/>}</button>;
+          onClick={()=>{if(added) onRemoveSquadMember(f.uid);else {onInviteFriend(f);if(selectedMode.startsWith('br_')&&roster.capacity<squadMembers.length+2)onToggleBrSquadMode(squadMembers.length===0?'duo':'squad');}}}>
+          {f.name}{added&&<small>{roster.assigned.some(bot=>bot.uid===f.uid)?'Selected':'Reserve'}</small>} {added ? <X size={16}/> : <Plus size={16}/>}</button>;
       })}</aside>}
     </div>
     <footer>

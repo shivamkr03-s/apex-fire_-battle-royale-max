@@ -118,6 +118,14 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
       assert.ok(world.obstacles.filter(o=>o.door).length>=100);
       assert.ok(world.lootSpots.length>=150);
       assert.ok(world.group.getObjectByName('Royal Fort'));
+      for(const name of ['Coastal Fishing Village','Riverside Market','Central Bus Terminal','Lakeside Resort']){
+        const market=world.group.getObjectByName(name+' sheltered market');
+        assert.ok(market);assert.ok(market.getObjectByName('market-woven-awnings'));
+        assert.ok(market.getObjectByName('market-wood-counters'));
+        assert.ok(market.getObjectByName('market-metal-frames'));
+        assert.equal(market.userData.stallCount,9);
+        assert.equal(world.obstacles.filter(o=>o.id===name).length,27);
+      }
       const fort=world.group.getObjectByName('Royal Fort architecture');
       assert.ok(fort?.getObjectByName('royal-fort-masonry'));
       assert.ok(fort?.getObjectByName('royal-fort-paving'));

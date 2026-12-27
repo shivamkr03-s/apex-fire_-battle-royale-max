@@ -9,6 +9,7 @@ import {CottageInteriorBatch} from './cottageInterior';
 import {addRoyalFort} from './fortDistrict';
 import {addRailDistrict} from './railDistrict';
 import {addObservatoryDistrict} from './observatoryDistrict';
+import {addMarketDistrict} from './marketDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -170,12 +171,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
           }
         }
       }else if(sun && [3,7,14,16].includes(i)){
-        for(let j=-4;j<=4;j++){
-          const x=cx+j*7,z=cz+36;
-          wall(name,x,0,z,5,1,1.1,0x785033);
-          for(const s of [-1,1])wall(name,x+s*2.32,0,z+2,.12,3,.12,trim);
-          for(let k=-4;k<=4;k++)b.box(x+k*.6,3,z+1,.6,.15,5,k%2?0xe8c68b:rust);
-        }
+        addMarketDistrict(group,obstacles,name,cx,cz,woodMaterial);
       }else if(i===0){
         addCityDistrict(group,obstacles,name,cx,cz,tint,concreteMaterial,roadMaterial);
       }else if ((sun?[4,13,20,21,24]:[5,13]).includes(i)) {

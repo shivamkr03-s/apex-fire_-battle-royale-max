@@ -1,3 +1,4 @@
+import {updateVehicleVisuals,disposeVehicleVisuals} from './vehicleVisual';
 import {prepareWoodlandDetail,updateWoodlandDetail,disposeWoodlandDetail} from './forestVisual';
 import {FramePacer} from '../rendering/framePacing';
 import {clampTouchAxis} from '../touchInput';
@@ -157,6 +158,8 @@ export interface CombatHudSnapshot {
   scoreA: number;
   scoreB: number;
   roundTimer: number;
+  /** Countdown for preparation/intermission; roundTimer remains active-round time. */
+  phaseRemaining?: number;
   aliveCount: number;
   totalCount: number;
   hp: number;
@@ -478,6 +481,7 @@ export class CombatEngine {
     this.attachEvents();
     this.updateAerialVisuals();
     this.updateCamera(1/60);
+    updateVehicleVisuals(this.world.vehicles,this.player.position,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl,this.player.vehicleId);
     // Load the local texture atlas and shader variants before starting the
     // flight clock. First-frame compile stalls no longer count as plane travel.
     const prepare=async()=>{
@@ -1924,6 +1928,7 @@ export class CombatEngine {
       }
       this.updateAerialVisuals();
       this.updateCamera(dt);
+      updateVehicleVisuals(this.world.vehicles,this.player.position,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl,this.player.vehicleId);
       updateWoodlandDetail(this.world.group,this.player.position.x,this.player.position.z,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
       this.tex.water.offset.set(this.stepTime*.017,this.stepTime*.029);
       for(const part of this.world.animatedParts)if(part.kind==='water')animateCoastalWater(part.obj,this.stepTime);
@@ -2697,6 +2702,7 @@ export class CombatEngine {
       scoreA: this.scoreA,
       scoreB: this.scoreB,
       roundTimer: Math.ceil(this.roundTimer),
+      phaseRemaining: this.phase==='buy'?Math.max(0,Math.ceil(this.buyTimer)):this.phase==='round_end'?Math.max(0,Math.ceil(this.roundEndTimer)):undefined,
       aliveCount: this.combatants.filter((c) => c.alive).length,
       totalCount: this.combatants.length,
       hp: Math.round(p.hp),
@@ -2792,6 +2798,7 @@ export class CombatEngine {
     if(this.recording?.state==='recording')this.recording.stop();
     this.disposed = true;
     disposeWoodlandDetail(this.world.group);
+    disposeVehicleVisuals(this.world.vehicles);
     for(const c of this.combatants)detachFieldOperator(c.rig);this.activeExternalBots.clear();
     if(!this.renderer){disposeTree(this.scene);this.tex.dispose();return;}
     this.cancelFrame();

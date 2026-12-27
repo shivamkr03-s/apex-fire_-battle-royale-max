@@ -5,6 +5,8 @@ import {type MapId,type GraphicsPreset,MAPS_INFO} from '../game/catalog';
 import {sunSites,coastSites} from '../game/three/coast';
 import {isIsland} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
+import type {VehicleInstance} from '../game/three/vehicleBuilder';
+import {updateVehicleVisuals,disposeVehicleVisuals} from '../game/three/vehicleVisual';
 import {buildCombatWorld} from '../game/three/worldBuilder';
 import {createTexturePack,createConfiguredRenderer,releaseConfiguredRenderer} from '../game/three/materials';
 import {disposeTree} from '../game/animation/skin';
@@ -34,7 +36,8 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     const controls=new OrbitControls(camera,renderer.domElement);
     controls.minDistance=6;controls.maxPolarAngle=1.51;controls.maxDistance=2550;
     let world:T.Group|undefined,disposed=false,frame=0;
-    const render=()=>{if(world)updateWoodlandDetail(world,controls.target.x,controls.target.z,preset,false,software);renderer.render(scene,camera);};
+    let vehicles:VehicleInstance[]=[];
+    const render=()=>{if(world){updateVehicleVisuals(vehicles,camera.position,preset,camera.position.y-controls.target.y>100,software);updateWoodlandDetail(world,controls.target.x,controls.target.z,preset,false,software);}renderer.render(scene,camera);};
     const resize=()=>{
       const w=el.clientWidth||320,h=el.clientHeight||230;
       renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();render();
@@ -60,14 +63,14 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     frame=requestAnimationFrame(()=>{
       if(disposed)return;
       try{
-        world=buildCombatWorld(id,pack).group;scene.add(world);prepareWoodlandDetail(world,preset,software);view(id,0);
+        const built=buildCombatWorld(id,pack);world=built.group;vehicles=built.vehicles;scene.add(world);prepareWoodlandDetail(world,preset,software);view(id,0);
         controls.addEventListener('change',render);snapshot();setStatus('ready');
         void pack.ready?.then(snapshot).catch(()=>{});
         // A few bounded draws reveal asynchronously loaded original geometry.
         for(const ms of [400,1200,2200])timers.push(window.setTimeout(snapshot,ms));
       }catch{setStatus('unavailable');}
     });
-    return ()=>{disposed=true;cancelAnimationFrame(frame);timers.forEach(clearTimeout);move.current=()=>{};ro.disconnect();controls.dispose();if(world)disposeWoodlandDetail(world);disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
+    return ()=>{disposed=true;cancelAnimationFrame(frame);timers.forEach(clearTimeout);move.current=()=>{};ro.disconnect();controls.dispose();if(world)disposeWoodlandDetail(world);disposeVehicleVisuals(vehicles);disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
   },[id,preset,update]);
   return <section className="mb-5">
     <h2 className="font-display text-lg text-white">{MAPS_INFO[id].name}</h2>
