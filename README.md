@@ -55,7 +55,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Stop the development server before starting the production server on the same port. `npm.cmd start` serves `dist` and WebSockets. Keep the project, server.ts, src and node_modules on the Node host. A static-only host cannot serve the online arena.
+Stop the development server before starting the production server on the same port. `npm.cmd start` serves `dist` and WebSockets. Keep the project, server.ts, src and node_modules on the Node host. A static-only host cannot serve the online arena. The client stops after bounded connection attempts and offers a return to the lobby; local bot modes remain playable.
 
 Run `npm.cmd run portable` to recreate `release/Apex-Fire-V2.html` from the production bundle. `npm.cmd run bake` regenerates the two character models. Only bake the generated assets. Keep original artist files in separate staging paths.
 

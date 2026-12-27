@@ -3,6 +3,7 @@ import type {SettingsState} from '../game/types';
 import {startArena} from '../game/networking/ArenaView';
 import {loadout,type Snapshot} from '../game/networking/arena';
 import {soundEngine} from '../game/audio';
+import {ArenaReconnectPolicy, ARENA_HANDSHAKE_MS} from '../game/networking/reconnect';
 
 export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero:string;outfit:string;settings:SettingsState;close:()=>void}){
   const socket=useRef<WebSocket|null>(null);
@@ -15,18 +16,24 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
   const [ping,setPing]=useState<number>();
   const [leaders,setLeaders]=useState<{name:string;wins:number;kills:number}[]>([]);
   const [connected,ready]=useState(false);
+  const [unavailable,setUnavailable]=useState(false);
   const send=(type:string,data={})=>{
     if(socket.current?.readyState===1)socket.current.send(JSON.stringify({type,...data}));
   };
   useEffect(()=>{
     if(location.protocol==='file:'||window.__apexOffline){setStatus('Online rooms require the server. Run npm.cmd run dev and open http://127.0.0.1:3000.');return;}
-    let stopped=false,retry=0;
+    let stopped=false,retry=0,handshake=0;
+    const policy=new ArenaReconnectPolicy();
     const connect=()=>{
+      if(stopped)return;
       const s=socket.current=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/arena');
+      handshake=window.setTimeout(()=>s.close(),ARENA_HANDSHAKE_MS);
       s.onopen=()=>send('hello',{name,hero,outfit,token:sessionStorage.getItem('af_guest') || localStorage.getItem('af_guest')});
       s.onmessage=e=>{
-        const msg=JSON.parse(e.data);
+        if(stopped||socket.current!==s)return;
+        let msg;try{msg=JSON.parse(e.data);}catch{return;}
         if(msg.type==='welcome'){
+          clearTimeout(handshake);policy.welcomed();setUnavailable(false);
           sessionStorage.setItem('af_guest',msg.token);
           localStorage.setItem('af_guest',msg.token);
           identify(msg.id);ready(true);setLeaders(msg.leaders);
@@ -42,15 +49,24 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
         }
       };
       s.onclose=()=>{
+        clearTimeout(handshake);
+        if(stopped||socket.current!==s)return;
         ready(false);
-        if(!stopped){setStatus('Disconnected · Reconnecting…');retry=window.setTimeout(connect,1600);}
+        const delay=policy.nextDelay();
+        if(delay===null){
+          setUnavailable(true);
+          setStatus('Online arena unavailable. A live arena server is required. Return to Lobby for bot matches.');
+        }else{
+          setStatus('Connection lost. Reconnecting...');
+          retry=window.setTimeout(connect,delay);
+        }
       };
     };
     connect();
     const clock=window.setInterval(()=>send('ping',{time:performance.now()}),1800);
-    return ()=>{stopped=true;clearTimeout(retry);clearInterval(clock);send('leave');socket.current?.close();};
+    return ()=>{stopped=true;clearTimeout(retry);clearTimeout(handshake);clearInterval(clock);send('leave');socket.current?.close();};
   },[]);
-  const playing=state?.phase==='playing';
+  const playing=state?.phase==='playing' && !unavailable;
   useEffect(()=>{
     if(!playing || !host.current || !state)return;
     soundEngine.stopLobbyAmbience();
@@ -87,7 +103,7 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
       <button className="float-right" onClick={close}>Lobby</button>
       <h2 className="text-2xl font-black uppercase italic">Online arena</h2>
       <p className="text-cyan-200 text-sm">{status} {ping!=null && connected && ' · '+ping+' ms'}</p>
-      {!state ? <>
+      {unavailable ? <div role="alert" className="rounded border border-amber-400/30 p-4 text-sm">Online rooms are not available on this connection. Your local bot matches still work. <button className="mt-3 block font-bold text-amber-300" onClick={close}>Return to lobby</button></div> : !state ? <>
         <p>Mill Yard · First team to win two rounds. Quick duel pairs two guests. Private rooms support 2–8 players.</p>
         <div className="flex gap-2"><button disabled={!connected} onClick={()=>send('quick')}>Quick duel</button>
         <button disabled={!connected} onClick={()=>send('create')}>Create private room</button></div>
