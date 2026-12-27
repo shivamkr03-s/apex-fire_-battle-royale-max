@@ -35,3 +35,5 @@ Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.co
 - Transport aircraft, original tevy model (https://tevy.dev/models/military-transport), CC0 1.0. LOD1 25,040 triangles; locally transcoded embedded textures to PNG for portable WebGL, preserved meshopt geometry. Four independently animated cosmetic propellers and lightweight procedural low-preset fallback.
 
 - Suryagarh Ranger and female tactical variants: Microsoft Rocketbox Military Male 02 and Military Female 01, MIT (Copyright (c) 2020 Microsoft), converted GLBs obtained from https://models.codelove.in/models/military-male-02/ and https://models.codelove.in/models/military-female-01/. Embedded complete license and shared field-operator-MIT.txt notice. 8,231/13,015 triangles, 80-bone rigs.
+
+- Mochi Kitsune visual: tevy Red Fox LOD1, CC0 1.0 (https://tevy.dev/models/red-fox), 4,500 triangles, skinned model with original idle clip; embedded textures locally transcoded for portable browser use.

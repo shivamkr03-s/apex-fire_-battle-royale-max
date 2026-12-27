@@ -3,6 +3,7 @@ import { Motion } from '../animation/Motion';
 import { createBody } from './operator';
 import {attachFieldOperator,fieldVariantFor} from './fieldOperator';
 import { Surface } from './modeling';
+import {attachFoxCompanion} from './companionVisual';
 import * as THREE from 'three';
 import type { CharacterHero, EmoteDef, OutfitBundle, PetDef, WeaponDef } from '../catalog';
 import { buildWeaponMesh } from './weaponBuilder';
@@ -402,6 +403,7 @@ export function buildCompanionPet(pet: PetDef): THREE.Group {
   collar.rotation.x = Math.PI / 2;
   collar.position.set(0, .293, .023);
   g.add(collar);
+  if(pet.species==='kitsune')attachFoxCompanion(g);
   return g;
 }
 

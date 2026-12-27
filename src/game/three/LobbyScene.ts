@@ -322,7 +322,8 @@ export class LobbyScene {
     }
 
     if (this.petMesh) {
-      this.petMesh.scale.y = 1 + Math.sin(time * 2.7) * .013;
+      const mixer=this.petMesh.userData.petMixer as THREE.AnimationMixer|undefined;
+      if(mixer){this.petMesh.scale.y=1;mixer.update(dt);}else this.petMesh.scale.y = 1 + Math.sin(time * 2.7) * .013;
     }
 
     for (let i = 0; i < this.squadRigs.length; i++) {
