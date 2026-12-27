@@ -1,5 +1,6 @@
 import {TouchOwner,joystickVector,dragBounds,boundedDrag} from '../game/touchInput';
-import { sunSites, coastSites as emberSites, coastRadius as emberRadius } from '../game/three/coast';
+import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
+import {IslandChart} from './IslandChart';
 import { keyLabel } from '../game/controls';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -186,15 +187,13 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   };
 
   // Minimap coordinate mapping (island-centered in BR so full plane path + both zone rings show clearly, player-centered in CS)
-  const sun=hud.mapId==='suryagarh',coastSites=sun?sunSites:emberSites,coastRadius=sun?1250:emberRadius;
-  const big = sun||hud.mapId === 'ember_coast';
-  const isBr = hud.mode.startsWith('br_') || big || hud.mapId === 'emerald_island';
+  const isBr = hud.mode.startsWith('br_') || isIsland(hud.mapId);
   const heading = (Math.round(180 - hud.playerPos.yaw*180/Math.PI)%360+360)%360;
-  const brScale = big ? 43 / coastRadius : .32;
+  const brScale = islandScale(hud.mapId);
   const csScale = 0.85;
   const toRadar = (wx: number, wz: number) =>
     isBr
-      ? { x: 48 + wx * brScale, y: 48 + wz * brScale }
+      ? islandPoint(hud.mapId,wx,wz)
       : { x: 48 + (wx - hud.playerPos.x) * csScale, y: 48 + (wz - hud.playerPos.z) * csScale };
 
   const playerRadar = toRadar(hud.playerPos.x, hud.playerPos.z);
@@ -238,22 +237,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             onClick={()=>{setBackpackOpen(false);setLayoutEditMode(false);setMapOpen(!mapOpen);}}
             className={'radar pointer-events-auto cursor-pointer bg-slate-950/90 border border-cyan-100/50 overflow-hidden '+(mapOpen ? 'expanded-map' : 'relative w-20 h-20 sm:w-32 sm:h-32')}>
             <svg viewBox="0 0 96 96" className="w-full h-full">
-              <rect x="0" y="0" width="96" height="96" fill="#0c4a6e" />
-              {isBr && <circle cx="48" cy="48" r={(big ? coastRadius : 134) * brScale} fill="#1e3a2f" stroke="#eab308" strokeWidth="0.8" />}
-              {(!isBr || hud.mode==='training') && <circle cx="48" cy="48" r="46" fill="#0f172a" stroke="#334155" strokeWidth="1" />}
-
-              {big && <>
-                <path d="M48 5V91M5 48H91" fill="none" stroke="#a4bab1" strokeWidth=".32" opacity=".52" />
-                {coastSites.map(([name,x,z],i)=>{
-                  const pt=toRadar(x,z);
-                  return <g key={name}>
-                    <line x1={48} y1={pt.y} x2={pt.x} y2={pt.y} stroke="#90a79a" strokeWidth=".18"/>
-                    <rect x={pt.x-.8} y={pt.y-.8} width="1.6" height="1.6" fill="#e0f2ee" opacity=".8"/>
-                    {mapOpen && <text x={Math.max(13,Math.min(83,pt.x))} y={pt.y+(i===7?-2:3.1)} textAnchor="middle" fontWeight="700" fontSize="1.75" fill="white" stroke="#0f172a" strokeWidth=".65" paintOrder="stroke">{name}</text>}
-                  </g>
-                })}
-              </>}
-              {mapOpen && <text x="48" y="3.3" textAnchor="middle" fill="#fff" fontSize="2.4">N</text>}
+              <rect x="0" y="0" width="96" height="96" fill="#102c38" />
+              {isBr ? <IslandChart id={hud.mapId} expanded={mapOpen}/> : <g>
+                <circle cx="48" cy="48" r="46" fill="#172b38" stroke="#567282" strokeWidth=".6"/>
+                <circle cx="48" cy="48" r="29" fill="none" stroke="#8eb4ba" strokeWidth=".35" opacity=".5"/>
+                <path d="M48 3V93M3 48H93" stroke="#8eb4ba" strokeWidth=".35" opacity=".5"/>
+              </g>}
               {/* Airplane Flight Path */}
               {hud.planePath && (
                 <>
@@ -329,6 +318,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 <polygon points="0,-4 3.2,3.2 -3.2,3.2" fill="#facc15" stroke="#0f172a" strokeWidth="0.6" />
               </g>
             </svg>
+            {mapOpen && isBr && <div className="absolute left-1 bottom-1 flex flex-wrap items-center gap-x-2 bg-slate-950/80 rounded px-1.5 py-1 text-[9px] sm:text-xs text-white">
+              <span className="text-cyan-300">○ Current zone</span><span className="text-amber-300">◌ Next zone</span><span>▪ District</span>
+            </div>}
             <div className="absolute bottom-0.5 right-1 text-[9px] font-mono text-amber-300 bg-slate-950/75 px-1">
               {mapOpen ? 'CLOSE ×' : hud.mode.startsWith('br_') ? `ZONE ${hud.safeZone.phase}` : 'RADAR'}
             </div>

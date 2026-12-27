@@ -6,6 +6,7 @@ import {terrainBiome} from './terrainBiome';
 import {addCityDistrict} from './cityDistrict';
 import {CottageInteriorBatch} from './cottageInterior';
 import {addRoyalFort} from './fortDistrict';
+import {addRailDistrict} from './railDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -161,11 +162,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
       if(sun && i===1){
         addRoyalFort(group,obstacles,name,cx,cz);
       }else if(sun && [2,17].includes(i)){
-        for(let j=-28;j<=28;j++)b.box(cx+j*2,.1,cz+44,.36,.2,3.6,0x6b5440);
-        for(const s of [-1,1])b.box(cx,.24,cz+44+s,116,.2,.15,trim);
-        wall(name,cx,0,cz+37,61,.43,7,0xbfb79e);
-        for(let j=-4;j<=4;j++)wall(name,cx+j*7,0,cz+36,.28,4,.28,trim);
-        wall(name,cx,4,cz+36,63,.29,8,0x277b86);
+        addRailDistrict(group,obstacles,name,cx,cz,concreteMaterial);
       }else if(sun && [8,22].includes(i)){
         for(let j=0;j<7;j++)wall(name,cx,j*3,cz+37,7-j*.6,3,7-j*.6,j%2?0xb34729:0xece5cd);
         wall(name,cx,21,cz+37,5,.5,5,trim);

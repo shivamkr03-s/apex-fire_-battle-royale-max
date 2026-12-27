@@ -1309,6 +1309,29 @@ export class CombatEngine {
     if (c.isPlayer) soundEngine.playGlooWall();
   }
 
+  // In-game dismount finds open ground instead of shifting a player into
+  // a wall, off the island, or onto the moving vehicle's previous position.
+  private dismount(c:Combatant,forced=false):boolean {
+    const v=this.world.vehicles.find(w=>w.id===c.vehicleId);
+    if(!v){c.vehicleId=null;return true;}
+    const distance=v.radius+.85;
+    let exit:THREE.Vector3|undefined;
+    for(const offset of [Math.PI/2,-Math.PI/2,Math.PI,0,Math.PI*.75,-Math.PI*.75,Math.PI*.25,-Math.PI*.25]){
+      const x=v.position.x+Math.sin(v.yaw+offset)*distance,z=v.position.z+Math.cos(v.yaw+offset)*distance;
+      const terrain=this.world.groundHeightAt(x,z),near=this.space.near(x,z,distance+1);
+      const res=resolveCircleObstacleCollision(x,z,.48,near,this.world.arenaRadius-1.5,terrain+.105);
+      if(Math.hypot(res.x-x,res.z-z)>.015)continue;
+      if(intercept({x:v.position.x,y:v.position.y+.9,z:v.position.z},{x,y:terrain+.9,z},near,.45)<1)continue;
+      if(this.world.vehicles.some(other=>other!==v&&Math.hypot(other.position.x-x,other.position.z-z)<other.radius+.5))continue;
+      exit=new THREE.Vector3(x,terrain,z);break;
+    }
+    if(!exit&&!forced){this.showBanner('NO ROOM TO EXIT',1.4);return false;}
+    v.driverId=null;c.vehicleId=null;
+    c.position.copy(exit??v.position);c.velocity.set(0,0,0);c.isGrounded=true;
+    if(!exit)this.resolveWorldCollision(c);
+    return true;
+  }
+
   private handleInteract(): void {
     if(!this.player.alive || this.player.knocked || this.player.dropState!=='landed')return;
     const door=this.byDoor(this.player);
@@ -1321,10 +1344,7 @@ export class CombatEngine {
     }
     // 1. Exit or Enter Vehicle
     if (this.player.vehicleId) {
-      const v = this.world.vehicles.find((vh) => vh.id === this.player.vehicleId);
-      if (v) v.driverId = null;
-      this.player.vehicleId = null;
-      this.player.position.x += 2.2;
+      this.dismount(this.player);
       return;
     }
 
@@ -1332,6 +1352,8 @@ export class CombatEngine {
     if (nearVeh) {
       nearVeh.driverId = this.player.id;
       this.player.vehicleId = nearVeh.id;
+      this.player.position.copy(nearVeh.position);
+      this.player.yaw=nearVeh.yaw;this.player.velocity.set(0,0,0);
       return;
     }
 
@@ -1705,7 +1727,6 @@ export class CombatEngine {
       hitFlux.hp -= wep.damage / pellets;
       if (hitFlux.hp <= 0 && hitFlux.mesh) {
         this.glooGroup.remove(hitFlux.mesh);disposeTree(hitFlux.mesh);
-        disposeTree(hitFlux.mesh);
         this.world.obstacles = this.world.obstacles.filter((o) => o.id !== hitFlux!.id);
       }
       return;
@@ -1765,6 +1786,7 @@ export class CombatEngine {
     }
 
     if (victim.hp <= 0) {
+      if(victim.vehicleId)this.dismount(victim,true);
       const hasAlliesAlive = this.combatants.some((c) => c.id !== victim.id && this.friends(c,victim) && c.alive && !c.knocked);
       if (!victim.knocked && hasAlliesAlive && this.config.mode !== 'lone_wolf' && this.config.mode !== 'training') {
         if(attacker?.characterId==='ryder') {
@@ -2171,6 +2193,7 @@ export class CombatEngine {
 
     // Step Vehicles
     for (const v of this.world.vehicles) {
+      if(v.health<=0&&v.driverId){const driver=this.combatants.find(c=>c.id===v.driverId);if(driver)this.dismount(driver,true);else v.driverId=null;}
       if (!v.driverId) {
         v.speed *= Math.exp(-5*dt);
       }
@@ -2185,7 +2208,7 @@ export class CombatEngine {
         }
         v.position.set(result.x,this.world.groundHeightAt(result.x,result.z),result.z);
         v.fuel=Math.max(0,(v.fuel??100)-Math.abs(speed)*dt*.022);
-        if(!v.health && v.driverId)this.handleInteract();
+        if(!v.health&&v.driverId){const driver=this.combatants.find(c=>c.id===v.driverId);if(driver)this.dismount(driver,true);else v.driverId=null;}
         const slope=(a:number)=>this.world.groundHeightAt(v.position.x+Math.sin(a)*1.5,v.position.z+Math.cos(a)*1.5)
           -this.world.groundHeightAt(v.position.x-Math.sin(a)*1.5,v.position.z-Math.cos(a)*1.5);
         v.group.rotation.order='YXZ';
@@ -2197,6 +2220,9 @@ export class CombatEngine {
       }
       v.group.position.copy(v.position);
       v.group.rotation.y = v.yaw;
+      if(v.driverId===this.player.id&&this.player.vehicleId===v.id){
+        this.player.position.copy(v.position);this.player.yaw=v.yaw;
+      }
     }
 
     // Loot Rotation + Auto-Loot basic supplies for player
@@ -2233,8 +2259,8 @@ export class CombatEngine {
     if (p.vehicleId) {
       const v = this.world.vehicles.find((vh) => vh.id === p.vehicleId);
       if (v) {
-        const throttle = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0) - this.touchMove.y;
-        const steer = (this.keys.has('KeyA') ? 1 : 0) - (this.keys.has('KeyD') ? 1 : 0) - this.touchMove.x;
+        const throttle = clampTouchAxis((this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0) - this.touchMove.y);
+        const steer = clampTouchAxis((this.keys.has('KeyA') ? 1 : 0) - (this.keys.has('KeyD') ? 1 : 0) - this.touchMove.x);
         v.speed=(v.fuel??100)>0?Math.max(-10, Math.min(v.maxSpeed, v.speed + throttle * 18 * dt)):v.speed*Math.exp(-2*dt);
         if(Math.abs(throttle)<.01) v.speed*=Math.exp(-1.22*dt);
         if (Math.abs(v.speed) > 0.5) {

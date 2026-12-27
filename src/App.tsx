@@ -315,6 +315,7 @@ export default function App() {
             <ArmoryModal
               profile={profile}
               graphicsPreset={settings.graphicsPreset}
+              resolutionScale={settings.resolutionScale}
               onClose={() => setActiveModal(null)}
               onEquipWeapon={(weaponId) => handleEquip({ weaponId })}
               onUpgradeEvo={handleUpgradeEvo}

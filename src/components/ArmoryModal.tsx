@@ -1,236 +1,154 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Flame, Sparkles, X, Zap } from 'lucide-react';
-import { WEAPONS, type GraphicsPreset, type WeaponCategory, type WeaponDef } from '../game/catalog';
-import { getEvoUpgradeCost } from '../game/rules';
-import { WeaponPreviewScene } from '../game/three/WeaponPreviewScene';
-import type { PlayerProfileState } from '../game/types';
+import React,{useEffect,useRef,useState} from 'react';
+import {Check,Eye,Gem,Pause,Play,RotateCcw,Search,Sparkles,X,Zap} from 'lucide-react';
+import {WEAPONS,type GraphicsPreset,type WeaponDef} from '../game/catalog';
+import {getEvoUpgradeCost} from '../game/rules';
+import {armoryLevels,cosmeticFinishLabel,filterArmory,type ArmoryFilter} from '../game/armoryCollection';
+import {WeaponPreviewScene} from '../game/three/WeaponPreviewScene';
+import type {PlayerProfileState} from '../game/types';
+import './ArmoryModal.css';
 
-interface ArmoryModalProps {
-  profile: PlayerProfileState;
-  graphicsPreset: GraphicsPreset;
-  onClose: () => void;
-  onEquipWeapon: (weaponId: string) => void;
-  onUpgradeEvo: (weaponId: string) => void;
+interface ArmoryModalProps{
+  profile:PlayerProfileState;
+  graphicsPreset:GraphicsPreset;
+  resolutionScale?:number;
+  onClose:()=>void;
+  onEquipWeapon:(weaponId:string)=>void;
+  onUpgradeEvo:(weaponId:string)=>void;
 }
-
-const CATEGORIES: Array<{ id: 'all' | 'evo' | WeaponCategory; label: string }> = [
-  { id: 'all', label: 'ARMORY' },
-  { id: 'evo', label: 'EVO GUN' },
-  { id: 'rifle', label: 'RIFLE' },
-  { id: 'smg', label: 'SMG' },
-  { id: 'shotgun', label: 'SHOTGUN' },
-  { id: 'sniper', label: 'SNIPER' },
-  { id: 'pistol', label: 'PISTOL' },
-  { id: 'melee', label: 'MELEE' },
+const CATEGORIES:ReadonlyArray<{id:ArmoryFilter;label:string}>=[
+  {id:'all',label:'All'},{id:'evo',label:'Evo'},{id:'rifle',label:'Rifle'},
+  {id:'marksman',label:'Marksman'},{id:'smg',label:'SMG'},{id:'shotgun',label:'Shotgun'},
+  {id:'sniper',label:'Sniper'},{id:'pistol',label:'Pistol'},{id:'melee',label:'Melee'}
 ];
+export const ArmoryModal:React.FC<ArmoryModalProps>=({profile,graphicsPreset,resolutionScale,onClose,onEquipWeapon,onUpgradeEvo})=>{
+  const [category,setCategory]=useState<ArmoryFilter>('all');
+  const [query,setQuery]=useState('');
+  const [selectedId,setSelectedId]=useState(profile.equippedWeaponId);
+  const [previewOverride,setPreviewOverride]=useState<number|null>(null);
+  const [autoRotate,setAutoRotate]=useState(()=>typeof window==='undefined'||!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const mount=useRef<HTMLDivElement|null>(null),scene=useRef<WeaponPreviewScene|null>(null);
+  const item:WeaponDef=WEAPONS.find(w=>w.id===selectedId)??WEAPONS[0];
+  const equipped=profile.equippedWeaponId===item.id;
+  const levels=armoryLevels(item,profile.evoLevels[item.id],previewOverride);
+  const upgradeCost=getEvoUpgradeCost(levels.current);
+  const canUpgrade=item.isEvo&&levels.current<levels.max&&profile.diamonds>=upgradeCost;
+  const collection=filterArmory(WEAPONS,category,query);
+  const total=filterArmory(WEAPONS,category).length;
+  const [notice,setNotice]=useState('');
+  useEffect(()=>{
+    if(!mount.current)return;
+    const preview=new WeaponPreviewScene(mount.current,item,levels.inspected,graphicsPreset,resolutionScale);
+    scene.current=preview;
+    return()=>{preview.dispose();scene.current=null;};
+  },[graphicsPreset,resolutionScale]);
+  useEffect(()=>{scene.current?.setWeapon(item,levels.inspected);},[item,levels.inspected]);
+  useEffect(()=>{scene.current?.setAutoRotate(autoRotate);},[autoRotate,graphicsPreset,resolutionScale]);
 
-export const ArmoryModal: React.FC<ArmoryModalProps> = ({
-  profile,
-  graphicsPreset,
-  onClose,
-  onEquipWeapon,
-  onUpgradeEvo,
-}) => {
-  const [cat, setCat] = useState<'all' | 'evo' | WeaponCategory>('all');
-  const [selectedId, setSelectedId] = useState<string>(profile.equippedWeaponId);
-  const previewContainerRef = useRef<HTMLDivElement | null>(null);
-  const previewSceneRef = useRef<WeaponPreviewScene | null>(null);
-
-  const selectedWeapon: WeaponDef = WEAPONS.find((w) => w.id === selectedId) || WEAPONS[0];
-  const evoLv = profile.evoLevels[selectedWeapon.id] ?? 1;
-  const isEquipped = profile.equippedWeaponId === selectedWeapon.id;
-  const upgradeCost = getEvoUpgradeCost(evoLv);
-
-  const filteredWeapons = WEAPONS.filter((w) => {
-    if (cat === 'all') return true;
-    if (cat === 'evo') return w.isEvo;
-    return w.category === cat;
-  });
-
-  useEffect(() => {
-    const el = previewContainerRef.current;
-    if (!el) return;
-    const scene = new WeaponPreviewScene(el, selectedWeapon, evoLv, graphicsPreset);
-    previewSceneRef.current = scene;
-    return () => {
-      scene.dispose();
-      previewSceneRef.current = null;
-    };
-  }, [graphicsPreset]);
-
-  useEffect(() => {
-    previewSceneRef.current?.setWeapon(selectedWeapon, evoLv);
-  }, [selectedWeapon, evoLv]);
-
-  return (
-    <div className="fixed inset-3 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
-        <div className="flex items-center gap-3">
-          <Flame className="w-5 h-5 text-amber-400" />
-          <div>
-            <div className="font-display font-bold text-lg text-white tracking-wider">
-              WEAPON ARMORY & EVO GUN GALLERY
-            </div>
-            <div className="text-[11px] text-slate-400">
-              Drag 3D weapon preview to inspect · Upgrade Evo Guns up to Lv.7
-            </div>
+  function inspect(id:string){
+    setSelectedId(id);setPreviewOverride(null);setNotice('');
+  }
+  function resetSelection(){
+    inspect(profile.equippedWeaponId);setCategory('all');setQuery('');
+    setNotice('Showing your currently equipped collection item.');
+  }
+  function camera(mode:'face'|'angle'|'detail'){
+    setAutoRotate(false);scene.current?.setAutoRotate(false);scene.current?.inspect(mode);
+  }
+  function equip(){
+    if(equipped)return;
+    onEquipWeapon(item.id);
+    setNotice('Equipped using your owned evolution level.');
+  }
+  function upgrade(){
+    if(!canUpgrade)return;
+    onUpgradeEvo(item.id);
+    // One explicit, existing in-game upgrade. A temporary preview override
+    // never writes any balance, evolution or equipped ID to the profile.
+    setPreviewOverride(null);
+    setNotice('Upgrade requested for the current owned level.');
+  }
+  const palette=[item.primaryColor,item.secondaryColor,item.glowColor];
+  const stats=[
+    {label:'DAMAGE',value:item.damage,max:160},{label:'FIRE RATE',value:Math.round(item.fireRate*7),max:100},
+    {label:'RANGE',value:item.range,max:140},{label:'ACCURACY',value:item.accuracy,max:100},
+    {label:'ARMOR PEN',value:Math.round(item.armorPen*100),max:100},{label:'MAGAZINE',value:item.magSize,max:60}
+  ];
+  return <div className="armory-shell" role="dialog" aria-modal="true" aria-label="Armory collection">
+    <button type="button" className="armory-close" onClick={onClose} aria-label="Close Armory"><X size={20}/></button>
+    <section className="armory-showcase" aria-label="Interactive 3D collector showcase" style={{'--armory-skin':item.glowColor} as React.CSSProperties}>
+      <div className="armory-stage">
+        <div ref={mount} className="armory-render"/>
+        <div className="armory-stage-top">
+          <span className="armory-live"><i/>{levels.previewOnly||!equipped?'PREVIEW ONLY':'EQUIPPED'}</span>
+          <span className="armory-stage-badge">LIVE 3D</span>
+        </div>
+        <div className="armory-stage-bottom">
+          <span>Drag · Pinch / scroll</span>
+          <div className="armory-view-controls">
+            <button type="button" onClick={()=>camera('face')} aria-label="Side showcase view">Side</button>
+            <button type="button" onClick={()=>camera('angle')} aria-label="Angle showcase view">Angle</button>
+            <button type="button" onClick={()=>camera('detail')} aria-label="Close showcase view">Detail</button>
+            <button type="button" aria-label="Reset showcase camera" onClick={()=>{scene.current?.resetView();}}><RotateCcw size={13}/></button>
+            <button type="button" aria-label={autoRotate?'Pause showcase rotation':'Play showcase rotation'} aria-pressed={autoRotate} onClick={()=>setAutoRotate(v=>!v)}>{autoRotate?<Pause size={13}/>:<Play size={13}/>}</button>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="text-xs font-mono text-cyan-300 bg-slate-950 border border-cyan-500/40 px-2.5 py-1 tabular-nums">
-            DIAMONDS: {profile.diamonds.toLocaleString()}
+      </div>
+      <div className="armory-inspector">
+        <div className="armory-inspector-top">
+          <div className="armory-item-heading">
+            <span className={'armory-rarity rarity-'+item.rarity}>{item.rarity} · {item.isEvo?'Evolution':'Collection'}</span>
+            <h2>{item.skinName}</h2>
+            <p>{item.name} · {cosmeticFinishLabel(item)}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Armory"
-            className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
+          <div className="armory-swatches" aria-label="Cosmetic color palette">{palette.map((color,i)=><i key={i} style={{background:color}}/>)}</div>
+        </div>
+        {item.unlockNote&&<p className="armory-note"><Sparkles size={13}/>{item.unlockNote}</p>}
+        {item.isEvo&&<div className="armory-evo">
+          <div><strong>OWNED LV. {levels.current}</strong><span>PREVIEW LV. {levels.inspected} / {levels.max}</span></div>
+          <input type="range" min={1} max={levels.max} step={1} value={levels.inspected} aria-label="Preview evolution level" onChange={e=>setPreviewOverride(Number(e.target.value))}/>
+          <p>{levels.previewOnly?'Preview only · no currency spent':'Try every cosmetic evolution without spending in-game diamonds'}</p>
+        </div>}
+        <div className="armory-action-row">
+          <button type="button" className="armory-equip" disabled={equipped} onClick={equip} aria-label={equipped?'Equipped in lobby':'Equip weapon '+item.skinName}>
+            {equipped?<Check size={16}/>:<Eye size={16}/>} {equipped?'EQUIPPED IN LOBBY':'EQUIP WEAPON'}
           </button>
+          {item.isEvo&&levels.current<levels.max&&<button type="button" className="armory-upgrade" disabled={!canUpgrade} onClick={upgrade}>
+            <Zap size={14}/> Upgrade owned Lv.{levels.current+1} · {upgradeCost} ◆
+          </button>}
+          {levels.previewOnly&&<button type="button" className="armory-reset-preview" onClick={()=>setPreviewOverride(null)} aria-label="Reset preview to owned level"><RotateCcw size={13}/> Owned</button>}
         </div>
-      </div>
-
-      {/* Category Filter Strip */}
-      <div className="flex items-center gap-1 px-4 py-2 bg-slate-900/70 border-b border-slate-800 overflow-x-auto">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => setCat(c.id)}
-            className={`px-3 py-1.5 text-xs font-display font-bold tracking-wider border cursor-pointer whitespace-nowrap ${
-              cat === c.id
-                ? 'bg-amber-500 text-slate-950 border-amber-300'
-                : 'bg-slate-900 text-slate-300 hover:text-white border-slate-700'
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Split Layout: Left Weapon Grid, Right 3D Inspector & Stats */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        {/* Left List */}
-        <div className="lg:col-span-5 overflow-y-auto p-3 border-b lg:border-b-0 lg:border-r border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2 content-start">
-          {filteredWeapons.map((w) => {
-            const active = w.id === selectedWeapon.id;
-            const eq = profile.equippedWeaponId === w.id;
-            const wLv = profile.evoLevels[w.id] ?? 1;
-            return (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => setSelectedId(w.id)}
-                className={`text-left p-2.5 border cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-amber-500/15 border-amber-400'
-                    : 'bg-slate-900/90 hover:bg-slate-800 border-slate-800'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`text-[10px] font-mono uppercase px-1.5 py-0.5 border ${
-                      w.rarity === 'artifact'
-                        ? 'bg-red-950 text-red-300 border-red-600'
-                        : w.rarity === 'mythic'
-                          ? 'bg-amber-950 text-amber-300 border-amber-600'
-                          : 'bg-sky-950 text-sky-300 border-sky-700'
-                    }`}
-                  >
-                    {w.isEvo ? `EVO LV.${wLv}` : w.category.toUpperCase()}
-                  </span>
-                  {eq && <span className="text-[10px] font-mono font-bold text-emerald-400">EQUIPPED</span>}
-                </div>
-                <div className="font-display font-bold text-sm text-white mt-1.5">{w.name}</div>
-                <div className="text-xs font-medium text-amber-300 truncate">{w.skinName}</div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right 3D Inspector + Stats */}
-        <div className="lg:col-span-7 flex flex-col p-4 overflow-y-auto gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display font-bold text-2xl text-white">
-                  {selectedWeapon.name} — <span className="text-amber-400">{selectedWeapon.skinName}</span>
-                </h2>
-                {selectedWeapon.isEvo && (
-                  <span className="text-xs font-mono bg-red-950 text-red-300 border border-red-600 px-2 py-0.5">
-                    EVO LV.{evoLv}/{selectedWeapon.maxEvoLevel}
-                  </span>
-                )}
-              </div>
-              {selectedWeapon.unlockNote && (
-                <div className="text-xs text-cyan-300 mt-0.5 flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5" /> {selectedWeapon.unlockNote}
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {selectedWeapon.isEvo && evoLv < selectedWeapon.maxEvoLevel && (
-                <button
-                  type="button"
-                  onClick={() => onUpgradeEvo(selectedWeapon.id)}
-                  disabled={profile.diamonds < upgradeCost}
-                  className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-display font-bold text-xs tracking-wider border border-cyan-300 cursor-pointer flex items-center gap-1.5"
-                >
-                  <Zap className="w-3.5 h-3.5" /> UPGRADE LV.{evoLv + 1} ({upgradeCost} ◆)
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onEquipWeapon(selectedWeapon.id)}
-                className={`px-6 py-2 font-display font-bold text-sm tracking-wider border cursor-pointer ${
-                  isEquipped
-                    ? 'bg-emerald-600 text-white border-emerald-400'
-                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-200'
-                }`}
-              >
-                {isEquipped ? 'EQUIPPED IN LOBBY' : 'EQUIP WEAPON'}
-              </button>
-            </div>
+        <div className="armory-inspector-status" aria-live="polite">{notice||(levels.previewOnly?'Equipping uses the owned level, not this temporary preview.':equipped?'Your equipped collection item.':'Inspect first. Your loadout changes only when you Equip.')}</div>
+        <details className="armory-game-values">
+          <summary>In-game attributes <small>Fictional game values</small></summary>
+          <div className="armory-stats">
+            {stats.map(stat=><div key={stat.label}><span>{stat.label}</span><strong>{stat.value}</strong><i><b style={{width:Math.min(100,Math.max(0,stat.value/stat.max*100))+'%'}}/></i></div>)}
           </div>
-
-          {/* 3D Interactive Canvas Mount */}
-          <div className="relative h-64 sm:h-72 border border-slate-700 bg-slate-900 overflow-hidden">
-            <div ref={previewContainerRef} className="w-full h-full" />
-            <div className="absolute bottom-2 right-3 text-[11px] font-mono text-slate-400 pointer-events-none">
-              DRAG TO ROTATE 360°
-            </div>
-          </div>
-
-          {/* Attribute Bars */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {[
-              { label: 'DAMAGE', value: selectedWeapon.damage, max: 160, color: 'bg-red-500' },
-              { label: 'FIRE RATE', value: Math.round(selectedWeapon.fireRate * 7), max: 100, color: 'bg-amber-400' },
-              { label: 'RANGE', value: selectedWeapon.range, max: 140, color: 'bg-cyan-400' },
-              { label: 'ACCURACY', value: selectedWeapon.accuracy, max: 100, color: 'bg-emerald-400' },
-              { label: 'ARMOR PEN', value: Math.round(selectedWeapon.armorPen * 100), max: 100, color: 'bg-purple-400' },
-              { label: 'MAGAZINE', value: selectedWeapon.magSize, max: 60, color: 'bg-sky-400' },
-            ].map((st) => {
-              const pct = Math.min(100, Math.round((st.value / st.max) * 100));
-              return (
-                <div key={st.label} className="bg-slate-900 border border-slate-800 p-2.5">
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-mono text-slate-400">{st.label}</span>
-                    <span className="font-mono font-bold text-white tabular-nums">{st.value}</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-800">
-                    <div className={`h-full ${st.color}`} style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        </details>
       </div>
-    </div>
-  );
+    </section>
+    <section className="armory-panel">
+      <header className="armory-header">
+        <div><span>COASTAL COMMAND COLLECTION</span><h2>Armory</h2><p>Collector finishes & cosmetic evolution</p></div>
+        <div className="armory-header-actions"><div className="armory-balance" aria-label="In-game diamonds"><Gem size={15}/><strong>{profile.diamonds.toLocaleString()}</strong></div></div>
+      </header>
+      <nav className="armory-tabs" aria-label="Armory categories">
+        {CATEGORIES.map(c=><button type="button" key={c.id} aria-pressed={category===c.id} className={category===c.id?'active':''} onClick={()=>{setCategory(c.id);setQuery('');setNotice('');}}>{c.label}</button>)}
+      </nav>
+      <div className="armory-tools">
+        <label className="armory-search"><Search size={16}/><input aria-label="Search armory" placeholder="Search names, rarity or finish" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button type="button" aria-label="Clear armory search" onClick={()=>setQuery('')}><X size={14}/></button>}</label>
+        <div className="armory-count"><strong>{collection.length} / {total} COLLECTION ITEMS</strong><button type="button" onClick={resetSelection}><RotateCcw size={12}/> Show equipped</button></div>
+      </div>
+      <div className="armory-grid">
+        {collection.length===0&&<div className="armory-empty"><Search size={24}/><strong>No matches</strong><p>Try a shorter name or another category.</p><button type="button" onClick={()=>setQuery('')}>Clear search</button></div>}
+        {collection.map(w=>{
+          const selected=w.id===item.id,isEquipped=profile.equippedWeaponId===w.id;
+          return <button type="button" key={w.id} className={'armory-card'+(selected?' selected':'')+(isEquipped?' equipped':'')} aria-pressed={selected} aria-label={'Preview '+w.name+' '+w.skinName} onClick={()=>inspect(w.id)} style={{'--armory-card-skin':w.glowColor} as React.CSSProperties}>
+            <span className="armory-card-kicker"><span className={'armory-rarity rarity-'+w.rarity}>{w.rarity}</span>{isEquipped&&<span className="armory-card-equipped"><Check size={12}/> Equipped</span>}</span>
+            <strong>{w.skinName}</strong><small>{w.name} · {w.category.toUpperCase()}</small>
+            <span className="armory-card-footer"><span className="armory-mini-swatches">{[w.primaryColor,w.secondaryColor,w.glowColor].map((color,i)=><i key={i} style={{background:color}}/>)}</span>{w.isEvo?<span>EVO {armoryLevels(w,profile.evoLevels[w.id],null).current}</span>:<Eye size={14}/>}</span>
+          </button>;
+        })}
+      </div>
+    </section>
+  </div>;
 };

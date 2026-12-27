@@ -98,6 +98,16 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
       assert.ok(fort?.getObjectByName('royal-fort-masonry'));
       assert.ok(fort?.getObjectByName('royal-fort-paving'));
       assert.equal(world.obstacles.filter(o=>o.id==='Royal Fort').length,29);
+      for(const name of ['Eastern Railway Junction','Underground Metro Depot']){
+        const hub=world.group.getObjectByName(name+' rail hub');
+        assert.ok(hub);
+        assert.ok(hub.getObjectByName('rail-corrugated-canopy'));
+        assert.ok(hub?.getObjectByName('rail-platform-fallback'));
+        assert.ok(hub?.getObjectByName('rail-track-fallback'));
+        assert.equal(hub.userData.railTrackModuleCount,12);
+        assert.equal(hub.userData.railPlatformModuleCount,10);
+        assert.equal(world.obstacles.filter(o=>o.id===name).length,11);
+      }
     }
     groups.push(world.group);
   }

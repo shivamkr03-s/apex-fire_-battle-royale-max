@@ -3,6 +3,8 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {type MapId,type GraphicsPreset,MAPS_INFO} from '../game/catalog';
 import {sunSites,coastSites} from '../game/three/coast';
+import {isIsland} from '../game/mapCartography';
+import {IslandChart} from './IslandChart';
 import {buildCombatWorld} from '../game/three/worldBuilder';
 import {createTexturePack,createConfiguredRenderer,releaseConfiguredRenderer} from '../game/three/materials';
 import {disposeTree} from '../game/animation/skin';
@@ -17,7 +19,7 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
   const move=useRef<(i:number)=>void>(()=>{});
   useEffect(()=>{
     const el=host.current!;
-    setStatus('loading');
+    setStatus('loading');setFocus(0);
     let renderer:T.WebGLRenderer;
     try{renderer=createConfiguredRenderer(el,preset).renderer;}catch{setStatus('unavailable');return;}
     renderer.setPixelRatio(previewPixelRatio(preset,devicePixelRatio));
@@ -70,7 +72,10 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     <h2 className="font-display text-lg text-white">{MAPS_INFO[id].name}</h2>
     <div className="relative h-56 w-full my-2 overflow-hidden bg-slate-950">
       <div ref={host} className="absolute inset-0 cursor-grab"/>
-      {status!=='ready'&&<p role="status" className="absolute inset-0 grid place-items-center bg-slate-950/95 px-4 text-center text-sm text-cyan-100">{status==='loading'?'Preparing selected 3D map…':'3D preview unavailable. You can still select the map.'}</p>}
+      {status!=='ready'&&<div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/95 text-center text-cyan-100">
+        {isIsland(id)&&<svg aria-label="2D island chart" viewBox="0 0 96 96" className="w-full min-h-0 flex-1"><IslandChart id={id} expanded/></svg>}
+        <p role="status" className="px-3 py-1 text-xs">{status==='loading'?'Preparing selected 3D map…':'3D preview unavailable. You can still select the map.'}</p>
+      </div>}
     </div>
     {status==='ready'&&sites(id).length>0&&<select className="p-2 bg-slate-950 text-cyan-200 w-full text-sm" aria-label="Preview district" value={focus} onChange={e=>{setFocus(+e.target.value);move.current(+e.target.value)}}>
     {sites(id).map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>}
