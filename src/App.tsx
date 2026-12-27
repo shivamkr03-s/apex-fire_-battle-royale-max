@@ -196,7 +196,8 @@ export default function App() {
 
   useEffect(() => {
     lobbySceneRef.current?.setTitle(screen === 'title');
-  }, [screen]);
+    lobbySceneRef.current?.setSuspended(activeModal === 'vault');
+  }, [screen,activeModal,settings.graphicsPreset,settings.resolutionScale]);
 
   // Update Lobby 3D hero/outfit/weapon/squad without recreating WebGL context
   useEffect(() => {
@@ -280,7 +281,7 @@ export default function App() {
 
   const handlePlayEmote = (emote: EmoteDef) => {
     soundEngine.playUiClick();
-    lobbySceneRef.current?.triggerEmote(emote);
+    if(activeModal!=='vault')lobbySceneRef.current?.triggerEmote(emote);
   };
 
   const handleStartMatch = () => {
@@ -335,6 +336,8 @@ export default function App() {
           {activeModal === 'vault' && (
             <VaultModal
               profile={profile}
+              graphicsPreset={settings.graphicsPreset}
+              resolutionScale={settings.resolutionScale}
               onClose={() => setActiveModal(null)}
               onEquip={(patch) => handleEquip(patch)}
               onPlayEmote={handlePlayEmote}

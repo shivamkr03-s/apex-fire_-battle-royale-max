@@ -4,6 +4,7 @@ import http from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {installRooms} from './networking/rooms';
 import {Arena, idleInput, validateInput, type Snapshot} from './networking/arena';
+import type {RankSummary} from './networking/ranking';
 
 test('room validates appearance and keeps it on round start',()=>{
   const a=new Arena('ABCDEF','one',[]);
@@ -35,7 +36,7 @@ test('authoritative simulation caps movement, rejects stale frames, applies cove
   assert.equal(a.state.phase,'finished');
 });
 
-test('separate WebSocket guests create, join, move, reconnect, and finish a server-scored duel', {timeout:25000},async()=>{
+test('separate WebSocket guests reconnect, finish casual rooms and match a persistent rated quick duel', {timeout:50000},async()=>{
   const server=http.createServer();
   const status=installRooms(server,':memory:');
   await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -44,7 +45,7 @@ test('separate WebSocket guests create, join, move, reconnect, and finish a serv
   const connect=async(name:string,token?:string)=>{
     const socket=new WebSocket(url);clients.push(socket);
     const send=(type:string,extra={})=>socket.send(JSON.stringify({type,...extra}));
-    let state:Snapshot|undefined;
+    let state:Snapshot|undefined,rank:RankSummary|undefined,lastError:string|undefined;
     const welcome=await new Promise<{id:string;token:string;rejoined:boolean}>((resolve,reject)=>{
       socket.onopen=()=>send('hello',{name,token});
       socket.onerror=()=>reject(Error('socket error'));
@@ -52,9 +53,12 @@ test('separate WebSocket guests create, join, move, reconnect, and finish a serv
         const msg=JSON.parse(e.data.toString());
         if(msg.type==='welcome')resolve(msg);
         if(msg.type==='state')state=msg;
+        if(msg.type==='welcome'||msg.type==='left'||msg.type==='rating')rank=msg.rank;
+        if(msg.type==='left')state=undefined;
+        if(msg.type==='error')lastError=msg.message;
       };
     });
-    return {socket,send,welcome,get state(){return state;}};
+    return {socket,send,welcome,get state(){return state;},get rank(){return rank;},get lastError(){return lastError;}};
   };
   async function until(check:()=>unknown){
     for(let i=0;i<350;i++){
@@ -87,7 +91,19 @@ test('separate WebSocket guests create, join, move, reconnect, and finish a serv
     assert.equal(first.hp,200);
     assert.equal(first.x,-4);
     assert.equal(c.state!.winner,'Amber');
-    console.log('verified',seq,'client updates, final score',c.state!.score);
+    await until(()=>a.rank?.matches===1&&c.rank?.matches===1);
+    assert.equal(a.rank!.rating,1000);assert.equal(a.rank!.rankedMatches,0);
+    clearInterval(timer);a.send('leave');c.send('leave');await until(()=>!a.state&&!c.state);
+    a.send('quick');await until(()=>a.state?.phase==='waiting');
+    c.send('join',{code:a.state!.code});await until(()=>c.lastError?.includes('quick matchmaking'));
+    c.send('quick');await until(()=>a.state?.phase==='playing'&&c.state?.phase==='playing');
+    seq=0;timer=setInterval(()=>{
+      if(a.socket.readyState===1)a.send('input',{input:{...idleInput(Math.PI),fire:true,aim:true,forward:seq<57?1:0,seq:++seq}});
+      if(c.socket.readyState===1)c.send('ping');
+    },40);
+    await until(()=>c.state?.phase==='finished');await until(()=>a.rank?.rankedMatches===1&&c.rank?.rankedMatches===1);
+    assert.equal(a.rank!.rating,1012);assert.equal(c.rank!.rating,988);assert.equal(a.rank!.matches,2);
+    console.log('verified',seq,'rated client updates, score',c.state!.score,'ratings',a.rank!.rating,c.rank!.rating);
   }finally{
     clearInterval(timer);clients.forEach(c=>c.close());server.close();
   }

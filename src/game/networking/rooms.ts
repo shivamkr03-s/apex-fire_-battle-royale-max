@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 import {CanvasTexture} from 'three';
 import {Arena,mapId,tick} from './arena';
+import {createRankingStore} from './ranking';
 import {buildCombatWorld} from '../three/worldBuilder';
 
 interface Peer {
@@ -26,14 +27,15 @@ function send(peer:Peer|undefined,msg:unknown){
 
 export function installRooms(server:Server,dbPath:string) {
   const db=new DatabaseSync(dbPath);
-  db.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, name TEXT, wins INTEGER DEFAULT 0, matches INTEGER DEFAULT 0, kills INTEGER DEFAULT 0)');
+  const ranking=createRankingStore(db);
   const ws=new WebSocketServer({noServer:true,maxPayload:1024});
   const sessions=new Map<string,Session>(),rooms=new Map<string,Arena>();
   const empty=new CanvasTexture({} as HTMLCanvasElement);
   const world=buildCombatWorld(mapId,{bumpNoise:empty,cobble:empty,wood:empty,water:empty,grass:empty,sandstone:empty,tarmac:empty,contactShadow:empty,dispose:()=>{}});
   const boxes=world.obstacles.map(({mesh,...o})=>o);
   let queue:Arena|undefined;
-  const leaderboard=()=>db.prepare('SELECT name,wins,matches,kills FROM players WHERE matches>0 ORDER BY wins DESC,kills DESC LIMIT 10').all();
+  const matchMeta=new WeakMap<Arena,{id:string;ranked:boolean}>();
+  const leaderboard=ranking.leaders;
   function leave(user:Session) {
     const room=user.room;
     if(!room)return;
@@ -91,13 +93,13 @@ export function installRooms(server:Server,dbPath:string) {
             user.outfit=typeof m.outfit==='string'?m.outfit.slice(0,48):undefined;
             user.peer=peer;user.name=name;sessions.set(id,user);
             old?.close();
-            send(peer,{type:'welcome',token,id,leaders:leaderboard(),rejoined:!!user.room});
+            send(peer,{type:'welcome',token,id,leaders:leaderboard(),rank:ranking.profile(id),rejoined:!!user.room});
             return;
           }
           if(!user || user.peer!==peer)return;
           user.last=Date.now();
           if(m.type==='ping')send(peer,{type:'pong',time:m.time});
-          if(m.type==='leave'){leave(user);send(peer,{type:'left',leaders:leaderboard()});return;}
+          if(m.type==='leave'){leave(user);send(peer,{type:'left',leaders:leaderboard(),rank:ranking.profile(user.id)});return;}
           if(!user.room && ['create','join','quick'].includes(m.type)){
             let room=m.type==='quick'?queue:rooms.get(String(m.code).toUpperCase());
             if(m.type==='create'||(!room && m.type==='quick')){
@@ -106,8 +108,10 @@ export function installRooms(server:Server,dbPath:string) {
               while(rooms.has(code))code=random(3).toUpperCase();
               room=new Arena(code,user.id,boxes);
               rooms.set(code,room);
+              matchMeta.set(room,{id:random(16),ranked:m.type==='quick'});
               if(m.type==='quick')queue=room;
             }
+            if(m.type==='join'&&room&&matchMeta.get(room)?.ranked)return send(peer,{type:'error',message:'Ranked duels use quick matchmaking only'});
             if(!room || !room.join(user.id,user.name,user.hero,user.outfit))return send(peer,{type:'error',message:'Room missing, in progress or full'});
             user.room=room;
             if(room===queue && room.state.players.length===2){room.start(room.state.host);queue=undefined;}
@@ -136,8 +140,11 @@ export function installRooms(server:Server,dbPath:string) {
         for(const p of s.players)if(sessions.get(p.id)?.room!==room)p.hp=0;
         room.step();
         if(s.winner) {
-          const save=db.prepare('UPDATE players SET wins=wins+?,matches=matches+1,kills=kills+? WHERE id=?');
-          for(const p of s.players)save.run(Number(p.team===s.winner),p.kills,p.id);
+          const meta=matchMeta.get(room);
+          if(meta&&ranking.record(meta.id,meta.ranked,s.players.map(p=>({id:p.id,won:p.team===s.winner,kills:p.kills})))){
+            const leaders=leaderboard();
+            for(const p of s.players)send(sessions.get(p.id)?.peer,{type:'rating',rank:ranking.profile(p.id),leaders});
+          }
         }
       }
       if(active || frame%6===0)for(const p of s.players){

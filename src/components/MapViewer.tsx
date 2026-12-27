@@ -4,7 +4,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {type MapId,MAPS_INFO} from '../game/catalog';
 import {sunSites,coastSites} from '../game/three/coast';
 import {buildCombatWorld} from '../game/three/worldBuilder';
-import {createTexturePack} from '../game/three/materials';
+import {createTexturePack,releaseConfiguredRenderer} from '../game/three/materials';
 import {disposeTree} from '../game/animation/skin';
 
 const cache=new Map<MapId,string>();
@@ -64,7 +64,7 @@ export function MapViewer({id,update}:{id:MapId,update:(value:Map<MapId,string>)
       timer=window.setTimeout(next,250);
     }
     timer=window.setTimeout(next,300);
-    return ()=>{clearTimeout(timer);ro.disconnect();controls.dispose();disposeTree(scene);pack.dispose();renderer.dispose();renderer.domElement.remove();};
+    return ()=>{clearTimeout(timer);ro.disconnect();controls.dispose();disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
   },[id,update]);
   return <section className="mb-5">
     <h2 className="font-display text-lg text-white">{MAPS_INFO[id].name}</h2>

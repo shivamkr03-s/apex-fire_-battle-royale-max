@@ -13,8 +13,9 @@ import {
   type FriendEntry,
   type GraphicsPreset,
 } from '../catalog';
-import { afterDraw, createConfiguredRenderer, createTexturePack, setupStudioEnvironment, type ProceduralTexturePack } from './materials';
+import { afterDraw, createConfiguredRenderer,releaseConfiguredRenderer, createTexturePack, setupStudioEnvironment, type ProceduralTexturePack } from './materials';
 import { animateHumanRig, buildCompanionPet, buildHumanRig, type HumanRig } from './characterBuilder';
+import {EmotePlayback,type EmoteFrame} from '../animation/emotePlayback';
 
 export interface LobbyDisplayState {
   characterId: string;
@@ -45,16 +46,26 @@ export class LobbyScene {
   private petMesh: THREE.Group | null = null;
   private squadRigs: HumanRig[] = [];
 
-  private activeEmote: EmoteDef['animType'] | null = null;
-  private emoteTimer = 0;
+  private emotes = new EmotePlayback();
+  private emoteObserver?: (frame:EmoteFrame|null)=>void;
+  private lastEmoteReport = 0;
+  private reportedEmote = '';
+  private aura = new THREE.Group();
+  private auraRing = new THREE.Mesh(new THREE.RingGeometry(.84,.92,64),new THREE.MeshBasicMaterial({
+    color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending
+  }));
+  private auraPoints = new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({
+    color:0xffffff,transparent:true,opacity:0,size:.032,depthWrite:false,blending:THREE.AdditiveBlending
+  }));
   private aircraft=buildDropPlane(typeof window!=='undefined'&&window.innerWidth>=700);
   inspect(front:number,zoom:number){
     this.userYaw=front;
     this.zoomGoal=zoom;
   }
   private userYaw = -0.24;
-  private isDragging = false;
-  private lastX = 0;
+  private pointers=new Map<number,{x:number;y:number}>();
+  private suspended=false;
+  private loopEpoch=0;
   private zoom = 0;
   private zoomGoal = 0;
   private current?: LobbyDisplayState;
@@ -189,6 +200,16 @@ export class LobbyScene {
     })));
     this.scene.add(this.dust);
     this.scene.add(this.heroGroup);
+    this.auraRing.rotation.x=-Math.PI/2;
+    this.auraRing.position.y=.018;
+    this.auraPoints.geometry.setAttribute('position',new THREE.Float32BufferAttribute(
+      Array.from({length:24},(_,i)=>{
+        const angle=i*Math.PI*2/24;
+        return [Math.cos(angle)*(.74+.08*(i%3)),.13+(i%5)*.09,Math.sin(angle)*(.74+.08*(i%3))];
+      }).flat(),3));
+    this.aura.add(this.auraRing,this.auraPoints);
+    this.aura.visible=false;
+    this.scene.add(this.aura);
 
     this.updateDisplay(initial);
 
@@ -199,26 +220,49 @@ export class LobbyScene {
     dom.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
     window.addEventListener('resize', this.onResize);
 
     this.loop();
   }
 
   private onPointerDown = (e: PointerEvent) => {
-    this.isDragging = true;
-    this.lastX = e.clientX;
+    this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{this.renderer.domElement.setPointerCapture(e.pointerId);}catch{/* optional browser support */}
   };
 
   private onPointerMove = (e: PointerEvent) => {
-    if (!this.isDragging) return;
-    const dx = e.clientX - this.lastX;
-    this.lastX = e.clientX;
-    this.userYaw += dx * 0.01;
+    const last=this.pointers.get(e.pointerId);
+    if(!last)return;
+    if(this.pointers.size===2){
+      const other=[...this.pointers.entries()].find(([id])=>id!==e.pointerId)?.[1];
+      if(other){
+        const before=Math.hypot(last.x-other.x,last.y-other.y);
+        const after=Math.hypot(e.clientX-other.x,e.clientY-other.y);
+        this.zoomGoal=THREE.MathUtils.clamp(this.zoomGoal+(after-before)*.004,0,1);
+      }
+    }else if(this.pointers.size===1)this.userYaw+=(e.clientX-last.x)*.01;
+    this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   };
 
-  private onPointerUp = () => {
-    this.isDragging = false;
+  private onPointerUp = (e:PointerEvent) => {
+    this.pointers.delete(e.pointerId);
   };
+
+  /** Keep the last lobby image while the vault owns the active 3D preview. */
+  public setSuspended(value:boolean){
+    if(this.disposed||this.suspended===value)return;
+    this.suspended=value;
+    this.loopEpoch++;
+    if(this.timerHandle!==null){
+      if(this.isSoftwareGl)clearTimeout(this.timerHandle);
+      else cancelAnimationFrame(this.timerHandle);
+      this.timerHandle=null;
+    }
+    this.pointers.clear();
+    if(value){this.emotes.reset();this.aura.visible=false;}
+    else{this.lastTime=performance.now();this.loop();}
+  }
 
   public setTitle(value: boolean) {
     this.title = value;
@@ -241,8 +285,26 @@ export class LobbyScene {
   };
 
   public triggerEmote(emote: EmoteDef): void {
-    this.activeEmote = emote.animType;
-    this.emoteTimer = emote.durationSec;
+    this.emotes.play(emote);
+  }
+
+  public stopEmote(){this.emotes.stop();}
+
+  public observeEmote(cb:(frame:EmoteFrame|null)=>void){
+    this.emoteObserver=cb;
+    cb(this.emotes.frame);
+  }
+
+  private animateAura(frame:EmoteFrame|null){
+    this.aura.visible=!!frame&&frame.weight>.002;
+    if(!frame)return;
+    this.auraRing.material.color.set(frame.emote.auraColor);
+    this.auraRing.material.opacity=frame.weight*(.28+.12*Math.sin(frame.elapsed*5));
+    this.auraRing.scale.setScalar(1+.17*Math.sin(frame.phase*Math.PI));
+    this.auraPoints.material.color.set(frame.emote.auraColor);
+    this.auraPoints.material.opacity=frame.weight*.66;
+    this.auraPoints.rotation.y=frame.elapsed*.8;
+    this.auraPoints.position.y=.15*Math.sin(frame.phase*Math.PI);
   }
 
   public updateDisplay(state: LobbyDisplayState): void {
@@ -298,18 +360,20 @@ export class LobbyScene {
   }
 
   private loop = () => {
-    if (this.disposed) return;
+    if (this.disposed || this.suspended) return;
     const now = performance.now();
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
     const time = now * 0.001;
     for(const p of this.aircraft.propellers)p.rotation.z=time*13;
 
-    if (this.emoteTimer > 0) {
-      this.emoteTimer -= dt;
-      if (this.emoteTimer <= 0) {
-        this.activeEmote = null;
-      }
+    const emote=this.emotes.step(dt);
+    this.animateAura(emote);
+    const report=emote?.emote.id??'';
+    if(this.emoteObserver&&(report!==this.reportedEmote||now-this.lastEmoteReport>=90)){
+      this.reportedEmote=report;
+      this.lastEmoteReport=now;
+      this.emoteObserver(emote);
     }
 
     if (this.heroRig) {
@@ -322,7 +386,10 @@ export class LobbyScene {
         isJumping: false,
         isKnocked: false,
         fireKick: 0,
-        emote: this.activeEmote,
+        emote: emote?.emote.animType??null,
+        emotePhase:emote?.phase,
+        emoteElapsed:emote?.elapsed,
+        emoteWeight:emote?.weight,
       });
     }
 
@@ -359,15 +426,17 @@ export class LobbyScene {
 
     this.renderer.render(this.scene, this.camera);
 
-    if (this.isSoftwareGl) {
-      this.timerHandle = afterDraw(this.renderer, this.loop);
-    } else {
-      this.timerHandle = requestAnimationFrame(this.loop);
-    }
+    const epoch=this.loopEpoch;
+    const next=()=>{if(epoch===this.loopEpoch)this.loop();};
+    if (this.isSoftwareGl) this.timerHandle = afterDraw(this.renderer,next);
+    else this.timerHandle = requestAnimationFrame(next);
   };
 
   public dispose(): void {
     this.disposed = true;
+    this.loopEpoch++;
+    this.emoteObserver=undefined;
+    this.pointers.clear();
     if (this.timerHandle !== null) {
       if (this.isSoftwareGl) clearTimeout(this.timerHandle);
       else cancelAnimationFrame(this.timerHandle);
@@ -375,12 +444,13 @@ export class LobbyScene {
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel',this.onPointerUp);
     window.removeEventListener('resize', this.onResize);
     this.renderer.domElement.removeEventListener('wheel',this.onZoom);
     disposeTree(this.scene);
     this.backdrop.dispose();
     this.tex.dispose();
     this.envTex.dispose();
-    this.renderer.dispose();
+    releaseConfiguredRenderer(this.renderer);
   }
 }

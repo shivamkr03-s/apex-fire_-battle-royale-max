@@ -2,19 +2,38 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { GraphicsPreset } from '../catalog';
 
-export function detectSoftwareGl(): boolean {
-  if (typeof document === 'undefined') return true;
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2',{powerPreference:'high-performance'}) || canvas.getContext('webgl',{powerPreference:'high-performance'});
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+// The extra adapter probe is expensive and creates a transient GPU context.
+// Cache a valid result for this page session; a failed probe may be retried later.
+export function cacheGraphicsProbe(probe:()=>boolean|undefined):()=>boolean {
+  let cached:boolean|undefined;
+  return ()=>{
+    if(cached!==undefined)return cached;
+    try{const found=probe();if(found!==undefined)cached=found;}catch{/* unsupported renderer */}
+    return cached??true;
+  };
+}
+export const detectSoftwareGl=cacheGraphicsProbe(()=>{
+  if(typeof document==='undefined')return undefined;
+  const canvas=document.createElement('canvas');
+  const gl=canvas.getContext('webgl2',{powerPreference:'high-performance'});
+  if(!gl)return undefined;
+  try{
+    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+    const param=ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER;
+    const gpu=String(gl.getParameter(param)??'');
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
+  }finally{gl.getExtension('WEBGL_lose_context')?.loseContext();}
+});
+
+// Contexts are per-renderer; release them when their scene unmounts so repeated
+// mode/lobby/preview transitions don't depend on delayed browser GC.
+const releasedRenderers=new WeakSet<object>();
+export function releaseConfiguredRenderer(renderer:Pick<THREE.WebGLRenderer,'dispose'|'forceContextLoss'|'domElement'>):void {
+  if(releasedRenderers.has(renderer))return;
+  releasedRenderers.add(renderer);
+  try{renderer.dispose();}finally{
+    try{renderer.forceContextLoss();}catch{/* browsers may deny the extension */}
+    renderer.domElement.remove();
   }
 }
 

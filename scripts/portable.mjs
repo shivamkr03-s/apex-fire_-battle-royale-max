@@ -7,7 +7,7 @@ const page = read('dist/index.html');
 const js = page.match(/src="\/(assets\/[^"]+\.js)"/)[1];
 const css = page.match(/href="\/(assets\/[^"]+\.css)"/)[1];
 const models = Object.fromEntries(['studio','field'].map(quality=>[quality,embed('assets/characters/phantom-'+quality+'.glb','model/gltf-binary')]));
-const files=['oasis-cinematic.jpg','terrain-cinematic.jpg','ph-diff.jpg','ph-normal.jpg','ph-rough.jpg','ph-rock-face.glb','ph-foliage-cluster.png','assets/characters/field-operator.glb','ph-facade-windows.glb','transport-aircraft.glb','assets/characters/coast-ranger.glb','assets/characters/female-operator.glb','companion-fox.glb','vehicle-pickup-detail.glb','vehicle-pickup-small.glb','vehicle-moto-detail.glb','vehicle-moto-small.glb','landmark-workshop.glb','landmark-shop.glb','cargo-container.glb','lobby-floodlight.glb'];
+const files=['oasis-cinematic.jpg','terrain-cinematic.jpg','ph-diff.jpg','ph-normal.jpg','ph-rough.jpg','ph-rock-face.glb','ph-foliage-cluster.png','assets/characters/field-operator.glb','ph-facade-windows.glb','transport-aircraft.glb','assets/characters/coast-ranger.glb','assets/characters/female-operator.glb','companion-fox.glb','vehicle-pickup-detail.glb','vehicle-pickup-small.glb','vehicle-moto-detail.glb','vehicle-moto-small.glb','landmark-workshop.glb','landmark-shop.glb','city-apartment.glb','city-tenant.glb','cargo-container.glb','lobby-floodlight.glb'];
 let code=read('dist/'+js);const assetUrls={};
 for(const file of files){const key='/'+file;if(!code.includes(key))continue;const type=file.endsWith('.glb')?'model/gltf-binary':file.endsWith('.png')?'image/png':'image/jpeg';assetUrls[key]=embed(file,type);
   for(const quote of ['"',"'",String.fromCharCode(96)])code=code.replaceAll(quote+key+quote,'window.__apexAssetUrls['+JSON.stringify(key)+']');
@@ -19,8 +19,8 @@ const result = page.replace(/<link rel="stylesheet"[^>]*>/,()=>'<style>'+read('d
   .replace(/<script type="module"[^>]*><\/script>/,()=>'<script type="module">'+config+code.replace(/<\/script/gi,'<\\/script')+'</script>');
 assert.ok(!/(?:src|href)="\/assets\//.test(result));
 assert.ok(assetUrls['/oasis-cinematic.jpg']);
-assert.equal(result.match(/data:model\/gltf-binary;base64,/g).length,17);
-assert.equal(new Set([...Object.values(models),...Object.values(assetUrls)].filter(x=>x.startsWith('data:model/'))).size,17);
+assert.equal(result.match(/data:model\/gltf-binary;base64,/g).length,19);
+assert.equal(new Set([...Object.values(models),...Object.values(assetUrls)].filter(x=>x.startsWith('data:model/'))).size,19);
 for(const model of [...Object.values(models),...Object.values(assetUrls)].filter(x=>x.startsWith('data:model/'))){
   const bytes=Buffer.from(model.split(',')[1],'base64');
   assert.equal(bytes.readUInt32LE(8),bytes.length);

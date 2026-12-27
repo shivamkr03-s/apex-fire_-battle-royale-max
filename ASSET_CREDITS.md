@@ -45,3 +45,5 @@ Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.co
 - Port decor and solid cargo cover: tevy 20 ft Shipping Container LOD2 (https://tevy.dev/models/shipping-container-20ft), 664 triangles; tevy Circuit Floodlight Mast LOD2 (https://tevy.dev/models/floodlight-mast), 1,858 triangles. CC0 1.0, locally repacked and used as visual-only scenery.
 
 - Sport motorcycle visuals: tevy Sport Motorcycle v1 LOD1/LOD2 (https://tevy.dev/models/sport-motorcycle), CC0 1.0. Measured 20,412/5,704 triangles, locally transcoded KTX2 textures to PNG and retained meshopt geometry; independent wheel visual nodes, no change to driving/collision simulation. Opaque glass avoids costly refraction.
+
+- Urban city district shells: tevy Apartment Block v2 LOD2 (https://tevy.dev/models/apartment-block), 836 triangles; tevy Mixed Tenant Block v1 LOD2 (https://tevy.dev/models/mixed-tenant-block), 976 triangles. CC0 1.0. Retained source facade PBR/normal/ORM/emissive textures, locally transcoded to PNG and compacted obsolete KTX2 payload with scripts/compact-packed-static-glb.py. Buildings are still solid exterior cover; their collision extents are unchanged.

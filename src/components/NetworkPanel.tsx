@@ -4,6 +4,7 @@ import {startArena} from '../game/networking/ArenaView';
 import {loadout,type Snapshot} from '../game/networking/arena';
 import {soundEngine} from '../game/audio';
 import {ArenaReconnectPolicy, ARENA_HANDSHAKE_MS} from '../game/networking/reconnect';
+import {rankDivision,type RankSummary,type LeaderboardEntry} from '../game/networking/ranking';
 
 export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero:string;outfit:string;settings:SettingsState;close:()=>void}){
   const socket=useRef<WebSocket|null>(null);
@@ -14,14 +15,15 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
   const [state,update]=useState<Snapshot>();
   const [status,setStatus]=useState('Connecting…');
   const [ping,setPing]=useState<number>();
-  const [leaders,setLeaders]=useState<{name:string;wins:number;kills:number}[]>([]);
+  const [leaders,setLeaders]=useState<LeaderboardEntry[]>([]);
+  const [rank,setRank]=useState<RankSummary>();
   const [connected,ready]=useState(false);
   const [unavailable,setUnavailable]=useState(false);
   const send=(type:string,data={})=>{
     if(socket.current?.readyState===1)socket.current.send(JSON.stringify({type,...data}));
   };
   useEffect(()=>{
-    if(location.protocol==='file:'||window.__apexOffline){setStatus('Online rooms require the server. Run npm.cmd run dev and open http://127.0.0.1:3000.');return;}
+    if(location.protocol==='file:'||window.__apexOffline){setUnavailable(true);setStatus('This static release has no live arena server. Local bot matches are available.');return;}
     let stopped=false,retry=0,handshake=0;
     const policy=new ArenaReconnectPolicy();
     const connect=()=>{
@@ -36,13 +38,14 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
           clearTimeout(handshake);policy.welcomed();setUnavailable(false);
           sessionStorage.setItem('af_guest',msg.token);
           localStorage.setItem('af_guest',msg.token);
-          identify(msg.id);ready(true);setLeaders(msg.leaders);
+          identify(msg.id);ready(true);setLeaders(msg.leaders);setRank(msg.rank);
           setStatus('Connected');if(!msg.rejoined)update(undefined);
         }
         if(msg.type==='pong')setPing(Math.round(performance.now()-msg.time));
         if(msg.type==='echo')send('echo',{time:msg.time});
         if(msg.type==='error')setStatus(msg.message);
-        if(msg.type==='left'){update(undefined);setLeaders(msg.leaders);setStatus('Connected');}
+        if(msg.type==='left'){update(undefined);setLeaders(msg.leaders);setRank(msg.rank);setStatus('Connected');}
+        if(msg.type==='rating'){setLeaders(msg.leaders);setRank(msg.rank);}
         if(msg.type==='state'){
           if(msg.phase==='playing')view.current?.receive(msg);
           update(msg);
@@ -104,8 +107,9 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
       <h2 className="text-2xl font-black uppercase italic">Online arena</h2>
       <p className="text-cyan-200 text-sm">{status} {ping!=null && connected && ' · '+ping+' ms'}</p>
       {unavailable ? <div role="alert" className="rounded border border-amber-400/30 p-4 text-sm">Online rooms are not available on this connection. Your local bot matches still work. <button className="mt-3 block font-bold text-amber-300" onClick={close}>Return to lobby</button></div> : !state ? <>
-        <p>Mill Yard · First team to win two rounds. Quick duel pairs two guests. Private rooms support 2–8 players.</p>
-        <div className="flex gap-2"><button disabled={!connected} onClick={()=>send('quick')}>Quick duel</button>
+        <p>Mill Yard · First team to win two rounds. Ranked quick duel pairs two guests; private rooms are casual and do not change rating.</p>
+        {rank&&<div className="rounded-lg border border-cyan-800 bg-slate-950 p-3"><span className="text-xs uppercase tracking-[.18em] text-cyan-300">Online skill rating</span><div className="text-xl font-bold">{rankDivision(rank.rating,rank.rankedMatches)} · {rank.rating}</div><div className="text-xs text-slate-400">{rank.rankedMatches} ranked duels · {rank.matches} total matches</div></div>}
+        <div className="flex gap-2"><button disabled={!connected} onClick={()=>send('quick')}>Ranked quick duel</button>
         <button disabled={!connected} onClick={()=>send('create')}>Create private room</button></div>
         <form className="flex gap-2" onSubmit={e=>{e.preventDefault();send('join',{code});}}>
           <input placeholder="Room code" aria-label="Room code" className="bg-slate-950 p-3 w-40 uppercase" maxLength={6} value={code} onChange={e=>setCode(e.target.value.trim().toUpperCase())}/>
@@ -113,10 +117,11 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
         </form>
         {connected && <><h3 className="text-amber-300">Leaderboard</h3>
           {leaders.length===0 && <p>No completed games yet.</p>}
-          {leaders.map((l,i)=><p key={i}>{i+1}. {l.name}　{l.wins} wins · {l.kills} eliminations</p>)}</>}
+          {leaders.map((l,i)=><div key={i} className="flex justify-between gap-2 border-b border-slate-800 py-2 text-sm"><span>{i+1}. {l.name}<small className="block text-slate-400">{l.wins} wins · {l.rankedMatches??0} ranked</small></span><span className="text-right text-cyan-200">{rankDivision(l.rating??1000,l.rankedMatches??0)}<small className="block">{l.rating??1000}</small></span></div>)}</>}
       </> : <>
         <h3 className="text-amber-300 text-xl font-bold">{state.winner?state.winner+' wins · '+state.score.Amber+' – '+state.score.Cyan:'Room '+state.code}</h3>
         {!state.winner && <p>Waiting for players. Share the code with guests on this server. On mobile, drag left to move and right to look.</p>}
+        {state.winner&&rank&&<p className="text-cyan-200">Online rating: {rank.rating} · {rankDivision(rank.rating,rank.rankedMatches)}</p>}
         {state.players.map(p=><div key={p.id}>{p.team} · {p.name}{p.id===id?' (you)':''} · {p.kills} kills · {p.damage} damage</div>)}
         {state.host===id && !state.winner && <button disabled={state.players.length<2 || !connected} onClick={()=>send('start')}>Start round</button>}
         <button onClick={()=>send('leave')}>{state.winner?'Back to arena':'Leave room'}</button>

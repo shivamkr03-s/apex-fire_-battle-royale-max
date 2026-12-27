@@ -52,6 +52,8 @@ export interface RigPoseInput {
   fireKick: number; // 0..1 decaying recoil kick
   emote?: EmoteDef['animType'] | null;
   emotePhase?: number;
+  emoteElapsed?: number;
+  emoteWeight?: number;
 }
 
 export function buildHumanRig(
@@ -123,8 +125,32 @@ export function attachWeaponToRig(rig: HumanRig, weapon: WeaponDef | null, evoLe
   }
 }
 
-export function animateHumanRig(rig:HumanRig,pose:RigPoseInput):void{
+type PoseSnapshot={joints:THREE.Object3D[];rotations:THREE.Quaternion[];hip:THREE.Vector3};
+const emoteSnapshots=new WeakMap<HumanRig,PoseSnapshot>();
+function blendedEmotePose(rig:HumanRig,pose:RigPoseInput){
+  // Only the lobby supplies emote. Evaluate the normal idle pose once, then
+  // blend its rotations into the cosmetic pose without changing combat IK.
+  animateHumanRigControls(rig,{...pose,emote:null});
+  let snapshot=emoteSnapshots.get(rig);
+  if(!snapshot){
+    const joints=[rig.hips,rig.torso,rig.head,rig.leftArm,rig.rightArm,rig.leftForearm,rig.rightForearm,
+      rig.leftLeg,rig.rightLeg,rig.leftShin,rig.rightShin,rig.leftAnkle,rig.rightAnkle];
+    snapshot={joints,rotations:joints.map(()=>new THREE.Quaternion()),hip:new THREE.Vector3()};
+    emoteSnapshots.set(rig,snapshot);
+  }
+  snapshot.hip.copy(rig.hips.position);
+  snapshot.joints.forEach((joint,i)=>snapshot!.rotations[i].copy(joint.quaternion));
   animateHumanRigControls(rig,pose);
+  const weight=THREE.MathUtils.clamp(pose.emoteWeight??1,0,1);
+  snapshot.joints.forEach((joint,i)=>{
+    // Slerp from the idle rotation avoids wraparound discontinuities.
+    joint.quaternion.copy(snapshot!.rotations[i].slerp(joint.quaternion,weight));
+  });
+  rig.hips.position.copy(snapshot.hip.lerp(rig.hips.position,weight));
+}
+export function animateHumanRig(rig:HumanRig,pose:RigPoseInput):void{
+  if(pose.emote)blendedEmotePose(rig,pose);
+  else animateHumanRigControls(rig,pose);
   rig.visualPose?.();
 }
 function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
@@ -213,64 +239,83 @@ function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
     return;
   }
 
-  // Lobby Emotes
+  // Original cosmetic choreography. Phase is local to the selected clip,
+  // and the wrapper smoothly blends each pose in/out of the normal idle.
   if (emote) {
-    rig.hips.rotation.set(0, 0, 0);
-    rig.leftLeg.rotation.set(0, 0, 0.06);
-    rig.rightLeg.rotation.set(0, 0, -0.06);
-    rig.leftShin.rotation.x = 0;
-    rig.rightShin.rotation.x = 0;
-
+    const t=pose.emoteElapsed??0;
+    const p=THREE.MathUtils.clamp(pose.emotePhase??0,0,1);
+    const wave=Math.sin(t*4);
+    rig.hips.position.y=.92;
+    rig.leftLeg.rotation.set(-.08,0,.11);
+    rig.rightLeg.rotation.set(-.08,0,-.11);
+    rig.leftShin.rotation.x=.13;
+    rig.rightShin.rotation.x=.13;
+    rig.leftAnkle.rotation.x=rig.rightAnkle.rotation.x=-.05;
     if (emote === 'arrival') {
-      const p = pose.emotePhase ?? ((time * 0.8) % 1);
-      rig.hips.position.y = 0.92 + Math.sin(p * Math.PI) * 0.38;
-      rig.torso.rotation.set(0.12 * Math.sin(time * 6), Math.sin(time * 4) * 0.25, 0);
-      rig.leftArm.rotation.set(-2.2, 0, 0.55);
-      rig.rightArm.rotation.set(-2.2, 0, -0.55);
-      rig.leftForearm.rotation.x = -0.35;
-      rig.rightForearm.rotation.x = -0.35;
+      const lift=Math.sin(p*Math.PI)**2;
+      rig.hips.position.y=.92+lift*.34;
+      rig.torso.rotation.set(.08+Math.sin(p*Math.PI*2)*.13,wave*.16,0);
+      rig.leftArm.rotation.set(-2.12,0,.47);
+      rig.rightArm.rotation.set(-2.12,0,-.47);
+      rig.leftForearm.rotation.x=rig.rightForearm.rotation.x=-.46;
+      rig.leftLeg.rotation.x=rig.rightLeg.rotation.x=-.08-lift*.2;
+      rig.leftShin.rotation.x=rig.rightShin.rotation.x=.13+lift*.42;
       return;
     }
     if (emote === 'lightning') {
-      rig.hips.position.y = 0.92;
-      rig.torso.rotation.set(-0.18, Math.sin(time * 4) * 0.1, 0);
-      rig.leftArm.rotation.set(-2.7, 0, 0.45);
-      rig.rightArm.rotation.set(-2.7, 0, -0.45);
-      rig.head.rotation.set(-0.25, 0, 0);
+      rig.hips.position.y=.92+.012*wave;
+      rig.torso.rotation.set(-.16,wave*.11,.04*Math.sin(t*2));
+      rig.leftArm.rotation.set(-2.5,.12,.42);
+      rig.rightArm.rotation.set(-2.65,-.1,-.42);
+      rig.leftForearm.rotation.x=rig.rightForearm.rotation.x=-.23;
+      rig.head.rotation.set(-.28,0,0);
       return;
     }
     if (emote === 'guitar') {
-      rig.hips.position.y = 0.92 + Math.abs(Math.sin(time * 5)) * 0.03;
-      rig.torso.rotation.set(0.06, -0.22, Math.sin(time * 4) * 0.06);
-      rig.leftArm.rotation.set(-0.95, 0.45, 0.25);
-      rig.leftForearm.rotation.x = -0.75;
-      rig.rightArm.rotation.set(-0.85, -0.25, -0.2);
-      rig.rightForearm.rotation.x = -0.95 + Math.sin(time * 16) * 0.32;
+      rig.hips.position.y=.92+Math.abs(Math.sin(t*4))*.026;
+      rig.torso.rotation.set(.06,-.22,wave*.07);
+      rig.leftArm.rotation.set(-.95,.45,.25);
+      rig.leftForearm.rotation.x=-.75;
+      rig.rightArm.rotation.set(-.85,-.25,-.2);
+      rig.rightForearm.rotation.x=-.95+Math.sin(t*13)*.32;
+      rig.head.rotation.set(.08,Math.sin(t*2)*.13,0);
       return;
     }
     if (emote === 'flex') {
-      rig.hips.position.y = 0.92;
-      rig.torso.rotation.set(-0.1, Math.sin(time * 3) * 0.12, 0);
-      rig.leftArm.rotation.set(-1.35, 0, 1.05);
-      rig.leftForearm.rotation.x = -1.65;
-      rig.rightArm.rotation.set(-1.35, 0, -1.05);
-      rig.rightForearm.rotation.x = -1.65;
+      rig.torso.rotation.set(-.1,Math.sin(t*3)*.16,0);
+      rig.leftArm.rotation.set(-1.35,0,1.05);
+      rig.leftForearm.rotation.x=-1.65;
+      rig.rightArm.rotation.set(-1.35,0,-1.05);
+      rig.rightForearm.rotation.x=-1.65;
+      rig.head.rotation.set(-.05,.1*Math.sin(t*2),0);
       return;
     }
     if (emote === 'spin') {
-      rig.hips.position.y = 0.96 + Math.sin(time * 6) * 0.06;
-      rig.hips.rotation.y = time * 5.2;
-      rig.leftArm.rotation.set(-1.4, 0, 0.9);
-      rig.rightArm.rotation.set(-1.4, 0, -0.9);
+      const turn=p*p*(3-2*p);
+      rig.hips.position.y=.92+Math.sin(p*Math.PI)*.12;
+      rig.hips.rotation.y=turn*2*Math.PI;
+      rig.torso.rotation.set(-.04,0,.07*Math.sin(p*2*Math.PI));
+      rig.leftArm.rotation.set(-1.4,0,.82);
+      rig.rightArm.rotation.set(-1.4,0,-.82);
+      rig.leftForearm.rotation.x=rig.rightForearm.rotation.x=-.28;
       return;
     }
-    // heart / salute
-    rig.hips.position.y = 0.92;
-    rig.torso.rotation.set(0, 0, 0);
-    rig.rightArm.rotation.set(-2.4, -0.3, -0.25);
-    rig.rightForearm.rotation.x = -1.2;
-    rig.leftArm.rotation.set(0.1, 0, 0.15);
-    rig.leftForearm.rotation.x = -0.2;
+    if(emote==='heart'){
+      rig.torso.rotation.set(.04,.025*wave,.032*wave);
+      rig.leftArm.rotation.set(-1.47,.42,.33);
+      rig.rightArm.rotation.set(-1.47,-.42,-.33);
+      rig.leftForearm.rotation.set(-1.18,-.08,-.32);
+      rig.rightForearm.rotation.set(-1.18,.08,.32);
+      rig.head.rotation.set(.08,0,.07*Math.sin(t*2));
+      return;
+    }
+    // Salute: distinct upright right-hand gesture, no prop.
+    rig.torso.rotation.set(-.035,-.035,0);
+    rig.rightArm.rotation.set(-1.88,-.27,-.46);
+    rig.rightForearm.rotation.set(-1.32,.03,.22);
+    rig.leftArm.rotation.set(.07,0,.12);
+    rig.leftForearm.rotation.x=-.12;
+    rig.head.rotation.set(-.06,.03,0);
     return;
   }
 

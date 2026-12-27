@@ -537,7 +537,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   },sun,tex.photo?new THREE.MeshStandardMaterial({
     map:tex.photo.concrete.map,normalMap:tex.photo.concrete.normalMap,roughnessMap:tex.photo.concrete.roughnessMap,
     normalScale:new THREE.Vector2(.45,.45),roughness:1
-  }):undefined,tex.foliage);
+  }):undefined,tex.foliage,tarmacMat);
   if(extended) (sun?sunSites:coastSites).forEach(([,x,z],i)=>{
     if (!sun && (i===3 || i===7)) return;
     const type=i%2?'jeep':'moto';

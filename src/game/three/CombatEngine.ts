@@ -43,6 +43,7 @@ import { soundEngine } from '../audio';
 import {
   afterDraw,
   createConfiguredRenderer,
+  releaseConfiguredRenderer,
   createTexturePack,
   setupStudioEnvironment,
   type ProceduralTexturePack,
@@ -2755,6 +2756,6 @@ export class CombatEngine {
     disposeTree(this.scene);
     this.tex.dispose();
     this.envTex.dispose();
-    this.renderer.dispose();
+    releaseConfiguredRenderer(this.renderer);
   }
 }

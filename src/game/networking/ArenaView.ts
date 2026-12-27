@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {buildCombatWorld} from '../three/worldBuilder';
-import {createConfiguredRenderer,createTexturePack,setupStudioEnvironment} from '../three/materials';
+import {createConfiguredRenderer,releaseConfiguredRenderer,createTexturePack,setupStudioEnvironment} from '../three/materials';
 import {buildHumanRig,animateHumanRig,attachWeaponToRig,type HumanRig} from '../three/characterBuilder';
 import {disposeTree} from '../animation/skin';
 import {CHARACTERS, OUTFIT_BUNDLES} from '../catalog';
@@ -150,7 +150,7 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
     dispose(){
       clearInterval(timer);cancelAnimationFrame(raf);events.abort();
       if(document.pointerLockElement===canvas)document.exitPointerLock();
-      disposeTree(scene);env.dispose();tex.dispose();renderer.dispose();canvas.remove();
+      disposeTree(scene);env.dispose();tex.dispose();releaseConfiguredRenderer(renderer);
     },
   };
 }

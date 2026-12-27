@@ -1,7 +1,7 @@
 import { disposeTree } from '../animation/skin';
 import * as THREE from 'three';
 import type { GraphicsPreset, WeaponDef } from '../catalog';
-import { afterDraw, createConfiguredRenderer, setupStudioEnvironment } from './materials';
+import { afterDraw, createConfiguredRenderer,releaseConfiguredRenderer, setupStudioEnvironment } from './materials';
 import { buildWeaponMesh } from './weaponBuilder';
 
 export class WeaponPreviewScene {
@@ -148,6 +148,6 @@ export class WeaponPreviewScene {
     window.removeEventListener('resize', this.onResize);
     disposeTree(this.scene);
     this.envTex.dispose();
-    this.renderer.dispose();
+    releaseConfiguredRenderer(this.renderer);
   }
 }

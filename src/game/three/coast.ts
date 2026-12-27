@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ObstacleBox } from './worldBuilder';
 import { Details } from './landscape';
 import {terrainBiome} from './terrainBiome';
+import {addCityDistrict} from './cityDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -56,7 +57,7 @@ export function elevation(x:number,z:number,sun=false) {
 }
 
 export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:boolean,
-  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture) {
+  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture,roadMaterial?:THREE.MeshStandardMaterial) {
   const b=new Details(),walls=new Details();
   const wall=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number) => {
     walls.box(x,base+h/2,z,w,h,d,tint);

@@ -1,230 +1,162 @@
-import {LobbyScene} from '../game/three/LobbyScene';
-import React, {useEffect,useRef, useState } from 'react';
-import { Check, Sparkles, X } from 'lucide-react';
-import { CHARACTERS, EMOTES, OUTFIT_BUNDLES, PETS, type EmoteDef } from '../game/catalog';
-import type { PlayerProfileState } from '../game/types';
+import {LobbyScene,type LobbyDisplayState} from '../game/three/LobbyScene';
+import React,{useEffect,useRef,useState} from 'react';
+import {Check,Eye,Play,RotateCcw,Search,Sparkles,Square,X} from 'lucide-react';
+import {CHARACTERS,EMOTES,OUTFIT_BUNDLES,PETS,WEAPONS,type EmoteDef,type GraphicsPreset} from '../game/catalog';
+import type {EmoteFrame} from '../game/animation/emotePlayback';
+import type {PlayerProfileState} from '../game/types';
+import './VaultModal.css';
 
-interface VaultModalProps {
-  profile: PlayerProfileState;
-  onClose: () => void;
-  onEquip: (patch: { characterId?: string; outfitId?: string; petId?: string }) => void;
-  onPlayEmote: (emote: EmoteDef) => void;
+type CosmeticPatch={characterId?:string;outfitId?:string;petId?:string;weaponId?:string};
+type Kit=Required<CosmeticPatch>;
+type Tab='outfits'|'characters'|'pets'|'emotes';
+type Preview={patch:CosmeticPatch;name:string};
+const TABS:ReadonlyArray<{id:Tab;label:string}>=[
+  {id:'outfits',label:'Outfits'},{id:'characters',label:'Characters'},{id:'pets',label:'Pets'},{id:'emotes',label:'Emotes'}
+];
+interface VaultModalProps{
+  profile:PlayerProfileState;
+  graphicsPreset?:GraphicsPreset;
+  resolutionScale?:number;
+  onClose:()=>void;
+  onEquip:(patch:CosmeticPatch)=>void;
+  onPlayEmote:(emote:EmoteDef)=>void;
+}
+function loadPresets():Record<string,Kit>{
+  try{
+    const stored=JSON.parse(localStorage.getItem('apex.presets')||'{}');
+    if(!stored||typeof stored!=='object')return {};
+    const kits:Record<string,Kit>={};
+    for(const slot of ['1','2','3']){
+      const kit=stored[slot];
+      if(kit&&CHARACTERS.some(x=>x.id===kit.characterId)&&OUTFIT_BUNDLES.some(x=>x.id===kit.outfitId)&&
+        PETS.some(x=>x.id===kit.petId)&&WEAPONS.some(x=>x.id===kit.weaponId)){
+        kits[slot]={characterId:kit.characterId,outfitId:kit.outfitId,petId:kit.petId,weaponId:kit.weaponId};
+      }
+    }
+    return kits;
+  }catch{return {};}
 }
 
-export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEquip, onPlayEmote }) => {
-  const [tab, setTab] = useState<'outfits' | 'characters' | 'pets' | 'emotes'>('outfits');
-
+export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medium',resolutionScale,onClose,onEquip,onPlayEmote})=>{
+  const [tab,setTab]=useState<Tab>('outfits');
   const [query,setQuery]=useState('');
-  const matches=(item:{name:string;rarity?:string})=>(item.name+' '+(item.rarity||'')).toLowerCase().includes(query.trim().toLowerCase());
+  const [preview,setPreview]=useState<Preview|null>(null);
+  const [frame,setFrame]=useState<EmoteFrame|null>(null);
+  const [presets,setPresets]=useState(loadPresets);
+  const [notice,setNotice]=useState('');
   const mount=useRef<HTMLDivElement>(null),scene=useRef<LobbyScene|null>(null);
-  const display={characterId:profile.equippedCharacterId,outfitId:profile.equippedOutfitId,weaponId:profile.equippedWeaponId,petId:profile.equippedPetId,
-    evoLevel:profile.evoLevels[profile.equippedWeaponId]??7,squadMembers:[],graphicsPreset:'high' as const};
+  const equipped:Kit={characterId:profile.equippedCharacterId,outfitId:profile.equippedOutfitId,weaponId:profile.equippedWeaponId,petId:profile.equippedPetId};
+  const selected={...equipped,...preview?.patch};
+  const display:LobbyDisplayState={...selected,evoLevel:profile.evoLevels[selected.weaponId]??7,squadMembers:[],graphicsPreset,resolutionScale};
   useEffect(()=>{
-    const preview=new LobbyScene(mount.current!,display);
-    scene.current=preview;
-    return ()=>{preview.dispose();scene.current=null};
-  },[]);
-  useEffect(()=>{scene.current?.updateDisplay(display)},[display.characterId,display.outfitId,display.petId,display.weaponId]);
-  const [presets,setPresets]=useState<Record<string,typeof display>>(()=>{
-    try{return JSON.parse(localStorage.getItem('apex.presets')||'{}')||{}}catch{return {}}
-  });
+    if(!mount.current)return;
+    const view=new LobbyScene(mount.current,display);
+    view.observeEmote(setFrame);
+    scene.current=view;
+    return()=>{view.dispose();scene.current=null;};
+  },[graphicsPreset,resolutionScale]);
+  useEffect(()=>{
+    scene.current?.updateDisplay(display);
+  },[display.characterId,display.outfitId,display.petId,display.weaponId,display.evoLevel,display.graphicsPreset,display.resolutionScale]);
+  const matches=(...fields:(string|undefined)[])=>fields.filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  const outfits=OUTFIT_BUNDLES.filter(b=>matches(b.name,b.rarity,b.collectionTag)).sort((a,b)=>Number(b.id==='field_operator')-Number(a.id==='field_operator'));
+  const heroes=CHARACTERS.filter(h=>matches(h.name,h.role,h.skillName,h.skillType));
+  const pets=PETS.filter(p=>matches(p.name,p.species.replace('_',' ')));
+  const emotes=EMOTES.filter(e=>matches(e.name,e.rarity,e.animType));
+  const count=tab==='outfits'?outfits.length:tab==='characters'?heroes.length:tab==='pets'?pets.length:emotes.length;
+  const total=tab==='outfits'?OUTFIT_BUNDLES.length:tab==='characters'?CHARACTERS.length:tab==='pets'?PETS.length:EMOTES.length;
+  const equip=(patch:CosmeticPatch)=>{
+    setPreview(null);scene.current?.stopEmote();onEquip(patch);setNotice('Loadout equipped.');
+  };
+  const inspect=(patch:CosmeticPatch,name:string)=>{
+    scene.current?.stopEmote();setPreview({patch,name});setNotice('');
+  };
+  const selectTab=(next:Tab)=>{
+    setTab(next);setQuery('');setNotice('');
+    if(next!=='emotes')scene.current?.stopEmote();
+  };
   function save(slot:string){
-    const next={...presets,[slot]:display};
-    setPresets(next);try{localStorage.setItem('apex.presets',JSON.stringify(next))}catch{}
+    const next={...presets,[slot]:equipped};
+    setPresets(next);
+    try{localStorage.setItem('apex.presets',JSON.stringify(next));setNotice('Equipped loadout saved to Kit '+slot+'.');}
+    catch{setNotice('Kit saved for this session only. Storage unavailable.');}
   }
-  return (
-    <div className="fixed inset-y-3 left-3 right-3 md:max-w-6xl mx-auto md:pl-[min(40vw,28.8rem)] z-40 bg-slate-950/95 border border-amber-500/55 flex flex-col pointer-events-auto shadow-2xl">
-      <section className="relative h-[30vh] shrink-0 md:absolute md:inset-y-0 md:left-0 md:h-full md:w-[40%]">
-        <div ref={mount} className="absolute inset-0 overflow-hidden"/>
-        <div className="absolute bottom-2 inset-x-0 flex justify-center gap-2 text-xs">
-          {['Front','Back','Portrait'].map((label,i)=><button key={label} className="cursor-pointer bg-slate-950/80 px-3 py-2 text-white" onClick={()=>scene.current?.inspect(i===1?Math.PI:0,i===2?1:0)}>{label}</button>)}
+  function play(emote:EmoteDef){
+    scene.current?.triggerEmote(emote);
+    onPlayEmote(emote);
+    setNotice('');
+  }
+  const operator=CHARACTERS.find(x=>x.id===selected.characterId);
+  const outfit=OUTFIT_BUNDLES.find(x=>x.id===selected.outfitId);
+  const pet=PETS.find(x=>x.id===selected.petId);
+  const card=(key:string,name:string,patch:CosmeticPatch,isEquipped:boolean,details:React.ReactNode)=>{
+    const activePreview=preview?.name===name;
+    return <article key={key} className={'vault-card'+(isEquipped?' is-equipped':'')+(activePreview?' is-previewed':'')}>
+      <button className="vault-card-main" type="button" aria-label={isEquipped?name+' equipped': 'Equip '+name} aria-pressed={isEquipped} onClick={()=>equip(patch)}>
+        <div className="vault-card-title"><strong>{name}</strong>{isEquipped&&<Check size={16}/>}</div>
+        {details}
+        <span className="vault-card-action">{isEquipped?'EQUIPPED':'EQUIP'}</span>
+      </button>
+      <button type="button" className="vault-preview-btn" aria-label={'Preview '+name} aria-pressed={activePreview} onClick={()=>inspect(patch,name)}><Eye size={15}/> <span>Preview</span></button>
+    </article>;
+  };
+  return <div className="vault-shell" role="dialog" aria-modal="true" aria-label="Vault and character collection">
+    <section className="vault-stage" aria-label="Interactive 3D collection preview">
+      <div ref={mount} className="vault-render"/>
+      <div className="vault-stage-top">
+        <span className="vault-live"><i/> {preview?'PREVIEW ONLY':'LIVE LOADOUT'}</span>
+        <span className="vault-view-hint">3D SHOWCASE</span>
+      </div>
+      <div className="vault-stage-bottom">
+        <div className="vault-stage-name">
+          <span>{preview?'INSPECTING':tab==='emotes'&&frame?'NOW PLAYING':'EQUIPPED'}</span>
+          <strong>{preview?.name??(tab==='emotes'&&frame?frame.emote.name:operator?.name??'Operator')}</strong>
+          <small>{!preview&&tab==='pets'?pet?.name:!preview&&tab!=='emotes'?outfit?.name:preview?'No profile changes until Equip': ''}</small>
         </div>
-      </section>
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
-        <div>
-          <div className="font-display font-bold text-lg text-amber-400 tracking-wider">
-            VAULT & CHARACTER COLLECTION
-          </div>
-          <div className="text-[11px] text-slate-400">
-            Drag to rotate · Scroll to zoom
-          </div>
+        {frame&&<div className="vault-emote-status">
+          <span>{frame.emote.name} · {frame.ending?'Finishing':Math.max(0,frame.emote.durationSec-frame.elapsed).toFixed(1)+'s'}</span>
+          <progress max={1} value={frame.phase} aria-label="Emote playback progress"/>
+          <button type="button" aria-label="Stop emote" onClick={()=>scene.current?.stopEmote()}><Square size={13}/> Stop</button>
+        </div>}
+        {preview&&<div className="vault-stage-actions">
+          <button type="button" className="vault-primary" onClick={()=>equip(preview.patch)}><Check size={14}/> Equip preview</button>
+          <button type="button" onClick={()=>{setPreview(null);setNotice('Returned to equipped loadout.');}}><RotateCcw size={14}/> Reset</button>
+        </div>}
+        <div className="vault-view-controls">
+          {['Front','Back','Portrait'].map((label,i)=><button key={label} type="button" onClick={()=>scene.current?.inspect(i===1?Math.PI:0,i===2?1:0)}>{label}</button>)}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close Vault"
-          className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
       </div>
-
-      {/* Category Tabs */}
-      <div className="grid grid-cols-4 border-b border-slate-800 bg-slate-900/60">
-        {[
-          { id: 'outfits' as const, label: 'OUTFITS' },
-          { id: 'characters' as const, label: 'CHARACTERS' },
-          { id: 'pets' as const, label: 'PETS' },
-          { id: 'emotes' as const, label: 'EMOTES' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => {setTab(t.id);setQuery('')}}
-            className={`py-2.5 text-xs font-display font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
-              tab === t.id
-                ? 'border-amber-400 text-amber-300 bg-slate-900'
-                : 'border-transparent text-slate-400 hover:text-white'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+    </section>
+    <section className="vault-panel">
+      <header className="vault-header">
+        <div><div className="vault-kicker">OPERATOR COLLECTION</div><h2>Vault</h2><p>Drag to rotate · Pinch / scroll to zoom</p></div>
+        <button type="button" onClick={onClose} aria-label="Close Vault" className="vault-close"><X size={20}/></button>
+      </header>
+      <nav className="vault-tabs" aria-label="Collection categories">
+        {TABS.map(t=><button type="button" key={t.id} aria-pressed={tab===t.id} className={tab===t.id?'active':''} onClick={()=>selectTab(t.id)}>{t.label}</button>)}
+      </nav>
+      <div className="vault-tools">
+        <label className="vault-search"><Search size={16}/><input aria-label="Search collection" placeholder="Search collection" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button type="button" className="vault-clear" aria-label="Clear search" onClick={()=>setQuery('')}><X size={14}/></button>}</label>
+        <div className="vault-kit-list" aria-label="Saved loadout kits">
+          {['1','2','3'].map(slot=><div className="vault-kit" key={slot}>
+            <button type="button" disabled={!presets[slot]} onClick={()=>equip(presets[slot])} aria-label={'Load Kit '+slot}>Kit {slot}</button>
+            <button type="button" onClick={()=>save(slot)} aria-label={'Save equipped loadout to Kit '+slot}>Save</button>
+          </div>)}
+        </div>
+        <div className="vault-count"><span>{count} / {total} {tab}</span><span aria-live="polite">{notice||'Preview without changing your loadout'}</span></div>
       </div>
-
-      <div className="flex flex-wrap items-center gap-2 p-2 text-xs text-white">
-        <input placeholder="Search name or rarity" value={query} onChange={e=>setQuery(e.target.value)} className="bg-slate-800 px-2 py-2 flex-1 min-w-28"/>
-        {['1','2','3'].map(slot=><div key={slot} className="flex gap-1">
-          <button className="bg-amber-400 p-2 text-black cursor-pointer disabled:opacity-40" disabled={!presets[slot]} onClick={()=>onEquip(presets[slot])}>Kit {slot}</button>
-          <button className="bg-slate-800 p-2 cursor-pointer" onClick={()=>save(slot)}>Save</button>
-        </div>)}
+      <div className="vault-items">
+        {count===0&&<div className="vault-empty"><Search size={26}/><strong>No matches</strong><p>Try a shorter name or a different category.</p><button type="button" onClick={()=>setQuery('')}>Clear search</button></div>}
+        {tab==='outfits'&&outfits.map(bundle=>card(bundle.id,bundle.name,{outfitId:bundle.id},equipped.outfitId===bundle.id,<><span className={'vault-rarity rarity-'+bundle.rarity}>{bundle.rarity}</span><small>{bundle.collectionTag}{bundle.firstEditionCode?' · '+bundle.firstEditionCode:''}</small><div className="vault-swatches">{[bundle.colors.top.primary,bundle.colors.top.secondary,bundle.colors.top.accent].map((color,i)=><span key={i} style={{background:color}}/>)}</div></>))}
+        {tab==='characters'&&heroes.map(hero=>card(hero.id,hero.name,{characterId:hero.id},equipped.characterId===hero.id,<><span className="vault-role">{hero.role} · {hero.skillName}</span><small>{hero.skillDesc}</small></>))}
+        {tab==='pets'&&pets.map(p=>card(p.id,p.name,{petId:p.id},equipped.petId===p.id,<><small>{p.species.replace('_',' ')} companion</small><div className="vault-swatches"><span style={{background:p.primaryColor}}/><span style={{background:p.accentColor}}/></div></>))}
+        {tab==='emotes'&&emotes.map(em=><button type="button" key={em.id} onClick={()=>play(em)}
+          className={'vault-emote-card'+(frame?.emote.id===em.id?' playing':'')} aria-label={'Play '+em.name}>
+          <span className="vault-emote-mark" style={{borderColor:em.auraColor,color:em.auraColor}}><Sparkles size={20}/></span>
+          <span><strong>{em.name}</strong><small>{em.rarity} · {em.durationSec}s</small></span>
+          <Play size={16} className="vault-emote-play"/>
+        </button>)}
       </div>
-      {/* Body */}
-      <div className="flex-1 overflow-y-auto p-3">
-        {tab === 'outfits' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {OUTFIT_BUNDLES.filter(matches).sort((a,b)=>Number(b.id==='field_operator')-Number(a.id==='field_operator')).map((bundle) => {
-              const equipped = profile.equippedOutfitId === bundle.id;
-              return (
-                <button
-                  key={bundle.id}
-                  type="button"
-                  onClick={() => onEquip({ outfitId: bundle.id })}
-                  className={`text-left p-3 border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
-                    equipped
-                      ? 'bg-amber-500/15 border-amber-400'
-                      : 'bg-slate-900/90 hover:bg-slate-800 border-slate-800'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span
-                        className={`text-[10px] font-mono uppercase px-1.5 py-0.5 border ${
-                          bundle.rarity === 'artifact'
-                            ? 'bg-red-950 text-red-300 border-red-600'
-                            : bundle.rarity === 'mythic'
-                              ? 'bg-amber-950 text-amber-300 border-amber-600'
-                              : 'bg-purple-950 text-purple-300 border-purple-600'
-                        }`}
-                      >
-                        {bundle.rarity}
-                      </span>
-                      <div className="font-display font-bold text-sm text-white mt-1">{bundle.name}</div>
-                      <div className="text-[11px] text-slate-400">
-                        {bundle.collectionTag}
-                        {bundle.firstEditionCode ? ` · ${bundle.firstEditionCode}` : ''}
-                      </div>
-                    </div>
-                    {equipped && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
-                  </div>
-
-                  {/* Color Swatches */}
-                  <div className="flex items-center gap-1.5 pt-1">
-                    <span className="w-4 h-4 border border-white/30" style={{ backgroundColor: bundle.colors.top.primary }} />
-                    <span className="w-4 h-4 border border-white/30" style={{ backgroundColor: bundle.colors.top.secondary }} />
-                    <span className="w-4 h-4 border border-white/30" style={{ backgroundColor: bundle.colors.top.accent }} />
-                    <span className="text-[10px] font-mono text-slate-300 ml-auto uppercase">
-                      {equipped ? 'EQUIPPED' : 'EQUIP'}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {tab === 'characters' && (
-          <div className="flex flex-col gap-2.5">
-            {CHARACTERS.filter(matches).map((hero) => {
-              const equipped = profile.equippedCharacterId === hero.id;
-              return (
-                <button
-                  key={hero.id}
-                  type="button"
-                  onClick={() => onEquip({ characterId: hero.id })}
-                  className={`text-left p-3 border cursor-pointer flex items-center justify-between gap-3 ${
-                    equipped
-                      ? 'bg-amber-500/15 border-amber-400'
-                      : 'bg-slate-900/90 hover:bg-slate-800 border-slate-800'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-display font-bold text-sm text-white">{hero.name}</span>
-                      <span className="text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-700 px-1.5 py-0.5">
-                        {hero.role}
-                      </span>
-                      <span className="text-[10px] font-mono bg-slate-800 text-amber-300 px-1.5 py-0.5">
-                        {hero.skillType}: {hero.skillName}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-300 mt-1">{hero.skillDesc}</div>
-                  </div>
-                  <div className="text-xs font-display font-bold text-amber-400 shrink-0">
-                    {equipped ? 'ACTIVE' : 'SELECT'}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {tab === 'pets' && (
-          <div className="grid grid-cols-1 gap-2.5">
-            {PETS.filter(matches).map((pet) => {
-              const equipped = profile.equippedPetId === pet.id;
-              return (
-                <button
-                  key={pet.id}
-                  type="button"
-                  onClick={() => onEquip({ petId: pet.id })}
-                  className={`text-left p-3 border cursor-pointer flex items-center justify-between ${
-                    equipped ? 'bg-amber-500/15 border-amber-400' : 'bg-slate-900 hover:bg-slate-800 border-slate-800'
-                  }`}
-                >
-                  <div>
-                    <div className="font-display font-bold text-sm text-white">{pet.name}</div>
-                    <div className="text-xs text-slate-400 uppercase">{pet.species.replace('_', ' ')} Companion</div>
-                  </div>
-                  <span className="text-xs font-bold text-amber-400">{equipped ? 'EQUIPPED' : 'EQUIP'}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {tab === 'emotes' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {EMOTES.filter(matches).map((em) => (
-              <button
-                key={em.id}
-                type="button"
-                onClick={() => {scene.current?.triggerEmote(em);onPlayEmote(em)}}
-                className="text-left p-3 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-amber-400 cursor-pointer flex items-center justify-between"
-              >
-                <div>
-                  <div className="font-display font-bold text-sm text-white">{em.name}</div>
-                  <div className="text-[10px] font-mono uppercase text-amber-300">
-                    {em.rarity} · {em.durationSec}s
-                  </div>
-                </div>
-                <Sparkles className="w-4 h-4 text-amber-400" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+    </section>
+  </div>;
 };
