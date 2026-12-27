@@ -78,6 +78,7 @@ function addBoxObstacle(
       minY: y, maxY: y + h,
       mesh,
     });
+    if(id.startsWith('mil_')||id.startsWith('cont_')||id.startsWith('br_cont'))attachLandmarkVisual(group,obstacles[obstacles.length-1]);
   }
   return mesh;
 }
@@ -409,7 +410,6 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   // 1. Central Military Compound, Watchtower & Vaultable Perimeter Walls
   addBoxObstacle(group, obstacles, 'mil_hq', -16, 0, -16, 13, 6.2, 11, stoneMat, true);
   addBoxObstacle(group, obstacles, 'mil_hangar', 18, 0, -18, 15, 5.8, 12, metalBlueMat, true);
-  for(const o of obstacles)if(o.id==='mil_hq'||o.id==='mil_hangar')attachLandmarkVisual(group,o);
   addBoxObstacle(group, obstacles, 'mil_tower', 0, 0, -34, 5, 11.5, 5, ochreMat, true);
   addBoxObstacle(group, obstacles, 'mil_low_1', -4, 0, -10, 5.5, 1.25, 0.75, stoneMat, true);
   addBoxObstacle(group, obstacles, 'mil_low_2', 6, 0, -10, 5.5, 1.25, 0.75, stoneMat, true);

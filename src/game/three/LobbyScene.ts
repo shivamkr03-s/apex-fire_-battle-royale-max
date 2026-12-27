@@ -1,5 +1,6 @@
 import {buildDropPlane} from './vehicleBuilder';
 import {Details} from './landscape';
+import {buildLobbyScenery} from './lobbyScenery';
 import { loadOperator } from './operator';
 import { disposeTree } from '../animation/skin';
 import * as THREE from 'three';
@@ -124,10 +125,9 @@ export class LobbyScene {
 
     // Coastal command deck: an open horizon, real 3D circular dais, illuminated
     // edge markers and industrial surface materials. Keep the operator unobstructed.
-    const deck = new THREE.Mesh(
-      new THREE.PlaneGeometry(18, 15, 1, 1),
-      new THREE.MeshStandardMaterial({color:0x3d5360,map:this.tex.tarmac,bumpMap:this.tex.bumpNoise,bumpScale:.06,roughness:.74,metalness:.28})
-    );
+    const deckGeo=new THREE.PlaneGeometry(18,15,1,1);
+    const deckUv=deckGeo.attributes.uv;for(let i=0;i<deckUv.count;i++)deckUv.setXY(i,deckUv.getX(i)*6,deckUv.getY(i)*5);
+    const deck = new THREE.Mesh(deckGeo,new THREE.MeshStandardMaterial({color:0xa1adb0,map:this.tex.tarmac,normalMap:this.tex.photo?.tarmac.normalMap,roughnessMap:this.tex.photo?.tarmac.roughnessMap,normalScale:new THREE.Vector2(.62,.62),roughness:.9,metalness:.12}));
     deck.position.set(0,-.105,-3);
     deck.rotation.x=-Math.PI/2;
     deck.receiveShadow=true;
@@ -160,7 +160,12 @@ export class LobbyScene {
         apron.box(x,-.09,-2.7,.45,.03,.12,0xffbe66);
       }
     }
+    // Thin pavement seams and directional markings create physical scale.
+    for(let i=-4;i<=4;i++){const x=i*2;apron.box(x,-.101,-2.8,.025,.018,11,0x20292f);}
+    for(let i=-3;i<=2;i++){const z=i*2;apron.box(0,-.101,z,16,.018,.025,0x20292f);}
+    for(const side of [-1,1])for(let i=0;i<5;i++)apron.box(side*2.15,-.085,-3+i*.65,.13,.012,.38,0xd7aa5b);
     apron.build(this.scene);
+    if(w/h>1.1)buildLobbyScenery(this.scene,()=>this.disposed);
     const ledMat=new THREE.MeshBasicMaterial({color:0x88f4ff});
     const leds=new THREE.InstancedMesh(new THREE.BoxGeometry(.065,.012,.13),ledMat,24);
     const matrix=new THREE.Matrix4();

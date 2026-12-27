@@ -7,14 +7,21 @@ const page = read('dist/index.html');
 const js = page.match(/src="\/(assets\/[^"]+\.js)"/)[1];
 const css = page.match(/href="\/(assets\/[^"]+\.css)"/)[1];
 const models = Object.fromEntries(['studio','field'].map(quality=>[quality,embed('assets/characters/phantom-'+quality+'.glb','model/gltf-binary')]));
-const code = read('dist/'+js).replaceAll('/oasis-cinematic.jpg',embed('oasis-cinematic.jpg','image/jpeg')).replaceAll('/terrain-cinematic.jpg',embed('terrain-cinematic.jpg','image/jpeg')).replaceAll('/ph-diff.jpg',embed('ph-diff.jpg','image/jpeg')).replaceAll('/ph-normal.jpg',embed('ph-normal.jpg','image/jpeg')).replaceAll('/ph-rough.jpg',embed('ph-rough.jpg','image/jpeg')).replaceAll('/ph-rock-face.glb',embed('ph-rock-face.glb','model/gltf-binary')).replaceAll('/ph-foliage-cluster.png',embed('ph-foliage-cluster.png','image/png')).replaceAll('/assets/characters/field-operator.glb',embed('assets/characters/field-operator.glb','model/gltf-binary')).replaceAll('/ph-facade-windows.glb',embed('ph-facade-windows.glb','model/gltf-binary')).replaceAll('/transport-aircraft.glb',embed('transport-aircraft.glb','model/gltf-binary')).replaceAll('/assets/characters/coast-ranger.glb',embed('assets/characters/coast-ranger.glb','model/gltf-binary')).replaceAll('/assets/characters/female-operator.glb',embed('assets/characters/female-operator.glb','model/gltf-binary')).replaceAll('/companion-fox.glb',embed('companion-fox.glb','model/gltf-binary')).replaceAll('/vehicle-pickup-detail.glb',embed('vehicle-pickup-detail.glb','model/gltf-binary')).replaceAll('/vehicle-pickup-small.glb',embed('vehicle-pickup-small.glb','model/gltf-binary')).replaceAll('/landmark-workshop.glb',embed('landmark-workshop.glb','model/gltf-binary')).replaceAll('/landmark-shop.glb',embed('landmark-shop.glb','model/gltf-binary'));
-const config = 'window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';';
+const files=['oasis-cinematic.jpg','terrain-cinematic.jpg','ph-diff.jpg','ph-normal.jpg','ph-rough.jpg','ph-rock-face.glb','ph-foliage-cluster.png','assets/characters/field-operator.glb','ph-facade-windows.glb','transport-aircraft.glb','assets/characters/coast-ranger.glb','assets/characters/female-operator.glb','companion-fox.glb','vehicle-pickup-detail.glb','vehicle-pickup-small.glb','landmark-workshop.glb','landmark-shop.glb','cargo-container.glb','lobby-floodlight.glb'];
+let code=read('dist/'+js);const assetUrls={};
+for(const file of files){const key='/'+file;if(!code.includes(key))continue;const type=file.endsWith('.glb')?'model/gltf-binary':file.endsWith('.png')?'image/png':'image/jpeg';assetUrls[key]=embed(file,type);
+  for(const quote of ['"',"'",String.fromCharCode(96)])code=code.replaceAll(quote+key+quote,'window.__apexAssetUrls['+JSON.stringify(key)+']');
+  // Original path is allowed only as an asset-map key, not an external URL.
+  assert.ok(code.includes('window.__apexAssetUrls['+JSON.stringify(key)+']'),key);
+}
+const config='window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';window.__apexAssetUrls='+JSON.stringify(assetUrls)+';';
 const result = page.replace(/<link rel="stylesheet"[^>]*>/,()=>'<style>'+read('dist/'+css)+'</style>')
   .replace(/<script type="module"[^>]*><\/script>/,()=>'<script type="module">'+config+code.replace(/<\/script/gi,'<\\/script')+'</script>');
 assert.ok(!/(?:src|href)="\/assets\//.test(result));
-assert.ok(!result.includes('/oasis-cinematic.jpg') && !result.includes('/terrain-cinematic.jpg'));
-assert.equal(result.match(/data:model\/gltf-binary;base64,/g).length,13);
-for(const model of Object.values(models)){
+assert.ok(assetUrls['/oasis-cinematic.jpg']);
+assert.equal(result.match(/data:model\/gltf-binary;base64,/g).length,15);
+assert.equal(new Set([...Object.values(models),...Object.values(assetUrls)].filter(x=>x.startsWith('data:model/'))).size,15);
+for(const model of [...Object.values(models),...Object.values(assetUrls)].filter(x=>x.startsWith('data:model/'))){
   const bytes=Buffer.from(model.split(',')[1],'base64');
   assert.equal(bytes.readUInt32LE(8),bytes.length);
 }
