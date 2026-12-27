@@ -4,7 +4,7 @@ import {startArena} from '../game/networking/ArenaView';
 import {loadout,type Snapshot} from '../game/networking/arena';
 import {soundEngine} from '../game/audio';
 
-export function NetworkPanel({name,settings,close}:{name:string;settings:SettingsState;close:()=>void}){
+export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero:string;outfit:string;settings:SettingsState;close:()=>void}){
   const socket=useRef<WebSocket|null>(null);
   const host=useRef<HTMLDivElement|null>(null);
   const view=useRef<ReturnType<typeof startArena>|null>(null);
@@ -23,7 +23,7 @@ export function NetworkPanel({name,settings,close}:{name:string;settings:Setting
     let stopped=false,retry=0;
     const connect=()=>{
       const s=socket.current=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/arena');
-      s.onopen=()=>send('hello',{name,token:sessionStorage.getItem('af_guest') || localStorage.getItem('af_guest')});
+      s.onopen=()=>send('hello',{name,hero,outfit,token:sessionStorage.getItem('af_guest') || localStorage.getItem('af_guest')});
       s.onmessage=e=>{
         const msg=JSON.parse(e.data);
         if(msg.type==='welcome'){

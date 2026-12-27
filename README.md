@@ -1,6 +1,6 @@
 # Apex Fire
 
-**Open `release/Apex-Fire.html` in Chrome or Edge to play offline.** Select Enter lobby, choose Solo, Duo or Squad, then press Start. The file includes the game, models and textures. No installation or network connection is needed for bot matches. For online arena rooms, follow the server steps below.
+**Open `release/Apex-Fire-V2.html` in Chrome or Edge to play offline.** Select Enter lobby, choose Solo, Duo or Squad, then press Start. The file includes the game, models and textures. No installation or network connection is needed for bot matches. For online arena rooms, follow the server steps below.
 
 # Play on Windows
 
@@ -14,7 +14,13 @@ npm.cmd run dev
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000) in a WebGL 2 browser. Use Enter or Space to enter the lobby. To start directly in the lobby, use [the lobby URL](http://127.0.0.1:3000/?autostart=1). Drag to turn the operator and scroll over the model to zoom. Select the lower-right mode tile and choose the training ground to try controls without a ranked result.
 
-Local battle royale runs one player and 49 bots. Choose solo, duo or squad and a roughly 2 km wide island or a compact alternative. Jump from the plane with Space. A second press opens your canopy. A low-altitude automatic opening protects late jumpers. The cyan ring marks the current zone and the dashed ring shows the next one. Move toward the next circle, loot weapons, and eliminate the remaining squads.
+Local battle royale runs one player and 49 bots. Choose solo, duo or squad and the 2.5 km Suryagarh Island, Ember Coast or Emerald Atoll. Jump from the plane with Space. A second press opens your canopy. A low-altitude automatic opening protects late jumpers. The cyan ring marks the current zone and the dashed ring shows the next one. Move toward the next circle, loot weapons, and eliminate the remaining squads.
+
+## V2 preview
+
+Select Suryagarh Island in the mode menu. Drag to orbit the map and select a district to move the camera. Changing the preview location does not change your spawn. Use Vault to equip Suryagarh Ranger and select Portrait. Save up to three kits locally. In the armory, drag to rotate, scroll to zoom and double click to reset. The render scale control is under Settings.
+
+F8 saves the game's WebGL canvas during a local match. F9 starts or stops a silent capture of up to 20 seconds in browsers with MediaRecorder and canvas capture support. Neither includes the separate HTML HUD. The HTML build has local bot play. Browser storage may be separate between the portable file and localhost.
 
 ## Local controls
 
@@ -51,7 +57,7 @@ npm.cmd start
 
 Stop the development server before starting the production server on the same port. `npm.cmd start` serves `dist` and WebSockets. Keep the project, server.ts, src and node_modules on the Node host. A static-only host cannot serve the online arena.
 
-Run `npm.cmd run portable` to recreate `release/Apex-Fire.html` from the production bundle. `npm.cmd run bake` regenerates the two character models. Use `node_modules\.bin\tsx.cmd scripts/frames.mjs` to generate the preview images on the CPU. 
+Run `npm.cmd run portable` to recreate `release/Apex-Fire-V2.html` from the production bundle. `npm.cmd run bake` regenerates the two character models. Only bake the generated assets. Keep original artist files in separate staging paths.
 
 The local development listener is 127.0.0.1 on port 3000. Use HOST and PORT to change the bind address and APEX_DATA to select a persistent data directory outside the web root. Use a TLS reverse proxy that preserves Host and supports WebSocket upgrades on /arena. Forward normal requests including /api/health to the same process. Keep development middleware private. Disable the legacy profile import route before putting a reverse proxy on the same machine. Incoming proxy connections can appear local. Back up the SQLite database and restrict file access to the service account. Rooms are in process memory. A restart clears active rooms. Multi-instance deployment, recovery of guest credentials, moderation, DDoS protection, full account authentication and production load testing remain open.
 

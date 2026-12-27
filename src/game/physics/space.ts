@@ -21,13 +21,13 @@ export class Space {
       }
   }
   near(x:number,z:number,r:number) {
-    const found:ObstacleBox[]=[];
+    const found:ObstacleBox[]=[],seen=r>32?new Set<ObstacleBox>():null;
     for(let a=Math.floor((x-r)/32); a<=Math.floor((x+r)/32);a++)
       for(let b=Math.floor((z-r)/32); b<=Math.floor((z+r)/32);b++) {
         const list=this.grid.get(a*2048+b);
         if (list) for(const o of list) {
-          if (o.opened || (o.hp??1)<=0 || o.minX>x+r || o.maxX<x-r || o.minZ>z+r || o.maxZ<z-r || found.includes(o)) continue;
-          found.push(o);
+          if (o.opened || (o.hp??1)<=0 || o.minX>x+r || o.maxX<x-r || o.minZ>z+r || o.maxZ<z-r || (seen?seen.has(o):found.includes(o))) continue;
+          seen?.add(o);found.push(o);
         }
       }
     return found;

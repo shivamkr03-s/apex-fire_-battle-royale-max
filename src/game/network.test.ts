@@ -5,6 +5,15 @@ import type {AddressInfo} from 'node:net';
 import {installRooms} from './networking/rooms';
 import {Arena, idleInput, validateInput, type Snapshot} from './networking/arena';
 
+test('room validates appearance and keeps it on round start',()=>{
+  const a=new Arena('ABCDEF','one',[]);
+  a.join('one','Ranger','phantom','coast_ranger');
+  a.join('two','Guest','missing','missing');
+  a.start('one');
+  assert.equal(a.state.players[0].outfit,'coast_ranger');
+  assert.equal(a.state.players[1].outfit,undefined);
+});
+
 test('authoritative simulation caps movement, rejects stale frames, applies cover and scores two rounds',()=>{
   const cover={id:'test',minX:-15,maxX:15,minZ:-.2,maxZ:.2,maxY:4};
   const a=new Arena('ABCDEF','one',[cover]);

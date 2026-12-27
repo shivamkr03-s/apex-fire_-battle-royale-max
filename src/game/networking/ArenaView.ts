@@ -11,7 +11,7 @@ import {soundEngine} from '../audio';
 import type {SettingsState} from '../types';
 
 export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings:SettingsState, send:(input:Commands)=>void) {
-  const {renderer}=createConfiguredRenderer(el,settings.graphicsPreset);
+  const {renderer}=createConfiguredRenderer(el,settings.graphicsPreset,settings.resolutionScale);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(settings.fieldOfView??64,el.clientWidth/el.clientHeight,.1,400);
   const tex=createTexturePack(renderer),env=setupStudioEnvironment(renderer,scene);
   const world=buildCombatWorld(mapId,tex);
@@ -21,7 +21,7 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
   sun.position.set(28,50,22);scene.add(sun);
   const rigs=new Map<string,HumanRig>();
   for(const p of initial.players) {
-    const rig=buildHumanRig(CHARACTERS[p.team==='Amber'?0:3],OUTFIT_BUNDLES[p.team==='Amber'?0:4],loadout[p.slot],1,{detailed:false,contactShadowTex:tex.contactShadow});
+    const rig=buildHumanRig(CHARACTERS.find(c=>c.id===p.hero)??CHARACTERS[p.team==='Amber'?0:3],OUTFIT_BUNDLES.find(o=>o.id===p.outfit)??OUTFIT_BUNDLES[p.team==='Amber'?0:4],loadout[p.slot],1,{detailed:false,contactShadowTex:tex.contactShadow});
     rig.root.position.set(p.x,p.y,p.z);
     rigs.set(p.id,rig);scene.add(rig.root);
   }

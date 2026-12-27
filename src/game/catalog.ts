@@ -1,7 +1,7 @@
 export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra';
 export type ControlScheme = 'auto' | 'pc' | 'touch';
 export type GameModeId = 'cs_ranked' | 'cs_casual' | 'br_ranked' | 'br_casual' | 'lone_wolf' | 'training' | 'custom';
-export type MapId = 'coastal_village' | 'skydeck_arena' | 'mill_yard' | 'emerald_island' | 'ember_coast';
+export type MapId = 'coastal_village' | 'skydeck_arena' | 'mill_yard' | 'emerald_island' | 'ember_coast' | 'suryagarh';
 
 export type WeaponCategory = 'rifle' | 'marksman' | 'smg' | 'shotgun' | 'sniper' | 'pistol' | 'melee';
 export type RarityTier = 'artifact' | 'mythic' | 'epic' | 'rare';
@@ -277,6 +277,15 @@ export const OUTFIT_BUNDLES: OutfitBundle[] = [
       shoes: { primary: '#f8fafc', accent: '#1e3a8a' },
       auraColor: '#3b82f6',
     },
+  },
+  {
+    id:'coast_ranger',name:'Suryagarh Ranger',rarity:'epic',collectionTag:'Coastal Guard',
+    colors:{
+      head:{style:'hair_only',primary:'#201916',accent:'#433427'},
+      top:{style:'hoodie',primary:'#466553',secondary:'#95623f',accent:'#d8bd88',glow:'#875735'},
+      bottom:{style:'plaid',primary:'#384444',accent:'#b79c71'},
+      shoes:{primary:'#422e26',accent:'#806849'},auraColor:'#e8b875'
+    }
   },
   {
     id: 'street_racer',
@@ -764,7 +773,7 @@ export const GAME_MODES: Array<{
   accent: string;
 }> = [
   { id: 'cs_ranked', name: 'CS-RANKED', subtitle: '4v4 Tactical Squad · Best of 7', badge: 'S36', defaultMap: 'coastal_village', maxPlayers: 8, accent: '#f59e0b' },
-  { id: 'br_ranked', name: 'Battle Royale', subtitle: '50-Player Plane Drop · Loot & Safe Zone', badge: '50P', defaultMap: 'ember_coast', maxPlayers: 50, accent: '#ef4444' },
+  { id: 'br_ranked', name: 'Battle Royale', subtitle: '50-Player Plane Drop · Loot & Safe Zone', badge: '50P', defaultMap: 'suryagarh', maxPlayers: 50, accent: '#ef4444' },
   { id: 'br_casual', name: 'Coast Casual', subtitle: 'Unranked · 50 combatants', badge: 'BR', defaultMap: 'ember_coast', maxPlayers: 50, accent: '#38bdf8' },
   { id: 'cs_casual', name: 'CLASH SQUAD', subtitle: '4v4 Quick Arena · Random Maps', badge: '4V4', defaultMap: 'skydeck_arena', maxPlayers: 8, accent: '#38bdf8' },
   { id: 'lone_wolf', name: 'LONE WOLF', subtitle: '1v1 Iron Cage Duel · High Stakes', badge: '1V1', defaultMap: 'mill_yard', maxPlayers: 2, accent: '#a855f7' },
@@ -788,6 +797,7 @@ export const MAPS_INFO: Record<MapId, { name: string; region: string; descriptio
     region: 'Industrial Sector',
     description: 'Ochre warehouses, shipping containers, overhead gantry, and tight CQB lanes.',
   },
+  suryagarh: {name:'Suryagarh Island',region:'Indian Ocean',description:'2.5 km · 25 districts, royal fort, railway, farms and coastal roads.'},
   ember_coast: {
     name: 'Ember Coast', region:'Eastern archipelago',
     description:'2 km island · 15 districts, forests, rooftop routes and supply depots.',

@@ -59,6 +59,9 @@ export class WeaponPreviewScene {
     this.setWeapon(weapon, evoLevel);
 
     const dom = renderer.domElement;
+    dom.style.touchAction='none';
+    dom.addEventListener('wheel',this.zoom,{passive:false});
+    dom.addEventListener('dblclick',this.reset);
     dom.addEventListener('pointerdown', this.onDown);
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
@@ -67,7 +70,14 @@ export class WeaponPreviewScene {
     this.loop();
   }
 
+  private zoom=(e:WheelEvent)=>{
+    e.preventDefault();
+    this.camera.zoom=THREE.MathUtils.clamp(this.camera.zoom*Math.exp(-e.deltaY*.001),.55,3.8);
+    this.camera.updateProjectionMatrix();
+  };
+  private reset=()=>{this.pitch=.12;this.yaw=.55;this.camera.zoom=1;this.camera.updateProjectionMatrix()};
   public setWeapon(weapon: WeaponDef, evoLevel: number): void {
+    disposeTree(this.weaponHolder);
     while (this.weaponHolder.children.length > 0) {
       this.weaponHolder.remove(this.weaponHolder.children[0]);
     }
@@ -125,6 +135,8 @@ export class WeaponPreviewScene {
   };
 
   public dispose(): void {
+    this.renderer.domElement.removeEventListener('wheel',this.zoom);
+    this.renderer.domElement.removeEventListener('dblclick',this.reset);
     this.disposed = true;
     if (this.timerHandle !== null) {
       if (this.isSoftwareGl) clearTimeout(this.timerHandle);

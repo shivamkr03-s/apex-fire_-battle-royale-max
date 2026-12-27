@@ -1,4 +1,4 @@
-import { coastSites, coastRadius } from '../game/three/coast';
+import { sunSites, coastSites as emberSites, coastRadius as emberRadius } from '../game/three/coast';
 import { keyLabel } from '../game/controls';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -171,7 +171,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   };
 
   // Minimap coordinate mapping (island-centered in BR so full plane path + both zone rings show clearly, player-centered in CS)
-  const big = hud.mapId === 'ember_coast';
+  const sun=hud.mapId==='suryagarh',coastSites=sun?sunSites:emberSites,coastRadius=sun?1250:emberRadius;
+  const big = sun||hud.mapId === 'ember_coast';
   const isBr = hud.mode.startsWith('br_') || big || hud.mapId === 'emerald_island';
   const heading = (Math.round(180 - hud.playerPos.yaw*180/Math.PI)%360+360)%360;
   const brScale = big ? 43 / coastRadius : .32;

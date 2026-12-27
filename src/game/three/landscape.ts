@@ -10,7 +10,7 @@ function rng(seed: number) {
 export function addSky(scene: THREE.Scene, map: MapId) {
   const warm = map === 'mill_yard';
   const haze = new THREE.Color(warm ? 0xffdeb2 : 0xc9d9db);
-  scene.fog = new THREE.FogExp2(haze, map === 'ember_coast' ? .00155 : map === 'emerald_island' ? .0056 : .009);
+  scene.fog = new THREE.FogExp2(haze, (map === 'ember_coast'||map==='suryagarh') ? .00155 : map === 'emerald_island' ? .0056 : .009);
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
@@ -139,7 +139,7 @@ export class Details {
     this.matrices.push(m);
     this.colors.push(new THREE.Color(color));
   }
-  build(parent: THREE.Group) {
+  build(parent: THREE.Object3D) {
     const batch = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ roughness: .71 }), this.matrices.length);
     this.matrices.forEach((m, i) => { batch.setMatrixAt(i, m); batch.setColorAt(i, this.colors[i]); });
     batch.castShadow = batch.receiveShadow = true;
@@ -215,7 +215,7 @@ function facade(b: Details, o: ObstacleBox) {
 }
 
 export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapId, contact: THREE.Texture) {
-  const b = new Details(), rand = rng(823), island = map === 'emerald_island' || map === 'ember_coast';
+  const b = new Details(), rand = rng(823), island = map === 'emerald_island' || (map === 'ember_coast'||map==='suryagarh');
   const shadowMat = new THREE.MeshBasicMaterial({ map: contact, transparent: true, opacity: .93, depthWrite: false });
   const shadowGeo = new THREE.PlaneGeometry(1, 1);
   for (const o of obstacles) {
@@ -260,7 +260,7 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
   const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ flatShading: true }), 76);
   const t = new THREE.Object3D();
   for (let i = 0; i < 76; i++) {
-    const a = i * 2.4, r = (map === 'ember_coast' ? 1050 : island ? 218 : 120) + rand() * 34;
+    const a = i * 2.4, r = ((map === 'ember_coast'||map==='suryagarh') ? (map==='suryagarh'?1320:1050) : island ? 218 : 120) + rand() * 34;
     t.position.set(Math.cos(a) * r, -7, Math.sin(a) * r);
     t.rotation.set(rand() * .25, a, rand() * .45);
     t.scale.set(19 + rand() * 37, 11 + rand() * 32, 24 + rand() * 19);

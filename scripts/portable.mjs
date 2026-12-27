@@ -22,5 +22,5 @@ assert.equal(result.match(/<script type="module">/g).length,1);
 assert.equal(result.match(/<\/script>/gi).length,1);
 if(!code.includes('import.meta'))new vm.Script(config+code);
 fs.mkdirSync('release',{recursive:true});
-fs.writeFileSync('release/Apex-Fire.html',result);
+fs.writeFileSync('release/Apex-Fire-V2.html',result);
 console.log('Portable game saved with local textures, both operator models, and inline code.',Buffer.byteLength(result),'bytes');

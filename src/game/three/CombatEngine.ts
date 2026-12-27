@@ -1,3 +1,5 @@
+import { adaptRenderQuality, initialQualityState } from '../rendering/AdaptiveQuality';
+import {buildWeaponMesh} from './weaponBuilder';
 import { Space, groundAt, areAllies, route, squadSize, intercept } from '../physics/space';
 import { disposeTree } from '../animation/skin';
 import { addSky } from './landscape';
@@ -222,6 +224,7 @@ export interface CombatEngineConfig {
   shake?: number;
   bindings?: Record<string,string>;
   frameLimit?: number;
+  resolutionScale?:number;
   onHudUpdate: (snap: CombatHudSnapshot) => void;
   onMatchFinished: (result: { won: boolean; kills: number; headshots:number; damage: number; mode: GameModeId; mapId: MapId }) => void;
 }
@@ -282,6 +285,7 @@ export class CombatEngine {
   private sampleFrames = 0;
   private telemetry = '';
   private maxRatio = 1;
+  private qualityState = initialQualityState();
   private accumulator = 0;
   private get br() {return this.config.mode.startsWith('br_');}
   private friends(a: Combatant,b: Combatant) {
@@ -391,7 +395,7 @@ export class CombatEngine {
     this.config = config;
     this.autoFire = Boolean(config.autoFire);
 
-    const { renderer, isSoftwareGl } = createConfiguredRenderer(container, config.graphicsPreset);
+    const { renderer, isSoftwareGl } = createConfiguredRenderer(container, config.graphicsPreset,config.resolutionScale);
     this.renderer = renderer;
     this.isSoftwareGl = isSoftwareGl;
 
@@ -411,7 +415,7 @@ export class CombatEngine {
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
-    this.camera = new THREE.PerspectiveCamera(58, w / h, 0.105, config.mapId==='ember_coast'?1550:420);
+    this.camera = new THREE.PerspectiveCamera(58, w / h, 0.105, config.mapId==='suryagarh'?2900:config.mapId==='ember_coast'?1550:420);
 
     // Lighting
     const hemi = new THREE.HemisphereLight(0xd4e9ff, 0xb89970, 1.41);
@@ -724,7 +728,7 @@ export class CombatEngine {
 
     if (isBR) {
       this.phase = 'plane';
-      this.roundTimer = this.config.mapId==='ember_coast'?600:260;
+      this.roundTimer = (this.config.mapId==='ember_coast'||this.config.mapId==='suryagarh')?600:260;
       this.showBanner('BOARDING FLIGHT · PRESS [SPACE] TO JUMP', 3.5);
     } else if (this.isClashMode() && !isLoneWolf) {
       this.phase = 'buy';
@@ -781,6 +785,7 @@ export class CombatEngine {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if(e.code==='F9'&&!e.repeat){e.preventDefault();this.capture();return;}
     if(e.code==='F8' && !e.repeat){e.preventDefault();this.saveFrame();return;}
     if (this.paused) return;
     if(this.overlay || e.repeat || this.phase==='match_end')return;
@@ -836,6 +841,30 @@ export class CombatEngine {
   };
 
   // External Controls (Touch HUD, Backpack & Settings)
+  private recording?:MediaRecorder;
+  private capture(){
+    if(this.recording?.state==='recording'){this.recording.stop();return}
+    if(!window.MediaRecorder||!this.renderer.domElement.captureStream){
+      this.showBanner('Recording unavailable in this browser',2);return;
+    }
+    const stream=this.renderer.domElement.captureStream(30);
+    try{
+      const recorder=this.recording=new MediaRecorder(stream,{videoBitsPerSecond:8000000});
+      const parts:Blob[]=[];
+      recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+      recorder.onstop=()=>{
+        stream.getTracks().forEach(t=>t.stop());
+        if(!parts.length)return;
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(new Blob(parts,{type:recorder.mimeType}));
+        link.download='Apex-'+Date.now()+(recorder.mimeType.includes('mp4')?'.mp4':'.webm');
+        link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+      };
+      recorder.start(500);
+      this.showBanner('Recording 20s · F9 to finish',2);
+      setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},20000);
+    }catch{stream.getTracks().forEach(t=>t.stop());this.showBanner('Recording unavailable',2)}
+  }
   public saveFrame() {
     if(!this.renderer || this.disposed)return;
     this.renderer.render(this.scene,this.camera);
@@ -1119,6 +1148,8 @@ export class CombatEngine {
 
   private startHealing(c: Combatant, kind: 'bandage' | 'medkit', explicitItemId?: string): void {
     if (!c.alive || c.knocked || c.dropState !== 'landed') return;
+    if(c.isPlayer && c.hp>=c.maxHp){this.showBanner('Already at full health',1.25);return}
+    if(c.isPlayer&&kind==='bandage'&&c.hp>=Math.round(c.maxHp*.75)){this.showBanner('Bandage limit reached · Use a medkit',1.5);return}
     if (kind === 'bandage') {
       if (c.bandages <= 0 || c.hp >= Math.round(c.maxHp * 0.75)) return;
     } else {
@@ -1162,14 +1193,24 @@ export class CombatEngine {
 
   private deployGlooWall(c: Combatant): void {
     if (!c.alive || c.knocked || c.glooWalls <= 0 || c.dropState !== 'landed') return;
-    c.glooWalls -= 1;
-    if (c.isPlayer) this.glooUsedCount += 1;
+    if(c.vehicleId)return;
 
     const dirX = Math.sin(c.yaw);
     const dirZ = Math.cos(c.yaw);
     const wx = c.position.x + dirX * 2.7;
     const wz = c.position.z + dirZ * 2.7;
 
+    const sideways=Math.abs(dirX)>Math.abs(dirZ);
+    const w=sideways?.43:1.86, d=sideways?1.86:.43;
+    const y=this.world.groundHeightAt(wx,wz);
+    const blocks=this.space.near(wx,wz,2.1);
+    const blocked=Math.hypot(wx,wz)>this.world.arenaRadius-2 ||
+      blocks.some(o=>o.maxX>wx-w&&o.minX<wx+w&&o.maxZ>wz-d&&o.minZ<wz+d&&o.maxY>y+.1&&(o.minY??0)<y+2.3)||
+      intercept(c.position,{x:wx,y,z:wz},this.nearby(c,4))<1 ||
+      this.combatants.some(a=>a.alive&&Math.abs(a.position.x-wx)<w+.4&&Math.abs(a.position.z-wz)<d+.4&&Math.abs(a.position.y-y)<2.3);
+    if(blocked){if(c.isPlayer)this.showBanner('Clear space needed for cover',1);return}
+    c.glooWalls--;
+    if(c.isPlayer)this.glooUsedCount++;
     const glooMat = new THREE.MeshStandardMaterial({
       color: c.team === 'A' ? 0x06b6d4 : 0xf43f5e,
       emissive: c.team === 'A' ? 0x0891b2 : 0xbe123c,
@@ -1218,10 +1259,8 @@ export class CombatEngine {
       mesh: glooParent,
     };
     // Snap the shield and its collider to the same axis on uneven ground.
-    const sideways=Math.abs(dirX)>Math.abs(dirZ);
     glooParent.rotation.y=Math.round(c.yaw/(Math.PI/2))*Math.PI/2;
     glooParent.position.y=this.world.groundHeightAt(wx,wz);
-    const w=sideways?.43:1.86, d=sideways?1.86:.43;
     Object.assign(ob,{minX:wx-w,maxX:wx+w,minZ:wz-d,maxZ:wz+d,minY:glooParent.position.y,maxY:glooParent.position.y+2.3,hp:c.characterId==='titan'&&c.skillActiveTimer>0?448:320});
     this.world.obstacles.push(ob);
     this.space.insert(ob);
@@ -1560,7 +1599,7 @@ export class CombatEngine {
 
     this.raycaster.set(origin, dir);
 
-    if(this.config.mapId==='ember_coast') {
+    if((this.config.mapId==='ember_coast'||this.config.mapId==='suryagarh')) {
       for(let d=1;d<bestDist;d+=1.5) {
         if(this.world.groundHeightAt(origin.x+d*dir.x,origin.z+d*dir.z)>origin.y+d*dir.y) {
           bestDist=d;hitPoint.copy(origin).addScaledVector(dir,d);break;
@@ -1624,6 +1663,7 @@ export class CombatEngine {
       hitFlux.hp -= wep.damage / pellets;
       if (hitFlux.hp <= 0 && hitFlux.mesh) {
         this.glooGroup.remove(hitFlux.mesh);
+        disposeTree(hitFlux.mesh);
         this.world.obstacles = this.world.obstacles.filter((o) => o.id !== hitFlux!.id);
       }
       return;
@@ -1768,9 +1808,9 @@ export class CombatEngine {
       const heap=(performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize;
       this.telemetry=[Math.round(1000/ms)+' FPS',ms.toFixed(1)+' ms',render.calls+' draws',render.triangles+' tris',
         this.combatants.filter(c=>c.alive).length+' actors',memory.textures+' textures',heap?Math.round(heap/1048576)+' MB':''].join('  ');
-      const ratio=this.renderer.getPixelRatio();
-      const next=THREE.MathUtils.clamp(ratio+(ms>35?-.12:ms<18?.06:0),.65,this.maxRatio);
-      if(Math.abs(ratio-next)>.04) this.renderer.setPixelRatio(next);
+      const result=adaptRenderQuality(this.qualityState,this.renderer.getPixelRatio(),this.maxRatio,ms,this.config.frameLimit||60,!this.config.resolutionScale && this.config.graphicsPreset!=='ultra' && !this.paused && !this.overlay);
+      this.qualityState=result.state;
+      if(result.changed) this.renderer.setPixelRatio(result.ratio);
       this.lastSample=now; this.sampleFrames=0;
     }
 
@@ -1785,6 +1825,12 @@ export class CombatEngine {
           this.accumulator-=1/60;
         }
         this.skyTime.value=this.stepTime;
+        if(this.config.mapId==='suryagarh'&&this.scene.fog instanceof THREE.FogExp2){
+          const cloud=.5-.5*Math.cos(this.stepTime*.038);
+          this.scene.fog.density=.00105+cloud*.00145;
+          this.sun.intensity=2.85-1.28*cloud;
+          this.sun.color.setRGB(1,.86+.09*cloud,.65+.34*cloud);
+        }
         if(this.wind)this.wind.value=this.stepTime;
       }
       this.updateCamera(dt);
@@ -2001,6 +2047,22 @@ export class CombatEngine {
       const distToCam = c.position.distanceTo(this.camera.position);
       const visibleActor = c.alive && c.dropState !== 'in_plane' && !c.vehicleId && distToCam < 110;
       c.rig.root.visible = visibleActor;
+      if(c.isPlayer){
+        const current=c.rig.torso.getObjectByName('slungPrimary');
+        const primary=c.slots[0];
+        const sling=visibleActor&&c.dropState==='landed'&&c.activeSlot!==0&&primary.silhouette!=='pistol';
+        if(current&&(!sling||current.userData.id!==primary.id)){
+          current.removeFromParent();disposeTree(current);
+        }
+        if(sling&&(!current||current.userData.id!==primary.id)){
+          const model=buildWeaponMesh(primary,this.config.evoLevel);
+          model.name='slungPrimary';model.userData.id=primary.id;
+          model.scale.setScalar(.84);
+          model.position.set(-.05,.24,-.246);
+          model.rotation.z=1.09;
+          c.rig.torso.add(model);
+        }
+      }
 
       if (c.parachute) {
         c.parachute.visible = c.dropState === 'parachuting' && distToCam < 125;
@@ -2048,7 +2110,11 @@ export class CombatEngine {
         v.position.set(result.x,this.world.groundHeightAt(result.x,result.z),result.z);
         v.fuel=Math.max(0,(v.fuel??100)-Math.abs(speed)*dt*.022);
         if(!v.health && v.driverId)this.handleInteract();
-        v.group.rotation.x=.035*Math.sin(time*12)*Math.min(1,Math.abs(speed)/20);
+        const slope=(a:number)=>this.world.groundHeightAt(v.position.x+Math.sin(a)*1.5,v.position.z+Math.cos(a)*1.5)
+          -this.world.groundHeightAt(v.position.x-Math.sin(a)*1.5,v.position.z-Math.cos(a)*1.5);
+        v.group.rotation.order='YXZ';
+        v.group.rotation.x=THREE.MathUtils.damp(v.group.rotation.x,-Math.atan2(slope(v.yaw),3),9,dt);
+        v.group.rotation.z=THREE.MathUtils.damp(v.group.rotation.z,Math.atan2(slope(v.yaw+Math.PI/2),3),9,dt);
         for (const wh of v.wheels) {
           wh.rotation.x += v.speed * dt * 2.1;
         }
@@ -2299,6 +2365,21 @@ export class CombatEngine {
         goal.copy(foe.position);
         goal.x+=Math.cos(a)*flank-Math.sin(a)*desired;
         goal.z-=Math.sin(a)*flank+Math.cos(a)*desired;
+        if(c.hp<100||c.policy==='cover'){
+          let nearest=10;
+          for(const ob of this.nearby(c,9)){
+            if(ob.maxY<c.position.y+1.25||(ob.minY??0)>c.position.y+.4)continue;
+            const x=(ob.minX+ob.maxX)/2,z=(ob.minZ+ob.maxZ)/2;
+            const reach=Math.hypot(x-c.position.x,z-c.position.z);
+            if(reach>=nearest)continue;
+            const dx=x-foe.position.x,dz=z-foe.position.z;
+            const side=Math.abs(dx)>Math.abs(dz);
+            const tx=x+(side?Math.sign(dx)*((ob.maxX-ob.minX)/2+.85):0);
+            const tz=z+(!side?Math.sign(dz)*((ob.maxZ-ob.minZ)/2+.85):0);
+            if(Math.hypot(tx-c.position.x,tz-c.position.z)>11)continue;
+            nearest=reach;goal.set(tx,c.position.y,tz);
+          }
+        }
         if(c.policy==='cover' && c.hp<85 && c.glooWalls && Math.random()<.3)this.deployGlooWall(c);
       } else if(c.lastHeard) {
         goal.copy(c.lastHeard);
@@ -2595,6 +2676,7 @@ export class CombatEngine {
   }
 
   public dispose(): void {
+    if(this.recording?.state==='recording')this.recording.stop();
     this.disposed = true;
     if(!this.renderer){disposeTree(this.scene);this.tex.dispose();return;}
     if (this.timerHandle !== null) {

@@ -13,7 +13,7 @@ interface Peer {
   close():void;
   on(event:string,callback:(message:Buffer)=>void):void;
 }
-interface Session {peer?:Peer;id:string;name:string;room?:Arena;last:number;latency:number;token:string}
+interface Session {hero?:string;outfit?:string;peer?:Peer;id:string;name:string;room?:Arena;last:number;latency:number;token:string}
 interface Hub {
   handleUpgrade(req:IncomingMessage,socket:unknown,head:Buffer,done:(peer:Peer)=>void):void;
 }
@@ -87,6 +87,8 @@ export function installRooms(server:Server,dbPath:string) {
             }else db.prepare('UPDATE players SET name=? WHERE id=?').run(name,id);
             user=sessions.get(id)??{id,name,token,last:Date.now(),latency:0};
             const old=user.peer;
+            user.hero=typeof m.hero==='string'?m.hero.slice(0,48):undefined;
+            user.outfit=typeof m.outfit==='string'?m.outfit.slice(0,48):undefined;
             user.peer=peer;user.name=name;sessions.set(id,user);
             old?.close();
             send(peer,{type:'welcome',token,id,leaders:leaderboard(),rejoined:!!user.room});
@@ -106,7 +108,7 @@ export function installRooms(server:Server,dbPath:string) {
               rooms.set(code,room);
               if(m.type==='quick')queue=room;
             }
-            if(!room || !room.join(user.id,user.name))return send(peer,{type:'error',message:'Room missing, in progress or full'});
+            if(!room || !room.join(user.id,user.name,user.hero,user.outfit))return send(peer,{type:'error',message:'Room missing, in progress or full'});
             user.room=room;
             if(room===queue && room.state.players.length===2){room.start(room.state.host);queue=undefined;}
             return;

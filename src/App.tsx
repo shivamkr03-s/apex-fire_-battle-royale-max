@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   EMOTES,
   FRIENDS_SEED,
-  MAPS_INFO,
+  MAPS_INFO,GAME_MODES,
   type EmoteDef,
   type FriendEntry,
   type GameModeId,
@@ -71,8 +71,16 @@ export default function App() {
   const [profile, setProfile] = useState<PlayerProfileState>(readProfile);
   const [friends, setFriends] = useState<FriendEntry[]>(FRIENDS_SEED);
   const [squadMembers, setSquadMembers] = useState<FriendEntry[]>([]);
-  const [selectedMode, setSelectedMode] = useState<GameModeId>('br_ranked');
-  const [selectedMap, setSelectedMap] = useState<MapId>('ember_coast');
+  const [last]=useState(()=>{
+    try{
+      const [mode,map]=(localStorage.getItem('apex.route')||'').split('/') as [GameModeId,MapId];
+      if(GAME_MODES.some(m=>m.id===mode&&mode!=='custom')&&Object.hasOwn(MAPS_INFO,map)) return {mode,map};
+    }catch{}
+    return {mode:'br_ranked' as const,map:'suryagarh' as const};
+  });
+  const [selectedMode,setSelectedMode]=useState<GameModeId>(last.mode);
+  const [selectedMap,setSelectedMap]=useState<MapId>(last.map);
+  useEffect(()=>{try{localStorage.setItem('apex.route',selectedMode+'/'+selectedMap)}catch{}},[selectedMode,selectedMap]);
   const [brSquadMode, setBrSquadMode] = useState<BrSquadMode>('solo');
   const [activeModal, setActiveModal] = useState<ActiveLobbyModal>(null);
   const [settings, setSettings] = useState<SettingsState>(loadSavedSettings);
@@ -163,6 +171,7 @@ export default function App() {
       petId: profile.equippedPetId,
       squadMembers,
       graphicsPreset: settings.graphicsPreset,
+      resolutionScale:settings.resolutionScale,
     }, screen === 'title');
     lobbySceneRef.current = scene;
 
@@ -170,7 +179,7 @@ export default function App() {
       scene.dispose();
       lobbySceneRef.current = null;
     };
-  }, [inLobbyOrTitle, settings.graphicsPreset]);
+  }, [inLobbyOrTitle, settings.graphicsPreset,settings.resolutionScale]);
 
   useEffect(() => {
     lobbySceneRef.current?.setTitle(screen === 'title');
@@ -280,7 +289,7 @@ export default function App() {
       {/* Main Lobby Overlay + Modals */}
       {screen === 'lobby' && (
         <>
-          {activeModal==='online' && <NetworkPanel name={profile.name} settings={settings} close={()=>setActiveModal(null)}/>}
+          {activeModal==='online' && <NetworkPanel hero={profile.equippedCharacterId} outfit={profile.equippedOutfitId} name={profile.name} settings={settings} close={()=>setActiveModal(null)}/>}
           <LobbyHUD
             profile={profile}
             friends={friends}

@@ -170,9 +170,20 @@ function modelWeapon(weapon: WeaponDef, evoLevel: number = 7): THREE.Group {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.04), steelMat);
     rail.position.set(0.02, 0.068, 0);
     group.add(rail);
-    const holo = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.046), secondaryMat);
-    holo.position.set(0.02, 0.098, 0);
-    group.add(holo);
+    // Open reflex housing, recessed coated optic and two mounting screws.
+    const hood=new Surface(12);
+    for(const s of [-1,1]){
+      hood.pad(0x24292d,.02,.102,s*.026,.056,.051,.008);
+      hood.pad(0x3c4346,.02,.13,s*.02,.056,.019,.008,s*.05);
+      hood.oval(0x999281,.017,.083,s*.031,.006,.006,.003);
+      hood.oval(0x191a19,.017,.083,s*.034,.003,.003,.001);
+    }
+    hood.pad(0x24292d,.02,.139,0,.056,.007,.049);
+    hood.mesh(group,.65,.25);
+    const optic=new THREE.Mesh(new THREE.BoxGeometry(.003,.05,.044),
+      new THREE.MeshStandardMaterial({color:0x7ac9b8,transparent:true,opacity:.32,roughness:.12,depthWrite:false}));
+    optic.position.set(.02,.104,0);
+    group.add(optic);
   }
 
   // Raised rail teeth, vent cut-outs, grip ribs and a padded butt plate.
@@ -194,6 +205,14 @@ function modelWeapon(weapon: WeaponDef, evoLevel: number = 7): THREE.Group {
   fittings.pad(0x1c1b19, -.011, -.102, 0, .014, .065, .014, .23);
   fittings.pad(0x1e2223, bodyLen * .5 + barrelLen + .045, .015, 0, .066, .052, .053);
   for (let k = 0; k < 3; k++) fittings.pad(0x111213, bodyLen * .5 + barrelLen + .023 + k * .019, .015, 0, .01, .032, .055);
+  for(const side of [-1,1]){
+    for(const x of [-.16,-.112,.069,.127]){
+      fittings.oval(0x888379,x,.005,side*.039,.007,.007,.004);
+      fittings.pad(0x17191b,x,.005,side*.043,.007,.0015,.001,.65);
+    }
+    fittings.pad(0x494642,-.124,-.037,.041*side,.04,.009,.009,-.51);
+    for(let j=0;j<7;j++)fittings.pad(0x191b1d,-.123-j*.003,-.087-j*.014,side*.024,.055,.006,.008,-.17);
+  }
   fittings.mesh(group, .59, .44);
 
   // Skin accent

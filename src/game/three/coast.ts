@@ -11,11 +11,39 @@ export const coastSites = [
 ] as const;
 export const coastRadius=985;
 
-export function elevation(x:number,z:number) {
+export const sunSites:readonly (readonly [string,number,number])[]=[
+  ['Suryagarh City',-340,-310],
+  ['Royal Fort',530,-455],
+  ['Eastern Railway Junction',865,-123],
+  ['Coastal Fishing Village',-1080,344],
+  ['Industrial Township',355,306],
+  ['International Airstrip',-262,-860],
+  ['Mountain Observatory',285,-1005],
+  ['Riverside Market',240,190],
+  ['Old Clock Plaza',-238,142],
+  ['Container Harbor',1088,278],
+  ['Green Valley Farms',-430,455],
+  ['Desert Quarry',-704,-232],
+  ['Hilltop Research Center',710,-650],
+  ['Abandoned Hospital',-625,45],
+  ['Central Bus Terminal',260,-185],
+  ['Solar Power Station',-790,600],
+  ['Lakeside Resort',-220,938],
+  ['Underground Metro Depot',-190,-535],
+  ['Mango Orchard',480,650],
+  ['Riverside Bridge',680,490],
+  ['Old Textile Mill',-580,-625],
+  ['University Campus',-365,715],
+  ['Coastal Lighthouse',125,1152],
+  ['Mountain Dam',195,858],
+  ['Residential Township',765,130],
+];
+export function elevation(x:number,z:number,sun=false) {
+  const limit=sun?1196:931;
   const d = Math.hypot(x,z);
-  if (d < 145 || d>931) return 0;
-  let edge = Math.min(d-145,931-d,Math.abs(x)-6,Math.abs(z)-6);
-  for (const [,cx,cz] of coastSites) {
+  if (d < 145 || d>limit) return 0;
+  let edge = Math.min(d-145,limit-d,Math.abs(x)-6,Math.abs(z)-6);
+  for (const [,cx,cz] of sun?sunSites:coastSites) {
     const u=Math.abs(x-cx), v=Math.abs(z-cz);
     edge = Math.min(edge, Math.max(u,v)-64);
     if (x*cx>=0 && Math.abs(x)<Math.abs(cx)) edge=Math.min(edge, v-5);
@@ -26,7 +54,7 @@ export function elevation(x:number,z:number) {
 }
 
 export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:boolean,
-  place:(x:number,z:number,weapon:boolean)=>void) {
+  place:(x:number,z:number,weapon:boolean)=>void,sun=false) {
   const b=new Details();
   const wall=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number) => {
     b.box(x,base+h/2,z,w,h,d,tint);
@@ -58,23 +86,33 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
     if (stairs) for(let step=1;step<=16;step++) {
       wall(id+'-step',x+5.38,0,z+4.6-step*.43,1.55,step*3.45/16,.44,step%2?0x65777a:0x596365);
     }
+    if(sun){
+      wall(id+'-tank',x-2.9,3.45,z-2,1.65,1.6,1.65,0x223443);
+      for(let j=0;j<5;j++)b.box(x-2.9,3.62+j*.32,z-2,1.72,.06,1.72,trim);
+      for(let j=0;j<3;j++) b.box(x+j*1.04,3.69,z-2,1,.12,2,0x274660,-.11);
+      wall(id+'-bed',x+2.8,0,z+2.4,2.3,.54,1.35,0x5a3c29);
+      b.box(x+2.8,.58,z+2.4,2.26,.14,1.31,0xbda17e);
+      b.box(x+3.55,.7,z+2.4,.48,.15,.91,0xeee9dc);
+      b.box(x,2.99,z,.12,.47,.12,trim);
+      b.box(x,2.74,z,1.44,.06,.19,trim);
+    }
     place(x+2.2,z-1,true);
   };
   for(const [x,z] of [[-24,24],[-24,44],[24,24],[24,44],[-42,34],[42,34]]) house(x,z,x>0?0xd5ae78:0xd4cbb2,'cottage'+x+z,true);
   if(extended) {
     const asphalt=0x474d4e;
     for(const s of [-1,1]) {
-      b.box(0,.02,s*527,10,.035,826,asphalt);
-      b.box(s*527,.02,0,826,.035,10,asphalt);
-      for(let k=116;k<940;k+=8){
+      b.box(0,.02,s*(sun?657:527),10,.035,(sun?1086:826),asphalt);
+      b.box(s*(sun?657:527),.02,0,(sun?1086:826),.035,10,asphalt);
+      for(let k=116;k<(sun?1200:940);k+=8){
         b.box(0,.05,s*k,.14,.02,3,0xe7ce8d);
         b.box(s*k,.05,0,3,.02,.14,0xe7ce8d);
       }
     }
     const mastGeometry=new THREE.SphereGeometry(5,18,10);
     const mastPaint=new THREE.MeshStandardMaterial({color:0xe6dfc9,roughness:.6});
-    coastSites.forEach(([name,cx,cz],i)=>{
-      if (i===3 || i===7) return;
+    (sun?sunSites:coastSites).forEach(([name,cx,cz],i)=>{
+      if (!sun && (i===3 || i===7)) return;
       b.box(cx/2,.026,cz,Math.abs(cx),.04,7,asphalt);
       for(let x=10;x<Math.abs(cx);x+=9) b.box(Math.sign(cx)*x,.06,cz,3,.015,.12,0xd6d1b1);
       const tint=[0x968373,0x58767d,0xb3b6a3,0xcba274,0xa95f44][i%5];
@@ -90,7 +128,56 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         place(cx+s*8,cz-s*6,false);
         wall(name+'cover',cx+6*s,0,cz+10*s,5,1.26,.55,0x94897b);
       }
-      if ([0,5,13].includes(i)) {
+      if(sun){
+        const sign=new THREE.Group();sign.name=name;group.add(sign);
+        if(typeof document!=='undefined'){
+          const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;
+          const ctx=canvas.getContext('2d')!;
+          ctx.fillStyle='#143e38';ctx.fillRect(0,0,512,112);ctx.strokeStyle='#efdfb1';ctx.lineWidth=5;ctx.strokeRect(4,4,504,104);
+          ctx.fillStyle='#f9f4da';ctx.textAlign='center';ctx.font='bold 37px sans-serif';ctx.fillText(name,256,48,480);
+          ctx.font='32px sans-serif';ctx.fillText('सूर्यगढ़  •  '+String(i+1).padStart(2,'0'),256,91);
+          const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+          const board=new THREE.Mesh(new THREE.BoxGeometry(6,1.31,.12),new THREE.MeshStandardMaterial({map}));
+          board.position.set(cx,3.24,cz-7);sign.add(board);
+        }
+        for(const s of [-1,1])b.box(cx+s*2.7,1.45,cz-7,.1,2.9,.1,trim);
+        place(cx,cz-10,true);
+      }
+      if(sun && i===1){
+        for(const s of [-1,1]){
+          wall(name,cx+s*17,0,cz+37,26,8,3,0xad5a37);
+          wall(name,cx+s*29,0,cz+37,7,13,7,0x99462a);
+          for(let j=0;j<12;j++)wall(name,cx+s*(5+2*j),8,cz+37,1,1.4,3,0xd47c4a);
+        }
+        wall(name,cx,5,cz+37,8,5,3,0x964226);
+      }else if(sun && [2,17].includes(i)){
+        for(let j=-28;j<=28;j++)b.box(cx+j*2,.1,cz+44,.36,.2,3.6,0x6b5440);
+        for(const s of [-1,1])b.box(cx,.24,cz+44+s,116,.2,.15,trim);
+        wall(name,cx,0,cz+37,61,.43,7,0xbfb79e);
+        for(let j=-4;j<=4;j++)wall(name,cx+j*7,0,cz+36,.28,4,.28,trim);
+        wall(name,cx,4,cz+36,63,.29,8,0x277b86);
+      }else if(sun && [8,22].includes(i)){
+        for(let j=0;j<7;j++)wall(name,cx,j*3,cz+37,7-j*.6,3,7-j*.6,j%2?0xb34729:0xece5cd);
+        wall(name,cx,21,cz+37,5,.5,5,trim);
+        b.box(cx,23,cz+37,3,3,3,0xffd378);
+        b.box(cx,24.6,cz+37,4,.37,4,trim);
+      }else if(sun && [10,18].includes(i)){
+        for(let j=-5;j<=5;j++){
+          b.box(cx+j*8,.08,cz+42,7.5,.14,25,0x837035);
+          for(let k=0;k<4;k++){
+            const x=cx+j*8,z=cz+33+k*6;
+            if(i===10)b.box(x,.34,z,7,.56,3,0x91a14d);
+            else {wall(name,x,0,z,.52,4,.52,0x684831);b.box(x,4,z,4.7,3.3,4.6,0x527436);}
+          }
+        }
+      }else if(sun && [3,7,14,16].includes(i)){
+        for(let j=-4;j<=4;j++){
+          const x=cx+j*7,z=cz+36;
+          wall(name,x,0,z,5,1,1.1,0x785033);
+          for(const s of [-1,1])wall(name,x+s*2.32,0,z+2,.12,3,.12,trim);
+          for(let k=-4;k<=4;k++)b.box(x+k*.6,3,z+1,.6,.15,5,k%2?0xe8c68b:rust);
+        }
+      }else if ((sun?[0,4,13,20,21,24]:[0,5,13]).includes(i)) {
         for(let k=0;k<4;k++) {
           const h=i===0?13+k*3:7;
           const x=cx-36+k*22,z=cz+44;
@@ -98,15 +185,15 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
           for(let y=2;y<h;y+=3) for(let s of [-1,1]) b.box(x,y,z+s*5.51,12,1.4,.1,0x293f4a);
           b.box(x,h+.27,z,14.5,.61,11.6,trim);
         }
-      } else if (i===2) {
+      } else if (i===(sun?5:2)) {
         b.box(cx,.06,cz+45,122,.08,19,asphalt);
         for(let j=-6;j<=6;j++) b.box(cx+j*9,.11,cz+45,5,.04,.35,0xf4eddc);
-      } else if ([4,9,14].includes(i)) {
+      } else if ((sun?[6,12]:[4,9,14]).includes(i)) {
         wall(name,cx,0,cz+35,6,13,6,trim);
         const dome=new THREE.Mesh(mastGeometry,mastPaint);
         dome.position.set(cx,14,cz+35);
         group.add(dome);
-      } else if(i===12) {
+      } else if(i===(sun?15:12)) {
         for(let row=0; row<3;row++) for(let k=-5;k<6;k++) {
           const x=cx+k*8,z=cz+34+row*6;
           wall(name,x,0,z,6,1.14,3,0x234153);
@@ -122,11 +209,12 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
     let seed=381;
     const random=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
     const t=new THREE.Object3D();
-    for(let x=-1000;x<1000;x+=250) for(let z=-1000;z<1000;z+=250) {
+    const edge=sun?1250:1000;
+    for(let x=-edge;x<edge;x+=250) for(let z=-edge;z<edge;z+=250) {
       const canopy=new THREE.InstancedMesh(leaves,foliage,96), bark=new THREE.InstancedMesh(trunk,foliage,96);
       let count=0;
       for(let i=0;i<96;i++) {
-        const u=x+random()*250,v=z+random()*250,h=elevation(u,v);
+        const u=x+random()*250,v=z+random()*250,h=elevation(u,v,sun);
         if(h<.12)continue;
         const scale=.8+random()*.9;
         t.position.set(u,h+1.8*scale,v);

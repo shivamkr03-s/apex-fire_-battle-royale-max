@@ -125,6 +125,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
                 {['Recruit','Regular','Veteran','Elite'].map((level,i)=><option key={level} value={i}>{level}</option>)}
               </select>
             </label>
+<label>Render resolution
+<select className="block w-full mt-1 bg-slate-800 p-2" value={settings.resolutionScale??0} onChange={e=>onChange({...settings,resolutionScale:+e.target.value})}>
+{[0,.5,.67,.75,.85,1,1.25].map(n=><option key={n} value={n}>{n?n*100+'%':'Preset'}</option>)}</select></label>
+
             <label>Match frame limit
               <select className="block w-full mt-1 bg-slate-800 p-2" value={settings.frameLimit??0}
                 onChange={e=>onChange({...settings,frameLimit:+e.target.value})}>

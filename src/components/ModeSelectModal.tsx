@@ -1,3 +1,4 @@
+import {MapViewer} from './MapViewer';
 import React, { useEffect, useState } from 'react';
 import { Crosshair, MapPin, Plus, Users, X } from 'lucide-react';
 import { GAME_MODES, MAPS_INFO, type GameModeId, type MapId } from '../game/catalog';
@@ -18,6 +19,7 @@ export const ModeSelectModal: React.FC<ModeSelectModalProps> = ({
   onClose,
   onLaunchCustomRoom,
 }) => {
+  const [images,setImages]=useState(new Map<MapId,string>());
   const offline = location.protocol==='file:' || window.__apexOffline;
   return (
     <div className="fixed inset-4 md:inset-10 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl max-w-5xl mx-auto">
@@ -66,7 +68,7 @@ export const ModeSelectModal: React.FC<ModeSelectModalProps> = ({
 
           <div className="text-xs font-mono text-slate-400 uppercase mt-2">ARENA / ISLAND MAPS</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {(Object.keys(MAPS_INFO) as MapId[]).filter(id=>(selectedMode.startsWith('br_') || selectedMode==='training') === (id==='ember_coast'||id==='emerald_island')).map((mid) => {
+            {(Object.keys(MAPS_INFO) as MapId[]).filter(id=>(selectedMode.startsWith('br_') || selectedMode==='training') === (id==='suryagarh'||id==='ember_coast'||id==='emerald_island')).map((mid) => {
               const info = MAPS_INFO[mid];
               const active = mid === selectedMap;
               return (
@@ -78,6 +80,7 @@ export const ModeSelectModal: React.FC<ModeSelectModalProps> = ({
                     active ? 'bg-cyan-500/15 border-cyan-400' : 'bg-slate-900 hover:bg-slate-800 border-slate-800'
                   }`}
                 >
+                  {images.get(mid)&&<img className="w-full h-24 object-cover mb-2" alt={info.name} src={images.get(mid)}/>}
                   <div className="flex items-center gap-1.5 text-xs font-mono text-cyan-300">
                     <MapPin className="w-3.5 h-3.5" /> {info.region}
                   </div>
@@ -90,6 +93,7 @@ export const ModeSelectModal: React.FC<ModeSelectModalProps> = ({
         </div>
 
         <div className="lg:col-span-5 self-start bg-slate-900 p-5 border-l-2 border-cyan-400">
+          <MapViewer key={selectedMap} id={selectedMap} update={setImages}/>
           {offline ? <>
             <h2 className="font-bold text-amber-300">OFFLINE PLAY</h2>
             <p className="text-sm my-4">Play solo or lead a bot squad. To try weapons and vehicles without affecting your stats, choose Training Ground.</p>

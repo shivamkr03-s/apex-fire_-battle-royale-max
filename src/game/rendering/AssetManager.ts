@@ -25,7 +25,9 @@ class AssetManager {
           disposeTree(scene);
           throw new Error('Missing operator skeleton');
         }
-        scene.animations = animations;
+        // The live solver supplies the primary pose using actual speed, sight and terrain.
+        scene.animations = animations.map(clip=>new THREE.AnimationClip(clip.name,clip.duration,
+          clip.tracks.filter(track=>!/^(hips|torso|head|(left|right)(Arm|Forearm|Leg|Shin|Ankle))\./.test(track.name))));
         scene.traverse(o => {
           if (o instanceof THREE.SkinnedMesh && o.material.name === 'fabric' && !o.material.map) {
             o.material.map = o.material.bumpMap = o.material.roughnessMap = weave;

@@ -41,6 +41,35 @@ function joint(parent: THREE.Object3D, name: string, x: number, y: number, z = 0
   return part;
 }
 
+// Continuous section loft with local displacements in metres.
+function sculpt(head:THREE.Group, tone:string, detailed:boolean){
+  const rows=[[-44,23,32,54],[-36,42,47,44],[-15,62,72,23],[9,71,83,13],[39,82,94,5],[65,84,98,0],[106,83,98,-4],[141,73,87,-8],[162,51,66,-9],[174,1,1,-9]];
+  const n=detailed?112:40,m=detailed?92:28;
+  const pos:number[]=[],colors:number[]=[],uv:number[]=[],idx:number[]=[];
+  const base=new THREE.Color(tone),lip=new THREE.Color(0x8d453f);
+  for(let j=0;j<=m;j++){
+    const y=-44+218*j/m;
+    let k=1;while(rows[k][0]<y)k++;
+    const a=rows[k-1],b=rows[k],sample=(i:number)=>THREE.MathUtils.lerp(a[i],b[i],(y-a[0])/(b[0]-a[0]));
+    for(let i=0;i<=n;i++){
+      const angle=(i/n-.5)*Math.PI*2,x=sample(1)*Math.sin(angle),u=Math.abs(x),f=Math.max(0,Math.cos(angle));
+      const bump=(cx:number,cy:number,w:number,h:number)=>Math.exp(-(((u-cx)/w)**2+((y-cy)/h)**2))*f;
+      const socket=bump(33,61,23,12),mouth=bump(0,1,23,5),nostril=bump(8,22,3,2);
+      const z=sample(3)+sample(2)*Math.cos(angle)+9*bump(39,38,24,15)-7*socket+7*bump(32,77,25,9)
+        +14*bump(0,48,10,26)+23*bump(0,30,12,10)+9*bump(12,26,7,6)-4*nostril
+        +6*mouth-2*bump(0,1,23,1.4)+7*bump(0,-25,22,11)-3*bump(48,12,16,12);
+      pos.push(x/1000,y/1000,z/1000);uv.push(i/n,j/m);
+      const c=base.clone().lerp(lip,mouth*.86).multiplyScalar(1-.39*socket-.85*nostril-.64*bump(0,1,22,1.1)-.21*bump(36,-17,35,22));
+      colors.push(c.r,c.g,c.b);
+      const q=j*(n+1)+i;if(i&&j)idx.push(q-n-2,q-n-1,q,q-n-2,q,q-1);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setIndex(idx);
+  for(const [key,arr,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]] as const)g.setAttribute(key,new THREE.Float32BufferAttribute(arr,size));
+  g.computeVertexNormals();
+  head.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({name:'complexion',vertexColors:true,roughness:.63})));
+}
 function headGear(head: THREE.Group, hero: CharacterHero, colors: OutfitBundle['colors'], detailed: boolean) {
   const face = new Surface(detailed ? 24 : 10), metal = new Surface(detailed ? 16 : 8);
   const skin = hero.skinTone, hair = muted(colors.head?.style === 'hair_only' ? colors.head.primary : hero.hairColor, 0.32);
@@ -49,20 +78,18 @@ function headGear(head: THREE.Group, hero: CharacterHero, colors: OutfitBundle['
   const trim = muted(colors.head?.accent ?? colors.top.accent, 0.24);
   const shell = muted(colors.head?.primary ?? colors.top.primary);
   const mask = colors.mask;
-  face.profile(skin, [[-.044, .029, .032, .054], [-.03, .057, .063, .028], [.02, .081, .09, .01], [.065, .086, .099], [.118, .082, .095, -.006], [.157, .061, .071, -.009], [.17, .025, .04]]);
-  face.profile(skin, [[.021, .018, .014, .104], [.034, .013, .022, .102], [.08, .009, .008, .092]]);
-  face.oval(0x8a5346, 0, .003, .096, .026, .004, .004);
+  sculpt(head,skin,detailed);
   for (const s of [-1, 1]) {
     face.oval(skin, s * .083, .045, 0, .014, .031, .017);
-    face.oval(0x493532, s * .034, .061, .09, .021, .008, .006, s * .1);
-    face.oval(0xf2dfc6, s * .034, .061, .094, .016, .005, .003);
-    if (detailed) {
-      face.oval(0x472e25,s*.034,.066,.097,.018,.0018,.002,s*.08);
-      face.oval(0x110e0d,s*.033,.061,.099,.003,.003,.001);
-      face.oval(0xe4e9df,s*.034,.063,.1,.0014,.0014,.0006);
-    }
-    face.oval(hero.eyeColor, s * .033, .061, .097, .005, .005, .002);
-    face.oval(rubber, s * .035, .076, .094, .026, .005, .006, s * .21);
+    const eye=joint(head,s===1?'leftEye':'rightEye',s*.033,.061,.086);
+    const iris=new Surface(detailed?18:8);
+    iris.oval(0xe0cebb,0,0,0,.015,.005,.005);
+    iris.oval(hero.eyeColor,0,0,.004,.005,.005,.002);
+    iris.oval(0x120d09,0,0,.006,.0026,.0026,.001);
+    iris.oval(0xffffff,.001,.002,.007,.001,.001,.0004);
+    iris.mesh(eye);
+    face.oval(hair,s*.032,.076,.096,.022,.0035,.004,s*.18);
+    face.oval(0x472e25,s*.033,.066,.09,.016,.0016,.002,s*.08);
   }
 
   if (oni) face.oval(rubber, 0, .029, -.045, .095, .094, .07);
@@ -93,9 +120,10 @@ function headGear(head: THREE.Group, hero: CharacterHero, colors: OutfitBundle['
       }
     }
   } else {
-    face.oval(hair, 0, .123, -.024, .097, .07, .114);
-    for (let j = -6; j <= 6; j++) {
-      face.oval(hair, j * .012, .143 - .022 * Math.abs(j / 6), .027, .019, .058, .084, hero.hairStyle === 'spiky' ? j * -.09 : -.44);
+    face.oval(hair,0,.115,-.032,.089,.069,.097);
+    for(let j=-8;j<=8;j++){
+      const x=j*.009,t=Math.sqrt(1-(j/9)**2);
+      face.profile(hair.clone().multiplyScalar(1+(j%3)*.08),[[.094,.009,.013,.074*t,x],[.124,.015,.03,.059*t,x],[.135+.045*t,.015,.055,.019,x+.012],[.15+.043*t,.003,.011,-.042,x+.021]]);
     }
     if (hero.hairStyle === 'bun') face.oval(hair, 0, .154, -.114, .059, .061, .058);
     if (hero.hairStyle === 'ponytail') face.oval(hair, 0, .034, -.121, .043, .143, .043);
@@ -212,7 +240,8 @@ function outfitGeometry(hips: THREE.Group, hero: CharacterHero, outfit: OutfitBu
   }
   cloth(vest, torso);
   hardware.mesh(torso, .6, .39);
-  headGear(joint(torso, 'head', 0, .551, .022), hero, c, detailed);
+  const neck=joint(torso,'neck',0,.46,.01);
+  headGear(joint(neck, 'head', 0, .091, .012), hero, c, detailed);
 
   for (const s of [-1, 1]) {
     const side = s === 1 ? 'left' : 'right';
@@ -239,9 +268,18 @@ function outfitGeometry(hips: THREE.Group, hero: CharacterHero, outfit: OutfitBu
     cuff.pad(rubber, s * .046, -.161, 0, .037, .146, .103);
     cuff.pad(panel, s * .064, -.147, 0, .021, .108, .085);
     cuff.pad(webbing, 0, -.236, 0, .111, .047, .102);
-    cuff.oval(rubber, 0, -.299, 0, .05, .072, .055);
-    for (let i = 0; i < 4; i++) cuff.pad(webbing, 0, -.292 - i * .017, .039, .074, .015, .026);
-    cuff.oval(rubber, -s * .039, -.295, .031, .021, .045, .021, s * .48);
+    const hand=joint(forearm,side+'Hand',0,-.254);
+    const palm=new Surface(n);
+    palm.oval(rubber,0,-.04,0,.043,.055,.029);
+    palm.oval(webbing,-s*.036,-.047,.022,.016,.039,.017,s*.52);
+    palm.mesh(hand);
+    for(let i=0;i<4;i++){
+      const finger=joint(hand,side+'Grip'+i,s*(i-1.5)*.019,-.072,.004);
+      const tip=new Surface(8);
+      tip.oval(webbing,0,-.014,.009,.010,.024-i*.001,.013);
+      tip.oval(rubber,0,-.026,.025,.01,.012,.021);
+      tip.mesh(finger);
+    }
     if (detailed) {
       for (let i = 0; i < 4; i++) {
         const y = -.288 - i * .017;

@@ -1,12 +1,12 @@
 import { intercept } from '../physics/space';
 import { resolveCircleObstacleCollision,type ObstacleBox } from '../rules';
-import { WEAPONS } from '../catalog';
+import { WEAPONS, CHARACTERS, OUTFIT_BUNDLES } from '../catalog';
 export const tick=1/25;
 export const mapId='mill_yard';
 export const loadout=[WEAPONS[0], WEAPONS.find(w=>w.id==='m500_seahorse')!];
 export type Team='Amber'|'Cyan';
 export type Commands={forward:number; side:number; yaw:number; pitch:number; fire:boolean; sprint:boolean; crouch:boolean; jump:boolean; slot:number; reload:boolean; aim:boolean; heal:boolean; seq:number};
-export type Unit={id:string;name:string;team:Team;x:number;y:number;z:number;yaw:number;pitch:number;hp:number;ammo:number[];reserve:number[];reload:number;slot:number;vy:number;shots:number;kills:number;damage:number;meds:number;healing:number;seq:number;crouch:boolean;aim:boolean};
+export type Unit={hero?:string;outfit?:string;id:string;name:string;team:Team;x:number;y:number;z:number;yaw:number;pitch:number;hp:number;ammo:number[];reserve:number[];reload:number;slot:number;vy:number;shots:number;kills:number;damage:number;meds:number;healing:number;seq:number;crouch:boolean;aim:boolean};
 export type Snapshot={type:'state';code:string;host:string;players:Unit[];phase:'waiting'|'playing'|'finished';winner?:Team;remaining:number;score:Record<Team,number>;round:number;countdown:number};
 export const idleInput=(yaw=0):Commands=>({forward:0,side:0,yaw,pitch:0,fire:false,sprint:false,crouch:false,jump:false,reload:false,aim:false,heal:false,slot:0,seq:0});
 export function validateInput(raw:Partial<Commands>) {
@@ -44,15 +44,15 @@ export class Arena {
   constructor(code:string,host:string,private boxes:ObstacleBox[]) {
     this.state={type:'state',code,host,phase:'waiting',players:[],remaining:100,score:{Amber:0,Cyan:0},round:1,countdown:0};
   }
-  join(id:string,name:string) {
+  join(id:string,name:string,hero?:string,outfit?:string) {
     const {players,phase}=this.state;
     if(phase!=='waiting'||players.length>=8||players.some(p=>p.id===id))return false;
-    players.push(spawn(id,name,players.length));
+    players.push({...spawn(id,name,players.length),hero:CHARACTERS.find(h=>h.id===hero)?.id,outfit:OUTFIT_BUNDLES.find(o=>o.id===outfit)?.id});
     return true;
   }
   start(id:string) {
     if(this.state.host!==id || this.state.players.length<2 || this.state.phase!=='waiting')return false;
-    this.state.players=this.state.players.map((p,i)=>spawn(p.id,p.name,i));
+    this.state.players=this.state.players.map((p,i)=>({...spawn(p.id,p.name,i),hero:p.hero,outfit:p.outfit}));
     this.state.phase='playing';
     this.state.countdown=2;
     return true;
@@ -134,7 +134,7 @@ export class Arena {
       if(++s.score[win]>=2){s.winner=win;s.phase='finished';return;}
       s.round++;s.countdown=3;s.remaining=100;
       this.history=[];this.cooldown.clear();this.input.clear();
-      s.players=s.players.map((p,i)=>({...spawn(p.id,p.name,i),kills:p.kills,damage:p.damage,shots:p.shots,seq:p.seq}));
+      s.players=s.players.map((p,i)=>({...spawn(p.id,p.name,i),hero:p.hero,outfit:p.outfit,kills:p.kills,damage:p.damage,shots:p.shots,seq:p.seq}));
     }
   }
 }

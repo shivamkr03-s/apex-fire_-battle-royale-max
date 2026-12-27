@@ -20,7 +20,7 @@ export function detectSoftwareGl(): boolean {
 
 export function createConfiguredRenderer(
   container: HTMLElement,
-  preset: GraphicsPreset = 'high',
+  preset: GraphicsPreset = 'high', scale=0,
 ): { renderer: THREE.WebGLRenderer; isSoftwareGl: boolean } {
   const isSoftwareGl = detectSoftwareGl();
   const useAA = !isSoftwareGl && preset !== 'low';
@@ -33,7 +33,8 @@ export function createConfiguredRenderer(
   renderer.toneMappingExposure = 1.02;
 
   const maxPr = preset === 'low' ? 1 : preset === 'medium' ? 1.25 : preset === 'high' ? 1.6 : 2;
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxPr));
+  const native=window.devicePixelRatio||1;
+  renderer.setPixelRatio(scale>0?Math.min(3,native*scale):isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxPr));
   renderer.setSize(container.clientWidth || 1280, container.clientHeight || 720);
 
   renderer.shadowMap.enabled = !isSoftwareGl && preset !== 'low';

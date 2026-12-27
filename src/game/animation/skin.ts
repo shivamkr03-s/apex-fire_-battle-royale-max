@@ -20,7 +20,7 @@ export function bindOperator(source: THREE.Group) {
       }
       const geo = part.geometry as THREE.BufferGeometry;
       const mat = part.material as THREE.MeshStandardMaterial;
-      const key = mat.map ? 'fabric' : mat.metalness > .4 ? 'hardware' : 'leather';
+      const key = mat.name==='complexion'?'complexion':mat.map ? 'fabric' : mat.metalness > .4 ? 'hardware' : 'leather';
       if (!batches.has(key)) {
         mat.name = key;
         batches.set(key, { material: mat, geometry: [] });

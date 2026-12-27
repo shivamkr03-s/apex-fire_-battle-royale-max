@@ -1,3 +1,5 @@
+import {buildDropPlane} from './vehicleBuilder';
+import {Details} from './landscape';
 import { loadOperator } from './operator';
 import { disposeTree } from '../animation/skin';
 import * as THREE from 'three';
@@ -21,6 +23,7 @@ export interface LobbyDisplayState {
   petId: string;
   squadMembers: FriendEntry[];
   graphicsPreset: GraphicsPreset;
+  resolutionScale?:number;
 }
 
 export class LobbyScene {
@@ -43,6 +46,11 @@ export class LobbyScene {
 
   private activeEmote: EmoteDef['animType'] | null = null;
   private emoteTimer = 0;
+  private aircraft=buildDropPlane();
+  inspect(front:number,zoom:number){
+    this.userYaw=front;
+    this.zoomGoal=zoom;
+  }
   private userYaw = -0.24;
   private isDragging = false;
   private lastX = 0;
@@ -63,7 +71,7 @@ export class LobbyScene {
     this.title = title;
     this.framing = title ? 1 : 0;
     this.container = container;
-    const { renderer, isSoftwareGl } = createConfiguredRenderer(container, initial.graphicsPreset);
+    const { renderer, isSoftwareGl } = createConfiguredRenderer(container, initial.graphicsPreset,initial.resolutionScale);
     this.renderer = renderer;
     this.isSoftwareGl = isSoftwareGl;
 
@@ -120,6 +128,29 @@ export class LobbyScene {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
+    const apron=new Details();
+    apron.box(0,-.08,-11,56,.15,34,0x545755);
+    for(let j=-7;j<=7;j++){
+      apron.box(j*3,.001,-11,.016,.001,34,0x282b2d);
+      apron.box(0,.002,j*3-15,56,.002,.022,0x282b2d);
+      apron.box(j*2,.01,-4,1.35,.012,.12,0xe1b44b);
+      for(const s of [-1,1]){
+        apron.box(s*7,2,j*2-12,.33,4,.33,0x34404b);
+        apron.box(s*7,3.8,j*2-12,.36,.11,.41,0xffb653);
+      }
+    }
+    for(const s of [-1,1]){
+      apron.box(s*2,.012,-5,.072,.014,17,0xc6ba90);
+      for(let i=0;i<3;i++){
+        const x=s*(3.5+i*1.32),z=-4.8-i*.64;
+        apron.box(x,.54,z,1.21,1.08,1.2,0x454d38);
+        for(const k of [-1,1])apron.box(x+.38*k,.55,z,.093,1.14,1.22,0x212726);
+      }
+    }
+    apron.build(this.scene);
+    this.aircraft.group.position.set(-3,2.6,-19);
+    this.aircraft.group.rotation.y=.59;
+    this.scene.add(this.aircraft.group);
     const dustGeo = new THREE.BufferGeometry();
     const xyz = Array.from({ length: 120 }, () => [
       Math.random() * 8 - 4, Math.random() * 3, Math.random() * 4 - 3,
@@ -135,6 +166,7 @@ export class LobbyScene {
 
     // Drag to rotate the hero.
     const dom = renderer.domElement;
+    dom.style.touchAction='none';
     dom.addEventListener('wheel', this.onZoom);
     dom.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
@@ -243,6 +275,7 @@ export class LobbyScene {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
     const time = now * 0.001;
+    for(const p of this.aircraft.propellers)p.rotation.z=time*13;
 
     if (this.emoteTimer > 0) {
       this.emoteTimer -= dt;

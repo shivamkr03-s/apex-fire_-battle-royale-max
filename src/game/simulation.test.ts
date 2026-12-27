@@ -40,6 +40,7 @@ test('GLB skins load with bound skeletons, clips and independently poseable limb
     const bytes=readFileSync('public/assets/characters/phantom-'+quality+'.glb');
     const {scene,animations}=await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer,'');
     assert.equal(animations.length,6);
+    for(const clip of animations)assert.ok(clip.tracks.filter(t=>t.name.endsWith('.quaternion')).length>=24);
     const body=copyOperator(scene);
     assert.ok(body.getObjectByName('leftForearm'));
     assert.ok(body.getObjectByName('headWorldAnchor'));
@@ -50,10 +51,10 @@ test('GLB skins load with bound skeletons, clips and independently poseable limb
   }
 });
 test('consecutive 50-participant matches reach landing, elimination and exactly one result',()=>{
-  for(const mapId of ['emerald_island','ember_coast'] as const){
+  for(const mapId of ['emerald_island','ember_coast','suryagarh'] as const){
     let hud!:CombatHudSnapshot, results=0;
     const start=performance.now();
-    const game=new CombatEngine(null,{mode:'br_ranked',mapId,playerName:'Test',characterId:'phantom',outfitId:'golden_oni',
+    const game=new CombatEngine(null,{mode:'br_ranked',mapId,playerName:'Test',characterId:'phantom',outfitId:mapId==='suryagarh'?'coast_ranger':'golden_oni',
       primaryWeaponId:'m4a1_draco',evoLevel:1,graphicsPreset:'low',sensitivity:1,sfxVolume:0,
       onHudUpdate:s=>hud=s,onMatchFinished:()=>results++});
     const ready=performance.now();
@@ -65,7 +66,7 @@ test('consecutive 50-participant matches reach landing, elimination and exactly 
     assert.equal(hud.phase,'freefall');
     game.deployParachute();
     game.setTouchMove(0,-1);
-    game.advanceSimulation(60*(mapId==='ember_coast'?16:5));
+    game.advanceSimulation(60*(mapId==='emerald_island'?5:19));
     assert.ok(['active','match_end'].includes(hud.phase));
     game.setTouchMove(0,0);
     game.setTouchFire(true);
@@ -88,6 +89,15 @@ test('training replenishes the player after 2.5 seconds of game time and remains
     onHudUpdate:s=>hud=s,onMatchFinished:()=>assert.fail('training should stay active')});
   try {
     const player=game['player'];
+    const walls=player.glooWalls;
+    player.position.set(0,0,56);player.yaw=0;
+    game.triggerGlooWall();game.triggerGlooWall();
+    assert.equal(player.glooWalls,walls-1,'overlapping cover should be rejected without spending a second charge');
+    game.switchWeaponSlot(1);game.advanceSimulation(2);
+    assert.equal(player.activeSlot,1);
+    assert.ok(player.rig.torso.getObjectByName('slungPrimary'));
+    game.switchWeaponSlot(0);game.advanceSimulation(2);
+    assert.equal(player.rig.torso.getObjectByName('slungPrimary'),undefined);
     game['applyDamage'](null,player,500,false,'test',player.position);
     game.advanceSimulation(145);
     assert.equal(hud.hp,0);

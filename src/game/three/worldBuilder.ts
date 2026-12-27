@@ -1,4 +1,4 @@
-import { addCoast, coastRadius, elevation, coastSites } from './coast';
+import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
 import { addPalmTree, dressMap, tile } from './landscape';
 import * as THREE from 'three';
 import type { MapId } from '../catalog';
@@ -333,8 +333,9 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   }
 
   // EMERALD ATOLL — Full 50-Player Battle Royale Island (POIs, Vaultable Cover, Vehicles, Rarity Loot, Safe Zone)
-  const extended = mapId === 'ember_coast';
-  const islandRadius = extended ? coastRadius : 134;
+  const sun=mapId==='suryagarh';
+  const extended = sun || mapId === 'ember_coast';
+  const islandRadius = sun?1250:extended ? coastRadius : 134;
   const islandBase = new THREE.Mesh(new THREE.RingGeometry(0, islandRadius, extended ? 512 : 128, extended ? 250 : 48).rotateX(-Math.PI / 2), grassMat);
   // Vary the dry and green patches at a larger scale than the grass tile.
   const ground = islandBase.geometry;
@@ -342,7 +343,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   const colors = [];
   for (let i = 0; i < field.count; i++) {
     const x = field.getX(i), z = field.getZ(i);
-    if (extended) field.setY(i,elevation(x,z));
+    if (extended) field.setY(i,elevation(x,z,sun));
     const moisture = .5 + .24 * Math.sin(x * .13 + z * .23) + .15 * Math.cos(z * .38 - x * .3) + .11 * Math.sin(x * .67 + z * .25);
     const shoulder = 1 - THREE.MathUtils.smoothstep(Math.min(Math.abs(x), Math.abs(z)), 5, 9);
     const c = new THREE.Color(0xc59754).lerp(new THREE.Color(0xd6e7bc), moisture * (1 - shoulder));
@@ -514,9 +515,9 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
     const weaponId=rifles[cache++%rifles.length];
     lootDefs.push(gun?{x,z,kind:'weapon',rarity:'epic',label:weaponId.replaceAll('_',' '),weaponId}:
       {x,z,kind:cache%3===0?'armor':'medkit',rarity:'rare',label:cache%3===0?'Armor':'Medkit'});
-  });
-  if(extended) coastSites.forEach(([,x,z],i)=>{
-    if (i===3 || i===7) return;
+  },sun);
+  if(extended) (sun?sunSites:coastSites).forEach(([,x,z],i)=>{
+    if (!sun && (i===3 || i===7)) return;
     const type=i%2?'jeep':'moto';
     const v=buildVehicleMesh(type);
     const position=new THREE.Vector3(x+9,0,z+3);
@@ -557,11 +558,11 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
     ],
     lootSpots,
     vehicles,
-    arenaRadius: extended ? 982 : 126,
-    safeZoneMaxRadius: extended ? 975 : 120,
+    arenaRadius: extended ? islandRadius-3 : 126,
+    safeZoneMaxRadius: extended ? islandRadius-10 : 120,
     skyColor: 0x38bdf8,
     fogColor: 0xbae6fd,
-    groundHeightAt: extended ? elevation : () => 0,
+    groundHeightAt: extended ? (x,z)=>elevation(x,z,sun) : () => 0,
     animatedParts,
   };
 }

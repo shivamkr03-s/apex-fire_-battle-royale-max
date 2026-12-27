@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+const clamp=(v,a=0,b=255)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>t*t*(3-2*t);
+const hash=(x,y,s=0)=>{let h=Math.imul(x+1657,0x9e3779b1)^Math.imul(y+3719,0x85ebca6b)^Math.imul(s+99,0xc2b2ae35);h=Math.imul(h^(h>>>16),0x45d9f3b);return (h>>>0)/4294967295};
+function noise(x,y,seed=0){const a=Math.floor(x),b=Math.floor(y),u=smooth(x-a),v=smooth(y-b);return lerp(lerp(hash(a,b,seed),hash(a+1,b,seed),u),lerp(hash(a,b+1,seed),hash(a+1,b+1,seed),u),v)}
+function fb(x,y,s){return .54*noise(x,y,s)+.27*noise(x*2.14,y*2.14,s+7)+.13*noise(x*4.43,y*4.43,s+31)+.06*noise(x*9.03,y*9.03,s+59)}
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?(0xedb88320^(c>>>1)):c>>>1;return c>>>0});
+const crc=buf=>{let c=0xffffffff;for(const b of buf)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0};
+function chunk(name,data){let n=Buffer.from(name),len=Buffer.alloc(4),c=Buffer.alloc(4);len.writeUInt32BE(data.length);c.writeUInt32BE(crc(Buffer.concat([n,data])));return Buffer.concat([len,n,data,c])}
+function png(file,w,h,col){const data=Buffer.alloc(h*(1+w*3));for(let y=0;y<h;y++)for(let x=0;x<w;x++){let p=y*(w*3+1)+1+x*3;const rgb=col(x,y);for(let c=0;c<3;c++)data[p+c]=Math.round(clamp(rgb[c]))};let ih=Buffer.alloc(13);ih.writeUInt32BE(w,0);ih.writeUInt32BE(h,4);ih[8]=8;ih[9]=2;fs.writeFileSync(file,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',zlib.deflateSync(data,{level:9})),chunk('IEND',Buffer.alloc(0))]))}
+const palette=[[166,122,78],[53,60,64],[75,111,49],[122,117,102]];
+png('public/terrain.png',1024,1024,(x,y)=>{let tx=x%512,ty=y%512,i=Math.floor(x/512)+2*Math.floor(y/512), coarse=fb(tx/75,ty/75,i),fine=hash(tx,ty,21+i),micro=fb(tx/11,ty/11,88+i),d=(coarse-.5)*54+(fine-.5)*17+(micro-.5)*28; if(i===0){d+=Math.sin(ty/16+noise(tx/50,ty/50)*4)*8;const seam=Math.min((tx+Math.floor(ty/95)%2*48)%96,96-(tx+Math.floor(ty/95)%2*48)%96,ty%95,95-ty%95);if(seam<2.3)d-=38;} if(i===1 && fine>.97)d+=30;if(i===2){d+=(fine>.94?25:0);d-=Math.max(0,noise(tx/12,ty/18)-.60)*50;}if(i===3){let yy=ty%46,xx=(tx+Math.floor(ty/46)%2*29)%58;let edge=Math.min(xx,58-xx,yy,46-yy);d+=edge<3?-44:Math.sin(xx/58*Math.PI)*Math.sin(yy/46*Math.PI)*13;}return palette[i].map((v,k)=> v+d*(i===2 ? [1,.9,.7][k]:1))});
+png('public/oasis.png',1536,864,(x,y)=>{let u=x/1535,v=y/863;let t=clamp(v/.69,0,1);let c=[lerp(19,216,t),lerp(43,129,t),lerp(73,76,t)];let sun=Math.exp(-((u-.79)**2*36+(v-.51)**2*65));c=c.map((q,k)=>q+sun*[75,56,21][k]);let cloud=fb(u*9,v*32,201);let cMix=clamp((cloud-.48)*2.5,0,.42)*Math.pow(Math.sin(Math.PI*clamp(v/.7,0,1)),.5);c=c.map((q,k)=>lerp(q,[177,153,139][k],cMix));let d=Math.hypot((u-.79)*1.77,v-.51);if(d<.034)c=[255,222,156];const ridge1=.64-.055*fb(u*14,5,501)-.045*Math.sin(u*13),ridge2=.71-.10*fb(u*7,8,602);if(v>ridge1)c=[55,62,73].map((q,k)=>lerp(q,c[k],.20));if(v>ridge2)c=[30,42,48].map((q,k)=>q+noise(u*60,v*30,99)*7);if(v>.79){const wave=(noise(u*85,v*70,65)-.5)*17+Math.sin(v*200+u*26)*3;c=[19+wave,37+wave,43+wave];}return c});
+console.log('Created original 1024x1024 four-surface terrain atlas and 1536x864 dusk backdrop.');

@@ -1,3 +1,4 @@
+import { disposeTree } from '../animation/skin';
 import { Motion } from '../animation/Motion';
 import { createBody } from './operator';
 import { Surface } from './modeling';
@@ -97,6 +98,7 @@ export function buildHumanRig(
 
 export function attachWeaponToRig(rig: HumanRig, weapon: WeaponDef | null, evoLevel: number = 7): void {
   if (rig.weaponMount.children.length) rig.motion.draw = 1;
+  disposeTree(rig.weaponMount);
   while (rig.weaponMount.children.length > 0) {
     rig.weaponMount.remove(rig.weaponMount.children[0]);
   }

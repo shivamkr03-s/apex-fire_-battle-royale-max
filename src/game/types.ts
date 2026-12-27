@@ -95,6 +95,7 @@ export interface SettingsState {
   opacity?:number;
   bindings?:Record<string,string>;
   frameLimit?:number;
+  resolutionScale?:number;
   autoFire: boolean;
   hudLayout: HudLayoutConfig;
 }

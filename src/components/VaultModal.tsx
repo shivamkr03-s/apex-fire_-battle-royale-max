@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import {LobbyScene} from '../game/three/LobbyScene';
+import React, {useEffect,useRef, useState } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
 import { CHARACTERS, EMOTES, OUTFIT_BUNDLES, PETS, type EmoteDef } from '../game/catalog';
 import type { PlayerProfileState } from '../game/types';
@@ -13,8 +14,32 @@ interface VaultModalProps {
 export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEquip, onPlayEmote }) => {
   const [tab, setTab] = useState<'outfits' | 'characters' | 'pets' | 'emotes'>('outfits');
 
+  const [query,setQuery]=useState('');
+  const matches=(item:{name:string;rarity?:string})=>(item.name+' '+(item.rarity||'')).toLowerCase().includes(query.trim().toLowerCase());
+  const mount=useRef<HTMLDivElement>(null),scene=useRef<LobbyScene|null>(null);
+  const display={characterId:profile.equippedCharacterId,outfitId:profile.equippedOutfitId,weaponId:profile.equippedWeaponId,petId:profile.equippedPetId,
+    evoLevel:profile.evoLevels[profile.equippedWeaponId]??7,squadMembers:[],graphicsPreset:'high' as const};
+  useEffect(()=>{
+    const preview=new LobbyScene(mount.current!,display);
+    scene.current=preview;
+    return ()=>{preview.dispose();scene.current=null};
+  },[]);
+  useEffect(()=>{scene.current?.updateDisplay(display)},[display.characterId,display.outfitId,display.petId,display.weaponId]);
+  const [presets,setPresets]=useState<Record<string,typeof display>>(()=>{
+    try{return JSON.parse(localStorage.getItem('apex.presets')||'{}')||{}}catch{return {}}
+  });
+  function save(slot:string){
+    const next={...presets,[slot]:display};
+    setPresets(next);try{localStorage.setItem('apex.presets',JSON.stringify(next))}catch{}
+  }
   return (
-    <div className="fixed inset-y-3 left-3 right-3 md:right-auto md:w-[540px] z-40 bg-slate-950/95 border border-amber-500/55 flex flex-col pointer-events-auto shadow-2xl">
+    <div className="fixed inset-y-3 left-3 right-3 md:max-w-6xl mx-auto md:pl-[min(40vw,28.8rem)] z-40 bg-slate-950/95 border border-amber-500/55 flex flex-col pointer-events-auto shadow-2xl">
+      <section className="relative h-[30vh] shrink-0 md:absolute md:inset-y-0 md:left-0 md:h-full md:w-[40%]">
+        <div ref={mount} className="absolute inset-0 overflow-hidden"/>
+        <div className="absolute bottom-2 inset-x-0 flex justify-center gap-2 text-xs">
+          {['Front','Back','Portrait'].map((label,i)=><button key={label} className="cursor-pointer bg-slate-950/80 px-3 py-2 text-white" onClick={()=>scene.current?.inspect(i===1?Math.PI:0,i===2?1:0)}>{label}</button>)}
+        </div>
+      </section>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
         <div>
@@ -22,7 +47,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
             VAULT & CHARACTER COLLECTION
           </div>
           <div className="text-[11px] text-slate-400">
-            Outfit collection · Live 3D Lobby Preview (Drag hero behind panel to rotate)
+            Drag to rotate · Scroll to zoom
           </div>
         </div>
         <button
@@ -38,7 +63,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
       {/* Category Tabs */}
       <div className="grid grid-cols-4 border-b border-slate-800 bg-slate-900/60">
         {[
-          { id: 'outfits' as const, label: 'OUTFITS (10)' },
+          { id: 'outfits' as const, label: 'OUTFITS' },
           { id: 'characters' as const, label: 'CHARACTERS' },
           { id: 'pets' as const, label: 'PETS' },
           { id: 'emotes' as const, label: 'EMOTES' },
@@ -46,7 +71,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
           <button
             key={t.id}
             type="button"
-            onClick={() => setTab(t.id)}
+            onClick={() => {setTab(t.id);setQuery('')}}
             className={`py-2.5 text-xs font-display font-bold tracking-wider cursor-pointer border-b-2 transition-colors ${
               tab === t.id
                 ? 'border-amber-400 text-amber-300 bg-slate-900'
@@ -58,11 +83,18 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 p-2 text-xs text-white">
+        <input placeholder="Search name or rarity" value={query} onChange={e=>setQuery(e.target.value)} className="bg-slate-800 px-2 py-2 flex-1 min-w-28"/>
+        {['1','2','3'].map(slot=><div key={slot} className="flex gap-1">
+          <button className="bg-amber-400 p-2 text-black cursor-pointer disabled:opacity-40" disabled={!presets[slot]} onClick={()=>onEquip(presets[slot])}>Kit {slot}</button>
+          <button className="bg-slate-800 p-2 cursor-pointer" onClick={()=>save(slot)}>Save</button>
+        </div>)}
+      </div>
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-3">
         {tab === 'outfits' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {OUTFIT_BUNDLES.map((bundle) => {
+            {OUTFIT_BUNDLES.filter(matches).map((bundle) => {
               const equipped = profile.equippedOutfitId === bundle.id;
               return (
                 <button
@@ -114,7 +146,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
 
         {tab === 'characters' && (
           <div className="flex flex-col gap-2.5">
-            {CHARACTERS.map((hero) => {
+            {CHARACTERS.filter(matches).map((hero) => {
               const equipped = profile.equippedCharacterId === hero.id;
               return (
                 <button
@@ -150,7 +182,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
 
         {tab === 'pets' && (
           <div className="grid grid-cols-1 gap-2.5">
-            {PETS.map((pet) => {
+            {PETS.filter(matches).map((pet) => {
               const equipped = profile.equippedPetId === pet.id;
               return (
                 <button
@@ -174,11 +206,11 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
 
         {tab === 'emotes' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {EMOTES.map((em) => (
+            {EMOTES.filter(matches).map((em) => (
               <button
                 key={em.id}
                 type="button"
-                onClick={() => onPlayEmote(em)}
+                onClick={() => {scene.current?.triggerEmote(em);onPlayEmote(em)}}
                 className="text-left p-3 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-amber-400 cursor-pointer flex items-center justify-between"
               >
                 <div>
