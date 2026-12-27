@@ -274,6 +274,7 @@ export default function App() {
     soundEngine.playUiClick();
     soundEngine.stopLobbyAmbience();
     setActiveModal(null);
+    setCombatHud(null);
     setMatchNonce((n) => n + 1);
     setScreen('playing');
   };
@@ -384,6 +385,12 @@ export default function App() {
       {inMatch && (
         <>
           <div ref={combatMountRef} className="fixed inset-0 z-0" />
+          {!combatHud && <div role="status" className="fixed inset-0 z-10 flex flex-col items-center justify-center bg-slate-950 text-cyan-100">
+            <div className="mb-4 text-xs uppercase tracking-[.32em] text-cyan-300">Apex Fire / Preparing terrain</div>
+            <div className="text-2xl font-bold tracking-wider">LOADING MAP</div>
+            <p className="mt-2 text-sm text-slate-300">Preparing materials, lighting and match actors...</p>
+            <div className="mt-5 h-1 w-44 overflow-hidden rounded bg-slate-800"><div className="h-full w-1/2 animate-pulse bg-cyan-300"/></div>
+          </div>}
           {combatHud && (
             <CombatHUD
               hud={combatHud}
@@ -405,7 +412,8 @@ export default function App() {
                 setScreen('lobby');
               }}
               onPlayAgain={() => {
-                setMatchNonce((n) => n + 1);
+                setCombatHud(null);
+    setMatchNonce((n) => n + 1);
                 setScreen('playing');
               }}
             />

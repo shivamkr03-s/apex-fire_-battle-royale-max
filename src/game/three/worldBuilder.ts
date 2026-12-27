@@ -167,6 +167,14 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   const sandMat = new THREE.MeshStandardMaterial({ map: tex.sandstone, bumpMap: tex.sandstone, bumpScale: .044, roughness: 0.93 });
   const grassMat = new THREE.MeshStandardMaterial({ map: tex.grass, bumpMap: tex.grass, bumpScale: .042, roughness: 0.96 });
   const tarmacMat = new THREE.MeshStandardMaterial({ map: tex.tarmac, bumpMap: tex.tarmac, bumpScale: .046, roughness: 0.84 });
+  // Apply measured surface maps without changing collision or map geometry.
+  if(tex.photo){
+    const surfaces=[[sandMat,tex.photo.sandstone],[tarmacMat,tex.photo.tarmac],[grassMat,tex.photo.grass],[stoneMat,tex.photo.cobble]] as const;
+    for(const [mat,surface] of surfaces){
+      mat.normalMap=surface.normalMap;mat.normalScale.set(.55,.55);mat.roughnessMap=surface.roughnessMap;
+      mat.bumpMap=null;mat.roughness=1;
+    }
+  }
   const ochreMat = new THREE.MeshStandardMaterial({ map: tex.cobble, color: 0xdd9b5c, roughness: 0.65 });
   const metalBlueMat = new THREE.MeshStandardMaterial({ map: tex.cobble, color: 0x547998, metalness: 0.55, roughness: 0.4 });
   const metalRedMat = new THREE.MeshStandardMaterial({ map: tex.cobble, color: 0xb74a36, metalness: 0.55, roughness: 0.4 });
@@ -515,7 +523,10 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
     const weaponId=rifles[cache++%rifles.length];
     lootDefs.push(gun?{x,z,kind:'weapon',rarity:'epic',label:weaponId.replaceAll('_',' '),weaponId}:
       {x,z,kind:cache%3===0?'armor':'medkit',rarity:'rare',label:cache%3===0?'Armor':'Medkit'});
-  },sun);
+  },sun,tex.photo?new THREE.MeshStandardMaterial({
+    map:tex.photo.concrete.map,normalMap:tex.photo.concrete.normalMap,roughnessMap:tex.photo.concrete.roughnessMap,
+    normalScale:new THREE.Vector2(.45,.45),roughness:1
+  }):undefined);
   if(extended) (sun?sunSites:coastSites).forEach(([,x,z],i)=>{
     if (!sun && (i===3 || i===7)) return;
     const type=i%2?'jeep':'moto';

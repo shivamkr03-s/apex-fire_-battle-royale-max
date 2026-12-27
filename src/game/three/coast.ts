@@ -54,10 +54,10 @@ export function elevation(x:number,z:number,sun=false) {
 }
 
 export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:boolean,
-  place:(x:number,z:number,weapon:boolean)=>void,sun=false) {
-  const b=new Details();
+  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial) {
+  const b=new Details(),walls=new Details();
   const wall=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number) => {
-    b.box(x,base+h/2,z,w,h,d,tint);
+    walls.box(x,base+h/2,z,w,h,d,tint);
     obstacles.push({id,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:base,maxY:base+h});
   };
   const trim=0x31434a, rust=0x98452a;
@@ -234,5 +234,6 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
       if(count)group.add(canopy,bark);
     }
   }
-  b.build(group);
+  b.build(group,undefined,220);
+  walls.build(group,concreteMaterial,220);
 }

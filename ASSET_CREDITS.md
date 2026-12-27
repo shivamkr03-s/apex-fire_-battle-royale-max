@@ -16,3 +16,13 @@ For artist assets, import the reference rig into Blender, align the artist mesh 
 ## Library notices
 
 [Three.js](https://github.com/mrdoob/three.js) (MIT) includes the glTF importer and exporter, SkeletonUtils, RoomEnvironment, BufferGeometryUtils and MeshoptDecoder integration. [Meshoptimizer](https://github.com/zeux/meshoptimizer) uses the MIT license. See [Lucide’s license](https://lucide.dev/license) for the icon terms. The UI uses system fonts. React, Vite, Tailwind CSS, Express and ws use their respective package licenses. Keep dependency notices with redistributed builds. No third-party assets have been fetched in this revision.
+
+## Photographic map materials
+CC0 assets from Poly Haven (https://polyhaven.com/license), resized/repacked locally:
+- Coast Sand Rocks 02 (https://polyhaven.com/a/coast_sand_rocks_02)
+- Asphalt 01 (https://polyhaven.com/a/asphalt_01)
+- Rocky Terrain 02 (https://polyhaven.com/a/rocky_terrain_02)
+- Cobblestone Floor 13 (https://polyhaven.com/a/cobblestone_floor_13)
+- Concrete (https://polyhaven.com/a/concrete)
+- Rock Face 02 photogrammetry model (https://polyhaven.com/a/rock_face_02), Dario Barresi and Rico Cilliers.
+Original API file MD5s verified before encoding. Packed 512px albedo, 256px normal and roughness atlases; 29,566-triangle GLB scan with 512px maps and shared instancing. Existing collision remains original; scanned cliff scenery is outside the playable boundary.

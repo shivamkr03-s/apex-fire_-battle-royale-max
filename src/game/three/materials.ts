@@ -83,7 +83,10 @@ export function afterDraw(renderer: THREE.WebGLRenderer, cb: () => void): number
   return timer;
 }
 
+export interface PhotoSurface { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; }
 export interface ProceduralTexturePack {
+  photo?:Record<'sandstone'|'tarmac'|'grass'|'cobble'|'concrete',PhotoSurface>;
+  ready?:Promise<void>;
   sandstone: THREE.CanvasTexture;
   cobble: THREE.CanvasTexture;
   wood: THREE.CanvasTexture;
@@ -194,23 +197,38 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
     }
   }, false, 6, maxA);
 
-  // Keep a procedural fallback on the GPU until the local surface atlas decodes.
-  let disposed = false;
-  for (const map of [sandstone, tarmac, grass, cobble]) map.repeat.set(1, 1);
-  const atlas = new Image();
-  atlas.onload = () => {
-    if (disposed) return;
-    const size = atlas.naturalWidth / 2;
-    [sandstone, tarmac, grass, cobble].forEach((tex, index) => {
-      const canvas = tex.image as HTMLCanvasElement;
-      canvas.width = canvas.height = 512;
-      canvas.getContext('2d')!.drawImage(atlas, (index % 2) * size + 3, Math.floor(index / 2) * size + 3, size - 6, size - 6, 0, 0, 512, 512);
-      tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
-      tex.repeat.set(1, 1);
-      tex.needsUpdate = true;
-    });
-  };
-  if (terrain) atlas.src = '/terrain-cinematic.jpg';
+  // Photo-derived CC0 albedo + physically based normal/roughness maps,
+  // locally bundled. Use neutral maps until decoding completes.
+  let disposed=false;
+  const concrete=makeCanvasTex(256,(ctx,s)=>{ctx.fillStyle='#aaaaaa';ctx.fillRect(0,0,s,s);},true,1,maxA);
+  const keys=['sandstone','tarmac','grass','cobble','concrete'] as const;
+  const albedo=[sandstone,tarmac,grass,cobble,concrete];
+  for(const map of albedo)map.repeat.set(1,1);
+  const neutral=(normal:boolean)=>makeCanvasTex(256,(ctx,s)=>{ctx.fillStyle=normal?'#8080ff':'#dedede';ctx.fillRect(0,0,s,s);},false,1,maxA);
+  const photo=Object.fromEntries(keys.map((key,i)=>[key,{map:albedo[i],normalMap:neutral(true),roughnessMap:neutral(false)}])) as NonNullable<ProceduralTexturePack['photo']>;
+  const loadAtlas=(url:string,channel:'map'|'normalMap'|'roughnessMap',size:number)=>new Promise<void>(resolve=>{
+    const image=new Image();
+    image.onload=()=>{
+      if(!disposed){
+        const cell=image.naturalWidth/3;
+        keys.forEach((key,i)=>{
+          const tex=photo[key][channel],canvas=tex.image as HTMLCanvasElement;
+          canvas.width=canvas.height=size;
+          canvas.getContext('2d')!.drawImage(image,(i%3)*cell,Math.floor(i/3)*cell,cell,cell,0,0,size,size);
+          tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
+          tex.needsUpdate=true;
+        });
+      }
+      resolve();
+    };
+    image.onerror=()=>resolve();
+    image.src=url;
+  });
+  const ready=terrain?Promise.all([
+    loadAtlas('/ph-diff.jpg','map',512),
+    loadAtlas('/ph-normal.jpg','normalMap',256),
+    loadAtlas('/ph-rough.jpg','roughnessMap',256),
+  ]).then(()=>{}):Promise.resolve();
 
   // Tileable capillary waves for grazing reflections on the ocean.
   const water = makeCanvasTex(256, (ctx, s) => {
@@ -241,6 +259,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
   const contactShadow = new THREE.CanvasTexture(c);
 
   return {
+    photo,ready,
     sandstone,
     cobble,
     wood,
@@ -251,6 +270,8 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
     contactShadow,
     dispose: () => {
       disposed = true;
+      concrete.dispose();
+      for(const surface of Object.values(photo)){surface.normalMap.dispose();surface.roughnessMap.dispose();}
       sandstone.dispose();
       cobble.dispose();
       wood.dispose();

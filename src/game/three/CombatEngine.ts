@@ -3,6 +3,7 @@ import {buildWeaponMesh} from './weaponBuilder';
 import { Space, groundAt, areAllies, route, squadSize, intercept } from '../physics/space';
 import { disposeTree } from '../animation/skin';
 import { addSky } from './landscape';
+import {scannedCoast} from './scannedScenery';
 import * as THREE from 'three';
 import {
   CHARACTERS,
@@ -286,6 +287,8 @@ export class CombatEngine {
   private telemetry = '';
   private maxRatio = 1;
   private qualityState = initialQualityState();
+  private aerialVisuals=false;
+  private preparing=true;
   private accumulator = 0;
   private get br() {return this.config.mode.startsWith('br_');}
   private friends(a: Combatant,b: Combatant) {
@@ -456,10 +459,47 @@ export class CombatEngine {
 
     this.setupMatch();
     this.attachEvents();
-    this.emitHud(true);
-    this.loop();
+    this.updateAerialVisuals();
+    this.updateCamera(1/60);
+    // Load the local texture atlas and shader variants before starting the
+    // flight clock. First-frame compile stalls no longer count as plane travel.
+    const prepare=async()=>{
+      await Promise.race([this.tex.ready??Promise.resolve(),new Promise<void>(r=>setTimeout(r,2200))]);
+      if(this.disposed)return;
+      if(config.graphicsPreset!=='low'){
+        const scan=scannedCoast(this.world.arenaRadius,config.graphicsPreset==='medium'?2:4);
+        void scan.then(mesh=>{
+          if(this.disposed){disposeTree(mesh);return;}
+          mesh.visible=!this.aerialVisuals;this.world.group.add(mesh);
+        }).catch(()=>{});
+      }
+      try{await Promise.race([this.renderer.compileAsync(this.scene,this.camera),new Promise<void>(r=>setTimeout(r,2200))]);}catch{}
+      if(this.disposed)return;
+      this.renderer.render(this.scene,this.camera);
+      this.preparing=false;
+      this.lastTime=this.lastSample=performance.now();
+      this.sampleFrames=0;
+      this.emitHud(true);
+      this.loop();
+    };
+    void prepare();
   }
 
+  private flightRatio(){
+    return this.config.resolutionScale||this.config.graphicsPreset==='ultra'?this.maxRatio:Math.min(this.maxRatio,.85);
+  }
+  private updateAerialVisuals(){
+    const air=this.player?.dropState!=='landed' && this.br;
+    if(air===this.aerialVisuals)return;
+    this.aerialVisuals=air;
+    // Decorative grass and contact decals are invisible at flight altitude.
+    // Skip their draws and shadow passes; restore exactly when the player lands.
+    this.world.group.traverse(o=>{if(o.userData.airHidden)o.visible=!air;});
+    this.renderer.shadowMap.autoUpdate=!air;
+    this.renderer.shadowMap.needsUpdate=!air;
+    if(air && this.renderer.getPixelRatio()>this.flightRatio())this.renderer.setPixelRatio(this.flightRatio());
+    this.qualityState=initialQualityState();
+  }
   private sun!: THREE.DirectionalLight;
 
   private setupMatch(): void {
@@ -1795,7 +1835,7 @@ export class CombatEngine {
   }
 
   private loop = () => {
-    if (this.disposed) return;
+    if (this.disposed || this.preparing) return;
     const now = performance.now();
     const rawDt = (now - this.lastTime) / 1000;
     if(this.config.frameLimit && rawDt < 1/this.config.frameLimit-.001){this.timerHandle=requestAnimationFrame(this.loop);return;}
@@ -1808,7 +1848,7 @@ export class CombatEngine {
       const heap=(performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize;
       this.telemetry=[Math.round(1000/ms)+' FPS',ms.toFixed(1)+' ms',render.calls+' draws',render.triangles+' tris',
         this.combatants.filter(c=>c.alive).length+' actors',memory.textures+' textures',heap?Math.round(heap/1048576)+' MB':''].join('  ');
-      const result=adaptRenderQuality(this.qualityState,this.renderer.getPixelRatio(),this.maxRatio,ms,this.config.frameLimit||60,!this.config.resolutionScale && this.config.graphicsPreset!=='ultra' && !this.paused && !this.overlay);
+      const result=adaptRenderQuality(this.qualityState,this.renderer.getPixelRatio(),this.aerialVisuals?this.flightRatio():this.maxRatio,ms,this.config.frameLimit||60,!this.config.resolutionScale && this.config.graphicsPreset!=='ultra' && !this.paused && !this.overlay);
       this.qualityState=result.state;
       if(result.changed) this.renderer.setPixelRatio(result.ratio);
       this.lastSample=now; this.sampleFrames=0;
@@ -1833,6 +1873,7 @@ export class CombatEngine {
         }
         if(this.wind)this.wind.value=this.stepTime;
       }
+      this.updateAerialVisuals();
       this.updateCamera(dt);
       this.tex.water.offset.set(now*.000017, now*.000029);
       if (this.sun.castShadow) {
