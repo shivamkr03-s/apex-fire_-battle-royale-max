@@ -17,7 +17,7 @@ export function createDefaultProfile(): PlayerProfileState {
     gold:1000,diamonds:150,weeklyDaysLeft:0,monthlyDaysLeft:0,
     brRankPoints:0,csRankPoints:0,
     equippedCharacterId: CHARACTERS[0].id,
-    equippedOutfitId: 'coast_ranger',
+    equippedOutfitId: 'field_operator',
     equippedWeaponId: 'm4a1_draco',
     equippedPetId: PETS[0].id,
     equippedEmotes: EMOTES.slice(0, 6).map((e) => e.id),

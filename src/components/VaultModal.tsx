@@ -94,7 +94,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ profile, onClose, onEqui
       <div className="flex-1 overflow-y-auto p-3">
         {tab === 'outfits' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {OUTFIT_BUNDLES.filter(matches).map((bundle) => {
+            {OUTFIT_BUNDLES.filter(matches).sort((a,b)=>Number(b.id==='field_operator')-Number(a.id==='field_operator')).map((bundle) => {
               const equipped = profile.equippedOutfitId === bundle.id;
               return (
                 <button

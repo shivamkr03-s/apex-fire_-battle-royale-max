@@ -78,7 +78,9 @@ export function buildHumanRig(
     root.add(contactShadow);
   }
 
-  const hips = createBody(hero, outfit, options?.detailed ?? true);
+  const externalSkin=outfit.id==='field_operator' && options?.realistic!==false;
+  // External skin needs only the lightweight fallback and control skeleton.
+  const hips = createBody(hero, outfit, externalSkin ? false : (options?.detailed ?? true));
   root.add(hips);
   const joint = (name: string) => hips.getObjectByName(name) as THREE.Group;
   const torso = joint('torso');
@@ -95,7 +97,7 @@ export function buildHumanRig(
   };
   attachWeaponToRig(rig, weapon, evoLevel);
   animateHumanRig(rig, { time: 0, moveSpeed: 0, isAiming: false, isCrouching: false, isJumping: false, isKnocked: false, fireKick: 0 });
-  if(outfit.id==='field_operator' && options?.realistic!==false)attachFieldOperator(rig);
+  if(externalSkin)attachFieldOperator(rig);
   return rig;
 }
 

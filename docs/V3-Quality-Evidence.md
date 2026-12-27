@@ -20,3 +20,5 @@ This is an incremental browser-game upgrade, not a claim of AAA completion.
 ## Facade and landscape verification
 
 - 24 instanced photographic/PBR window modules loaded in the exact standalone browser build, with no browser console errors. Two optimized CC0 modules from Poly Haven Modular Urban Apartments Facade, 256540-byte GLB. CS Ranked Saltwind Village buy menu, round launch and return to lobby tested. Scanned perimeter rocks reduced and distant ridges use textured surfaces. 35 tests, lint and portable build passed. This is an incremental environment upgrade, not a fully replaced map.
+
+- Fresh profile now defaults to the licensed Field Operator, visible immediately in the lobby. Existing profile selection remains unchanged and the prior outfits are retained; Vault prioritizes the realistic option. Lightweight control rig avoids preparing the full old sculpt underneath the external skin. Fresh browser lobby and BR flight-to-freefall transition rendered successfully, no console errors. 36 tests, type-check and portable build passed.

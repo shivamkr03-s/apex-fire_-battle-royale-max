@@ -98,9 +98,9 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
     </div>
     <footer>
       <button className="operator" onClick={()=>onOpenModal('vault')}>
-        <small>OPERATOR　/　{hero.role}</small>
+        <small>{profile.equippedOutfitId==='field_operator'?'REALISTIC RIG':'OPERATOR / '+hero.role}</small>
         <strong>{hero.name.split('"')[1] ?? hero.name}</strong>
-        <span>{hero.skillName}</span>
+        <span>{profile.equippedOutfitId==='field_operator'?hero.skillName:'Try Field Operator in Operators'}</span>
       </button>
       <div className="deploy"><div className="deploy-label"><span className="ready-dot"/> READY TO DEPLOY <span>LOCAL</span></div>
         {selectedMode.startsWith('br_') && <div className="teams">
