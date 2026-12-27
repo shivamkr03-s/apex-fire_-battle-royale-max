@@ -1,4 +1,5 @@
 import { Surface } from './modeling';
+import {attachTransportVisual} from './transportVisual';
 import * as THREE from 'three';
 
 export interface VehicleInstance {
@@ -126,7 +127,7 @@ export function buildVehicleMesh(type: 'jeep' | 'moto', colorHex?: string): { gr
   return { group, wheels };
 }
 
-export function buildDropPlane(): { group: THREE.Group; propellers: THREE.Object3D[] } {
+export function buildDropPlane(realistic=true): { group: THREE.Group; propellers: THREE.Object3D[]; ready:Promise<boolean> } {
   const group = new THREE.Group();
   const propellers: THREE.Object3D[] = [];
 
@@ -189,5 +190,6 @@ export function buildDropPlane(): { group: THREE.Group; propellers: THREE.Object
   tail.pad(amber, 0, 4.82, -10.47, .294, .21, 1.95);
   tail.pad(trim, 0, 1.55, -9.54, 9.3, .213, 1.88);
   tail.mesh(group, .42, .5);
-  return { group, propellers };
+  const ready=realistic?attachTransportVisual(group,propellers):Promise.resolve(false);
+  return { group, propellers, ready };
 }

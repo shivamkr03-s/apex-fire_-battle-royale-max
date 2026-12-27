@@ -2,6 +2,7 @@ import { readProfile, persist, reward, record } from './game/profile';
 import { NetworkPanel } from './components/NetworkPanel';
 import { loadOperator } from './game/three/operator';
 import {preloadFieldOperator} from './game/three/fieldOperator';
+import {preloadTransportVisual} from './game/three/transportVisual';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   EMOTES,
@@ -118,6 +119,7 @@ export default function App() {
     }).catch(()=>{});
     void loadOperator('phantom','golden_oni',false);
     void preloadFieldOperator();
+    void preloadTransportVisual();
   },[]);
   const updateProfile=(change:(prev:PlayerProfileState)=>PlayerProfileState)=>setProfile(prev=>persist(change(prev)));
 

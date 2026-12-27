@@ -330,7 +330,7 @@ export class CombatEngine {
   private glooGroup = new THREE.Group();
   private glooIdCounter = 0;
 
-  private dropPlane: { group: THREE.Group; propellers: THREE.Object3D[] } | null = null;
+  private dropPlane: ReturnType<typeof buildDropPlane> | null = null;
   private planePath: PlanePath | null = null;
   private planeProgress = 0;
 
@@ -465,7 +465,8 @@ export class CombatEngine {
     // Load the local texture atlas and shader variants before starting the
     // flight clock. First-frame compile stalls no longer count as plane travel.
     const prepare=async()=>{
-      await Promise.race([this.tex.ready??Promise.resolve(),new Promise<void>(r=>setTimeout(r,2200))]);
+      await Promise.race([Promise.all([this.tex.ready??Promise.resolve(),this.dropPlane?.ready??Promise.resolve(false)]),new Promise<void>(r=>setTimeout(r,2200))]);
+      if(this.dropPlane)void this.dropPlane.ready.then(loaded=>{if(loaded&&!this.disposed)this.renderer.domElement.dataset.transportVisual='cc0-pbr';});
       if(this.disposed)return;
       if(config.graphicsPreset!=='low'){
         const scan=scannedCoast(this.world.arenaRadius,config.graphicsPreset==='medium'?2:4);
@@ -573,7 +574,7 @@ export class CombatEngine {
     if (isBR) {
       this.planePath = generatePlanePath(this.world.arenaRadius);
       this.planeProgress = 0.06;
-      this.dropPlane = buildDropPlane();
+      this.dropPlane = buildDropPlane(this.config.graphicsPreset!=='low');
       const startPos = getPlanePositionAt(this.planePath, this.planeProgress);
       this.dropPlane.group.position.set(startPos.x, startPos.y, startPos.z);
       this.dropPlane.group.rotation.y = startPos.yaw;
