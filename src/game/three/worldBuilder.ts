@@ -1,3 +1,4 @@
+import {buildLootVisual} from './lootVisual';
 import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
 import {applyTerrainSurface} from './terrainSurface';
 import {createCoastalWater} from './coastalWater';
@@ -98,66 +99,8 @@ function addCrateCluster(
   addBoxObstacle(group, obstacles, `${prefix}_c2`, x + 1.9, 0, z + 0.5, 1.4, 1.25, 1.4, metalMat, true);
 }
 
-const _lootBoxGeo = new THREE.BoxGeometry(0.64, 0.28, 0.44);
-const _lootDropGeo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
-const _lootBeaconGeo = new THREE.CylinderGeometry(0.18, 0.18, 16, 8);
-const _lootRingGeo = new THREE.RingGeometry(0.45, 0.56, 18);
-const _lootMatCache = new Map<string, THREE.MeshStandardMaterial>();
-const _lootRingMatCache = new Map<number, THREE.MeshBasicMaterial>();
-
-function getRarityHex(rarity: LootRarity): number {
-  if (rarity === 'mythic') return 0xf59e0b;
-  if (rarity === 'epic') return 0xa855f7;
-  if (rarity === 'rare') return 0x38bdf8;
-  return 0xe2e8f0;
-}
-
 export function createLootMesh(kind: LootSpot['kind'], rarity: LootRarity): THREE.Group {
-  const g = new THREE.Group();
-  const color = kind === 'supply_drop' ? 0xef4444 : getRarityHex(rarity);
-
-  const key = `${kind}:${color}`;
-  let mat = _lootMatCache.get(key);
-  if (!mat) {
-    mat = new THREE.MeshStandardMaterial({
-      color,
-      emissive: color,
-      emissiveIntensity: kind === 'supply_drop' ? 0.8 : 0.55,
-      metalness: 0.45,
-      roughness: 0.3,
-    });
-    _lootMatCache.set(key, mat);
-  }
-
-  if (kind === 'supply_drop') {
-    const crate = new THREE.Mesh(_lootDropGeo, mat);
-    crate.position.y = 0.75;
-    g.add(crate);
-    let beaconMat = _lootRingMatCache.get(0xfacc15);
-    if (!beaconMat) {
-      beaconMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.3, depthWrite: false });
-      _lootRingMatCache.set(0xfacc15, beaconMat);
-    }
-    const beacon = new THREE.Mesh(_lootBeaconGeo, beaconMat);
-    beacon.position.y = 8.0;
-    g.add(beacon);
-    return g;
-  }
-
-  const box = new THREE.Mesh(_lootBoxGeo, mat);
-  box.position.y = 0.25;
-  g.add(box);
-
-  let ringMat = _lootRingMatCache.get(color);
-  if (!ringMat) {
-    ringMat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.72 });
-    _lootRingMatCache.set(color, ringMat);
-  }
-  const ring = new THREE.Mesh(_lootRingGeo, ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.03;
-  g.add(ring);
-  return g;
+  return buildLootVisual(kind,rarity);
 }
 
 export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): BuiltWorld {

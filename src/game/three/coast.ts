@@ -10,6 +10,7 @@ import {addRoyalFort} from './fortDistrict';
 import {addRailDistrict} from './railDistrict';
 import {addObservatoryDistrict} from './observatoryDistrict';
 import {addMarketDistrict} from './marketDistrict';
+import {addIndustrialDistrict,createIndustrialSteel} from './industrialDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -122,6 +123,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   for(const [x,z] of [[-24,24],[-24,44],[24,24],[24,44],[-42,34],[42,34]]) house(x,z,x>0?0xd5ae78:0xd4cbb2,'cottage'+x+z,true);
   if(extended) {
     const asphalt=0x474d4e;
+    let industrialSteel:THREE.MeshStandardMaterial|undefined;
     (sun?sunSites:coastSites).forEach(([name,cx,cz],i)=>{
       if (!sun && (i===3 || i===7)) return;
       const tint=[0x968373,0x58767d,0xb3b6a3,0xcba274,0xa95f44][i%5];
@@ -174,7 +176,9 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         addMarketDistrict(group,obstacles,name,cx,cz,woodMaterial);
       }else if(i===0){
         addCityDistrict(group,obstacles,name,cx,cz,tint,concreteMaterial,roadMaterial);
-      }else if ((sun?[4,13,20,21,24]:[5,13]).includes(i)) {
+      }else if((sun&&[4,20].includes(i))||(!sun&&i===5)){
+        addIndustrialDistrict(group,obstacles,name,cx,cz,industrialSteel??=createIndustrialSteel(),concreteMaterial);
+      }else if ((sun?[13,21,24]:[13]).includes(i)) {
         for(let k=0;k<4;k++) {
           const h=i===0?13+k*3:7;
           const x=cx-36+k*22,z=cz+44;

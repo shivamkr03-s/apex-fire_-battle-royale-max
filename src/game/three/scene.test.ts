@@ -89,6 +89,14 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
       assert.equal(world.obstacles.filter(o=>o.id.startsWith('cottage')&&o.id.endsWith('-bed')).length,id==='suryagarh'?6:0);
     }
     if(id==='suryagarh'||id==='ember_coast'){
+      for(const name of id==='suryagarh'?['Industrial Township','Old Textile Mill']:['Atlas Industrial Park']){
+        const plant=world.group.getObjectByName(name+' industrial halls');
+        assert.ok(plant);assert.ok(plant.getObjectByName('industrial-photo-cladding'));
+        assert.ok(plant.getObjectByName('industrial-frames-and-shutters'));
+        assert.ok(plant.getObjectByName('industrial-plinths'));
+        assert.equal(plant.userData.hallCount,4);
+        for(let i=0;i<4;i++){const hall=world.obstacles.filter(o=>o.id===name+i&&o.maxY===7&&o.maxX-o.minX===14&&o.maxZ-o.minZ===11);assert.equal(hall.length,1);}
+      }
       const city=id==='suryagarh'?'Suryagarh City':'Ashfall City';
       const district=world.group.getObjectByName(city+' streetscape');
       assert.ok(district,id+' actual city district group');

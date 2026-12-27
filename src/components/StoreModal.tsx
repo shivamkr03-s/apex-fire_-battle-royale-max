@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Award, CheckCircle2, Crown, Gift, Sparkles, X } from 'lucide-react';
-import {refreshMembership,refreshDailyMissions} from '../game/profile';
+import {refreshMembership} from '../game/profile';
+import {exchangeReview,missionBoard,progressionReceipt,type ExchangeAction,type ExchangeTier,type MissionFilter} from '../game/missionBoard';
 import type { PlayerProfileState } from '../game/types';
 
 interface StoreModalProps {
@@ -9,6 +10,7 @@ interface StoreModalProps {
   onClose: () => void;
   onMembershipAction: (tier: 'weekly' | 'monthly' | 'gift_m500' | 'daily') => void;
   onClaimMission: (missionId: string) => void;
+  onClaimAll?:()=>void;
 }
 
 export const StoreModal: React.FC<StoreModalProps> = ({
@@ -16,16 +18,24 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   initialTab = 'store',
   onClose,
   onMembershipAction,
-  onClaimMission,
+  onClaimMission,onClaimAll,
 }) => {
   const [tab, setTab] = useState<'store' | 'missions'>(initialTab);
   const daily=profile.daily===new Date().toDateString();
   const days=refreshMembership(profile);
-  const today=refreshDailyMissions(profile).dailyMissions??[];
+  const [filter,setFilter]=useState<MissionFilter>('all');
+  const board=missionBoard(profile,Date.now(),filter);
+  const [offer,setOffer]=useState<ExchangeTier|null>(null);
+  const [pending,setPending]=useState<{before:PlayerProfileState;action:ExchangeAction}|null>(null);
   const [notice,setNotice]=useState('');
-  const action=(tier:'weekly'|'monthly'|'gift_m500'|'daily')=>{onMembershipAction(tier);setNotice(tier==='gift_m500'?'Seahorse equipped for free.':tier==='weekly'?'Weekly exchange applied.':tier==='monthly'?'Monthly exchange applied.':'Daily supplies collected.');};
+  useEffect(()=>{setTab(initialTab);setOffer(null);},[initialTab]);
+  useEffect(()=>{if(pending){setNotice(progressionReceipt(pending.before,profile,pending.action));setPending(null);}},[pending,profile]);
+  const action=(tier:ExchangeTier|'gift_m500'|'daily')=>{setPending({before:profile,action:tier});onMembershipAction(tier);};
+  const claim=(id:string)=>{setPending({before:profile,action:'claim'});onClaimMission(id);};
+  const claimAll=()=>{if(onClaimAll&&board.ready){setPending({before:profile,action:'claim'});onClaimAll();}};
+
   return (
-    <div className="fixed inset-4 md:inset-10 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl max-w-4xl mx-auto">
+    <section role="dialog" aria-label="Quartermaster exchange and missions" className="store-board fixed inset-4 md:inset-10 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl max-w-4xl mx-auto">
       <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
         <div className="flex items-center gap-3">
           <Crown className="w-5 h-5 text-amber-400" />
@@ -47,7 +57,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
       <div className="flex border-b border-slate-800 bg-slate-900/70">
         <button
           type="button"
-          onClick={() => setTab('store')}
+          aria-pressed={tab==='store'} onClick={() => setTab('store')}
           className={`px-6 py-2.5 text-xs font-display font-bold tracking-wider border-b-2 cursor-pointer ${
             tab === 'store' ? 'border-amber-400 text-amber-300 bg-slate-900' : 'border-transparent text-slate-400'
           }`}
@@ -56,7 +66,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => setTab('missions')}
+          aria-pressed={tab==='missions'} onClick={() => {setTab('missions');setOffer(null);}}
           className={`px-6 py-2.5 text-xs font-display font-bold tracking-wider border-b-2 cursor-pointer ${
             tab === 'missions' ? 'border-amber-400 text-amber-300 bg-slate-900' : 'border-transparent text-slate-400'
           }`}
@@ -68,6 +78,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
       <div className="flex-1 overflow-y-auto p-4 exchange-content">
         {notice&&<p className="exchange-notice" role="status">{notice}</p>}
         {tab === 'store' ? (
+          <>
+          {offer&&<ExchangeReview profile={profile} tier={offer} onCancel={()=>setOffer(null)} onConfirm={()=>{action(offer);setOffer(null);}}/>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Weekly & Monthly Membership Cards (matched to video!) */}
             <div className="bg-slate-900 border border-amber-500/40 p-4 flex flex-col justify-between gap-3">
@@ -87,10 +99,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
               <button
                 type="button"
-                disabled={profile.gold<1000} onClick={()=>action('weekly')}
+                disabled={profile.gold<1000||!!pending} onClick={()=>setOffer('weekly')}
                 className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
               >
-                EXCHANGE 1,000 GOLD · +200 ◆
+                REVIEW EXCHANGE 1,000 GOLD · +200 ◆
               </button>
             </div>
 
@@ -111,10 +123,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
               <button
                 type="button"
-                disabled={profile.gold<4500} onClick={()=>action('monthly')}
+                disabled={profile.gold<4500||!!pending} onClick={()=>setOffer('monthly')}
                 className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
               >
-                EXCHANGE 4,500 GOLD · +1,000 ◆
+                REVIEW EXCHANGE 4,500 GOLD · +1,000 ◆
               </button>
             </div>
 
@@ -162,10 +174,13 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 {daily?'COLLECTED':'CLAIM 500 GOLD'}
               </button>
             </div>
-          </div>
+          </div></>
         ) : (
           <div className="flex flex-col gap-2.5">
-            {[...today,...profile.missions].map((m) => {
+            <MissionOverview board={board} onClaimAll={onClaimAll?claimAll:undefined}/>
+            <div className="mission-filters" aria-label="Mission filters">{(['all','ready','progress','claimed'] as const).map(f=><button type="button" key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{({all:'All',ready:'Ready',progress:'In progress',claimed:'Claimed'})[f]}</button>)}</div>
+            {!board.daily.length&&!board.career.length&&<p className="mission-empty">No missions in this view. Try All.</p>}
+            {([['Daily challenges',board.daily],['Career milestones',board.career]] as const).map(([title,items])=>items.length>0&&<section className="mission-group" key={title}><h3>{title}</h3>{items.map((m) => {
               const ready = !m.claimed && m.progress >= m.target;
               return (
                 <div
@@ -187,7 +202,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                     <button
                       type="button"
                       disabled={!ready}
-                      onClick={() => onClaimMission(m.id)}
+                      onClick={() => claim(m.id)}
                       className={`px-4 py-2 text-xs font-display font-bold tracking-wider cursor-pointer border ${
                         ready
                           ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
@@ -199,7 +214,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   )}
                 </div>
               );
-            })}
+            })}</section>)}
             <div className="mt-2 p-3 bg-slate-900/70 border border-slate-800 flex items-center gap-2 text-xs text-slate-300">
               <Award className="w-4 h-4 text-amber-400" />
               Complete Clash Squad & Battle Royale matches to advance missions automatically.
@@ -207,6 +222,16 @@ export const StoreModal: React.FC<StoreModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 };
+
+export function ExchangeReview({profile,tier,onConfirm,onCancel}:{profile:PlayerProfileState;tier:ExchangeTier;onConfirm:()=>void;onCancel:()=>void}){
+ const review=exchangeReview(profile,tier);
+ return <section className="exchange-review" aria-label="Review local gold exchange"><div><span>LOCAL CURRENCY REVIEW</span><h3>{review.label}</h3><p>{review.cost.toLocaleString()} gold → {review.diamonds.toLocaleString()} diamonds + {review.days} membership days</p></div>
+ <div className="exchange-projection"><span>Gold after <strong>{review.affordable?review.remainingGold.toLocaleString():'Insufficient'}</strong></span><span>Diamonds after <strong>{review.affordable?review.remainingDiamonds.toLocaleString():'—'}</strong></span></div>
+ <div className="exchange-review-actions"><button type="button" onClick={onCancel}>Cancel</button><button type="button" onClick={onConfirm} disabled={!review.affordable}>Confirm local exchange</button></div><small>No real payment or subscription is involved.</small></section>;
+}
+export function MissionOverview({board,onClaimAll}:{board:ReturnType<typeof missionBoard>;onClaimAll?:()=>void}){
+ return <section className="mission-overview" aria-label="Local mission progress"><div><span>FIELD JOURNAL · LOCAL PROGRESS</span><h3>{board.claimed} / {board.total} claimed</h3><p>{board.ready} ready · {board.rewardGold.toLocaleString()} gold + {board.rewardXp.toLocaleString()} XP available</p></div>{onClaimAll&&<button type="button" onClick={onClaimAll} disabled={board.ready===0}>Claim all ready ({board.ready})</button>}<small>Daily challenges reset on the next local calendar day. Career milestones remain.</small></section>;
+}

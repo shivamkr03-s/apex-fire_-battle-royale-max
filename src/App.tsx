@@ -1,4 +1,5 @@
 import { readProfile, persist, reward, record } from './game/profile';
+import {refreshProgressIfChanged} from './game/missionBoard';
 import {DEFAULT_HUD_LAYOUT,SETTINGS_STORAGE_KEY,loadSavedSettings,sanitizeSettings} from './game/settings';
 import { NetworkPanel } from './components/NetworkPanel';
 import { loadOperator } from './game/three/operator';
@@ -29,6 +30,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { CombatHUD } from './components/CombatHUD';
 import './components/CareerPresentation.css';
 import './components/RoundPresentation.css';
+import './components/StoreBoard.css';
 import './components/LaunchPresentation.css';
 
 type AppScreenState = 'title' | 'lobby' | 'playing' | 'paused' | 'gameover';
@@ -105,6 +107,15 @@ export default function App() {
     if(variant)void preloadFieldOperator(variant);
   },[]);
   const updateProfile=(change:(prev:PlayerProfileState)=>PlayerProfileState)=>setProfile(prev=>persist(change(prev)));
+  // Refresh actual daily rollover/expiry in an idle lobby without rewriting storage every tick.
+  useEffect(()=>{
+    if(screen!=='lobby')return;
+    const refresh=()=>setProfile(p=>{const next=refreshProgressIfChanged(p);return next===p?p:persist(next);});
+    refresh();const interval=window.setInterval(refresh,15000);
+    const visible=()=>{if(document.visibilityState==='visible')refresh();};
+    document.addEventListener('visibilitychange',visible);
+    return ()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',visible);};
+  },[screen]);
 
   const enterLobby = useCallback(() => {
     soundEngine.setVolumes(1, settings.sfxVolume, settings.bgmVolume);
@@ -347,6 +358,7 @@ export default function App() {
               onClose={() => setActiveModal(null)}
               onMembershipAction={handleMembershipAction}
               onClaimMission={handleClaimMission}
+              onClaimAll={()=>updateProfile(p=>reward(p,'claim_all'))}
             />
           )}
 

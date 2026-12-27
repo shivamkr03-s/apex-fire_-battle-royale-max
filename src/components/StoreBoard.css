@@ -1,0 +1,20 @@
+.store-board{border-radius:8px;overflow:hidden;border-color:#91cfd86b!important}
+.store-board button:focus-visible{outline:2px solid #a9f0f2;outline-offset:2px}
+.store-board button:disabled{opacity:.48;cursor:not-allowed}
+.exchange-review,.mission-overview{display:grid;gap:9px;padding:15px;margin-bottom:10px;border:1px solid #7ec7d071;border-left:3px solid #ffc77b;border-radius:5px;background:linear-gradient(112deg,#112d3a,#081e2b);color:#d7f1f3}
+.exchange-review h3,.mission-overview h3{font:900 22px/1.2 var(--font-display,system-ui);margin:3px 0}
+.exchange-review p,.mission-overview p{font-size:12px;color:#c3dae3;margin:4px 0}
+.exchange-review>div:first-child>span,.mission-overview>div:first-child>span{color:#91cddb;font-size:10px;font-weight:800;letter-spacing:.13em}
+.exchange-projection{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.exchange-projection>span{padding:9px 12px;background:#091824;border:1px solid #93d3d63d;color:#abd2de;font-size:11px}.exchange-projection strong{display:block;font-size:17px;color:#ffe0a6;font-variant-numeric:tabular-nums}
+.exchange-review-actions{display:flex;gap:8px;flex-wrap:wrap}
+.exchange-review-actions button,.mission-overview button{min-height:42px;border:1px solid #9fd7d85c;background:#0d2532;font-size:12px;padding:8px 14px;font-weight:800;color:#c8eef0;border-radius:4px;cursor:pointer}
+.exchange-review-actions button:last-child,.mission-overview button{background:#ffc77b;color:#14212b;border-color:#ffc77b}
+.exchange-review small,.mission-overview small{font-size:10px;color:#b9ccd5}
+.mission-overview{grid-template-columns:1fr auto;align-items:center;margin-bottom:2px}.mission-overview small{grid-column:1/-1}
+.mission-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:2px}
+.mission-filters button{padding:8px 4px;min-height:42px;font-weight:700;font-size:12px;border:1px solid #7ec7d04a;background:#102532;color:#b5d8e2;cursor:pointer;border-radius:4px}
+.mission-filters button[aria-pressed=true]{background:#93d6df;color:#102731;border-color:#c4f1f3}
+.mission-group{display:grid;gap:8px}.mission-group h3{font-size:11px;text-transform:uppercase;font-weight:800;color:#93ccd8;letter-spacing:.15em;margin:3px 1px}.mission-group>div{border-radius:5px}
+.mission-empty{padding:18px;border:1px dashed #7ec7d04a;color:#bedbe2;text-align:center;font-size:13px}
+@media(max-width:520px){.store-board{inset:8px}.mission-overview{grid-template-columns:1fr}.mission-overview button{width:100%}.mission-group>div{gap:8px;padding:10px;flex-wrap:wrap}.mission-group button{min-height:39px}.exchange-projection>span{padding:8px}}

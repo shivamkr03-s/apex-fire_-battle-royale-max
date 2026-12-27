@@ -1,3 +1,4 @@
+import {updateLootDetail} from './lootVisual';
 import {updateVehicleVisuals,disposeVehicleVisuals} from './vehicleVisual';
 import {prepareWoodlandDetail,updateWoodlandDetail,disposeWoodlandDetail} from './forestVisual';
 import {FramePacer} from '../rendering/framePacing';
@@ -302,6 +303,7 @@ export class CombatEngine {
   private maxRatio = 1;
   private qualityState = initialQualityState();
   private aerialVisuals=false;
+  private nextLootDetailUpdate=0;
   private detailState:AerialDetail={air:false,coarseTerrain:false,hideDetail:false};
   private dropCamera=new DropCameraRig();
   private preparing=true;
@@ -1928,6 +1930,10 @@ export class CombatEngine {
       }
       this.updateAerialVisuals();
       this.updateCamera(dt);
+      if(this.stepTime>=this.nextLootDetailUpdate){
+        this.nextLootDetailUpdate=this.stepTime+.25;
+        updateLootDetail(this.world.lootSpots,this.player.position,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
+      }
       updateVehicleVisuals(this.world.vehicles,this.player.position,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl,this.player.vehicleId);
       updateWoodlandDetail(this.world.group,this.player.position.x,this.player.position.z,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
       this.tex.water.offset.set(this.stepTime*.017,this.stepTime*.029);

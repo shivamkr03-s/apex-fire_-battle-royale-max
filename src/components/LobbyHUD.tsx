@@ -12,6 +12,7 @@ import {
 } from '../game/catalog';
 import type { BrSquadMode, PlayerProfileState } from '../game/types';
 import {localParty,PartySummary} from './RoundPresentation';
+import {missionBoard} from '../game/missionBoard';
 
 export type ActiveLobbyModal =
   | null
@@ -60,7 +61,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
   const currentMode = GAME_MODES.find(m => m.id === selectedMode)!;
   const hero = CHARACTERS.find(h => h.id === profile.equippedCharacterId) ?? CHARACTERS[0];
   const roster=localParty(selectedMode,brSquadMode,squadMembers);
-  const missions = profile.missions.filter(m => !m.claimed && m.progress >= m.target).length;
+  const missions = missionBoard(profile).ready;
   const menu = [
     ['vault', 'Operators', Package], ['armory','Armory', Crosshair],
     ['missions','Missions', Trophy], ['store','Exchange', Store],

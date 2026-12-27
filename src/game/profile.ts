@@ -170,12 +170,10 @@ export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,hea
 
 export function reward(old:PlayerProfileState,action:string,id='',now=Date.now()){
   const p=refreshDailyMissions(refreshMembership(structuredClone(old),now),now);
-  if(action==='claim'){
-    const m=[...p.missions,...p.dailyMissions??[]].find(m=>m.id===id);
-    if(!m || m.claimed || m.progress<m.target)return old;
-    m.claimed=true;
-    p.gold+=m.rewardGold;
-    p.xp+=m.rewardXp;
+  if(action==='claim'||action==='claim_all'){
+    const ready=[...p.missions,...p.dailyMissions??[]].filter(m=>!m.claimed&&m.progress>=m.target&&(action==='claim_all'||m.id===id));
+    if(!ready.length)return old;
+    for(const m of ready){m.claimed=true;p.gold+=m.rewardGold;p.xp+=m.rewardXp;}
     while(p.xp>=p.xpToNext){p.xp-=p.xpToNext;p.level++;p.xpToNext=Math.round(p.xpToNext*1.08);}
   } else if(action==='upgrade'){
     const w=WEAPONS.find(w=>w.id===id && w.isEvo);

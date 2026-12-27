@@ -1,0 +1,9 @@
+# Local field journal and quartermaster review
+
+The existing fictional local economy, catalog, daily templates, permanent career missions and save schema remain intact. The mission board now combines actual daily and career progress, filters All / Ready / In progress / Claimed, separates daily and career sections and summarizes the actual unclaimed gold and XP available. Its claim-all action runs once against the current profile in the same update as individual claims, applies only completed unclaimed missions and is idempotent on repeat. The lobby notification uses both kinds of missions rather than omitting daily rewards.
+
+A small idle-lobby refresh runs every 15 seconds and on return to visible tab, updating only if the daily calendar or actual membership expiry changed; no repeated storage rewrite when unchanged. Existing local device-time semantics remain: this is not a server-authoritative daily event or anti-cheat system. No career progress, selections or balances are reset.
+
+Weekly/monthly local gold exchanges have a review panel with exact projected balances, explicit cancel/confirm and disabled insufficient-funds confirm. Receipts use the actual profile changes (including declined or duplicate actions), not an optimistic success claim; the already-free collection spotlight and daily allowance retain existing behavior. No real payments, subscriptions, purchases, external backend or public rank changes.
+
+Verification: four focused tests cover actual atomic claim/reward/persistence, daily rotation without rewriting unchanged state, projected/actual balances and declined transaction status, and server-rendered mission filters/readiness. Five existing profile/transaction tests, TypeScript checks, portable and split web builds passed. Browser rendering, physical phone touch and actual wall-clock midnight while an open tab sleeps have not been tested here.
