@@ -7,12 +7,12 @@ const page = read('dist/index.html');
 const js = page.match(/src="\/(assets\/[^"]+\.js)"/)[1];
 const css = page.match(/href="\/(assets\/[^"]+\.css)"/)[1];
 const models = Object.fromEntries(['studio','field'].map(quality=>[quality,embed('assets/characters/phantom-'+quality+'.glb','model/gltf-binary')]));
-const code = read('dist/'+js).replaceAll('/oasis.png',embed('oasis.png','image/png')).replaceAll('/terrain.png',embed('terrain.png','image/png'));
+const code = read('dist/'+js).replaceAll('/oasis-cinematic.jpg',embed('oasis-cinematic.jpg','image/jpeg')).replaceAll('/terrain-cinematic.jpg',embed('terrain-cinematic.jpg','image/jpeg'));
 const config = 'window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';';
 const result = page.replace(/<link rel="stylesheet"[^>]*>/,()=>'<style>'+read('dist/'+css)+'</style>')
   .replace(/<script type="module"[^>]*><\/script>/,()=>'<script type="module">'+config+code.replace(/<\/script/gi,'<\\/script')+'</script>');
 assert.ok(!/(?:src|href)="\/assets\//.test(result));
-assert.ok(!result.includes('/oasis.png') && !result.includes('/terrain.png'));
+assert.ok(!result.includes('/oasis-cinematic.jpg') && !result.includes('/terrain-cinematic.jpg'));
 assert.equal(result.match(/data:model\/gltf-binary;base64,/g).length,2);
 for(const model of Object.values(models)){
   const bytes=Buffer.from(model.split(',')[1],'base64');

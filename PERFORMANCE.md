@@ -24,3 +24,6 @@ The 25 districts use shared layouts. Some places currently use generic structure
 
 ## 2026-12-27 release candidate
 Separate local-source candidate, not the interrupted cloud build. TypeScript and all 23 gameplay tests passed, plus 8 adaptive quality tests. Original terrain/backdrop replaced the prior images with unknown redistribution rights. RTX 3050 detected but browser FPS has not yet been verified. Manual resolution and Ultra remain unchanged. Do not claim a final graphical performance gain from unit tests alone.
+
+## Cinematic art pass — Dec 27
+Original ImageGen coast backdrop and 2x2 surface atlas are encoded as compact JPEGs, with 1535x864 and 1024x1024 dimensions. Both decode and are embedded byte-for-byte in the standalone HTML; the package is 9,047,247 bytes (47% smaller than the original 17,219,029-byte V2 baseline). TypeScript passed, 28 non-network tests passed in cloud; the previous Windows candidate passed all 31 (including WebSocket). The browser smoke script is provided for a supported Chromium installation, but execution was blocked here because the cloud Chromium binary is missing and its official download returned 403. No GPU FPS or mobile real-device claim is made. This is a release candidate, not the previously interrupted enhanced cloud build.

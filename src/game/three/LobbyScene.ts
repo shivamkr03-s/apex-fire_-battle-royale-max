@@ -77,7 +77,7 @@ export class LobbyScene {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xf6b974);
-    this.backdrop = new THREE.TextureLoader().load('/oasis.png', image => {
+    this.backdrop = new THREE.TextureLoader().load('/oasis-cinematic.jpg', image => {
       if (this.disposed) return;
       this.scene.background = image;
     });

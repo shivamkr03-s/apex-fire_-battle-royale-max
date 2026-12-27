@@ -210,7 +210,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
       tex.needsUpdate = true;
     });
   };
-  if (terrain) atlas.src = '/terrain.png';
+  if (terrain) atlas.src = '/terrain-cinematic.jpg';
 
   // Tileable capillary waves for grazing reflections on the ocean.
   const water = makeCanvasTex(256, (ctx, s) => {
