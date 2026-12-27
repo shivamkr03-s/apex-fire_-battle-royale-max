@@ -1,0 +1,15 @@
+# Online arena deployment readiness
+
+The public Vercel bundle remains a no-backend bot release unless a specific approved arena endpoint is configured. It is not a public online battle royale. The Node server implements authoritative 2–8 player custom rooms, quick ranked 1v1 matchmaking and durable SQLite rating records. A single running server owns a room; active rooms are not restored after a process restart.
+
+## Local single-host container (no external service or payment required)
+
+Install Docker from its official source if you choose to use this option, then run `docker compose up --build` from the project. The compose port is loopback-only by default (`127.0.0.1:3000`), the process is non-root, and the named data volume keeps guest identities and ratings across container rebuilds. The native alternative is `npm ci`, `npm run build`, then `node --import tsx server.ts --production`. `/api/health` is a JSON health endpoint that contains counts only. Do not expose the development server. Test each device with WebGL 2.
+
+## Production requirements (not provisioned)
+
+Choose a persistent single-instance Node 24+ host with HTTPS/WSS and a persistent writable data mount at `APEX_DATA`. The server's `HOST` remains loopback unless deliberately changed; a TLS reverse proxy may forward same-origin `/arena` WebSocket upgrade requests and normal HTTP. Restrict permissions to the service account, back up SQLite, configure host-level rate and spending limits, and establish moderation/abuse controls before publicity. `APEX_MAX_CONNECTIONS` is bounded between 8 and 256, default 128; room/payload/rate/handshake caps also apply. Private guest profiles and tokens are not included in published assets. Production does not perform legacy local profile import; development migration is explicit opt-in via `APEX_IMPORT_LEGACY_PROFILE=1` on loopback only.
+
+If an approved separate backend is available, set `APEX_PUBLIC_ARENA_URL=wss://<your-approved-host>/arena` when generating the **split** website (`npm run build && node scripts/web-release.mjs`) and configure exact `APEX_ALLOWED_ORIGINS=https://apex-fire-v2.vercel.app` on the server. No query-string endpoint override or arbitrary user-provided server is accepted; saved guest tokens are scoped by endpoint host. The standalone portable file remains offline. Only enable the endpoint after actual two-client tests and owner-approved host/security review. No public server URL, account, payment, or external data store has been provisioned.
+
+Vercel Functions now support WebSockets, but each connection is pinned to a potentially different instance and ends at its maximum duration. This in-memory arena and SQLite persistence need a long-lived single process with durable storage, or a separate shared-state/authoritative-room redesign. Simply enabling a WebSocket Function would not make ranking or rooms reliable. See official docs: https://vercel.com/docs/functions/websockets and https://vercel.com/docs/frameworks/backend . No claim of live public multiplayer until actual testing succeeds.

@@ -5,6 +5,7 @@ import {loadout,type Snapshot} from '../game/networking/arena';
 import {soundEngine} from '../game/audio';
 import {ArenaReconnectPolicy, ARENA_HANDSHAKE_MS} from '../game/networking/reconnect';
 import {rankDivision,type RankSummary,type LeaderboardEntry} from '../game/networking/ranking';
+import {currentArenaEndpoint,arenaGuestKey} from '../game/networking/endpoint';
 
 export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero:string;outfit:string;settings:SettingsState;close:()=>void}){
   const socket=useRef<WebSocket|null>(null);
@@ -23,21 +24,23 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
     if(socket.current?.readyState===1)socket.current.send(JSON.stringify({type,...data}));
   };
   useEffect(()=>{
-    if(location.protocol==='file:'||window.__apexOffline){setUnavailable(true);setStatus('This static release has no live arena server. Local bot matches are available.');return;}
+    const endpoint=currentArenaEndpoint();
+    if(!endpoint){setUnavailable(true);setStatus('This static release has no live arena server. Local bot matches are available.');return;}
+    const guestKey=arenaGuestKey(endpoint,location.host);
     let stopped=false,retry=0,handshake=0;
     const policy=new ArenaReconnectPolicy();
     const connect=()=>{
       if(stopped)return;
-      const s=socket.current=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/arena');
+      const s=socket.current=new WebSocket(endpoint);
       handshake=window.setTimeout(()=>s.close(),ARENA_HANDSHAKE_MS);
-      s.onopen=()=>send('hello',{name,hero,outfit,token:sessionStorage.getItem('af_guest') || localStorage.getItem('af_guest')});
+      s.onopen=()=>send('hello',{name,hero,outfit,token:sessionStorage.getItem(guestKey) || localStorage.getItem(guestKey)});
       s.onmessage=e=>{
         if(stopped||socket.current!==s)return;
         let msg;try{msg=JSON.parse(e.data);}catch{return;}
         if(msg.type==='welcome'){
           clearTimeout(handshake);policy.welcomed();setUnavailable(false);
-          sessionStorage.setItem('af_guest',msg.token);
-          localStorage.setItem('af_guest',msg.token);
+          sessionStorage.setItem(guestKey,msg.token);
+          localStorage.setItem(guestKey,msg.token);
           identify(msg.id);ready(true);setLeaders(msg.leaders);setRank(msg.rank);
           setStatus('Connected');if(!msg.rejoined)update(undefined);
         }

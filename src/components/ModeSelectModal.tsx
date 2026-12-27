@@ -1,3 +1,4 @@
+import {currentArenaEndpoint} from '../game/networking/endpoint';
 import {MapViewer} from './MapViewer';
 import React, { useEffect, useState } from 'react';
 import { Crosshair, MapPin, Plus, Users, X } from 'lucide-react';
@@ -22,7 +23,7 @@ export const ModeSelectModal: React.FC<ModeSelectModalProps> = ({
   onLaunchCustomRoom,
 }) => {
   const [images,setImages]=useState(new Map<MapId,string>());
-  const offline = location.protocol==='file:' || window.__apexOffline;
+  const offline = currentArenaEndpoint()===null;
   return (
     <div className="fixed inset-4 md:inset-10 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl max-w-5xl mx-auto">
       <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">

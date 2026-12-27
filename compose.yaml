@@ -1,0 +1,13 @@
+services:
+  apex-arena:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      APEX_DATA: /data
+      APEX_MAX_CONNECTIONS: "128"
+    volumes:
+      - arena-data:/data
+    restart: unless-stopped
+volumes:
+  arena-data:

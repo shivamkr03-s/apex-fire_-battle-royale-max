@@ -1,0 +1,12 @@
+.git
+node_modules
+dist
+release
+.env
+.env.*
+.data
+.qa
+**/*.sqlite*
+**/*.bundle
+**/*.zip
+**/Apex-Fire*.html

@@ -44,7 +44,7 @@ For the touch test, use landscape mode. Use the left thumbstick, drag right to l
 
 Choose Online arena. Quick duel waits for a second guest. Alternatively, choose Create private room and give another player on this server the six-character room code. The host starts with 2–8 participants, assigned to the teams in join order. Use separate devices, browser profiles, or a private window when testing because guest credentials persist per browser. Keep the same browser profile to reconnect during the 15-second grace period. Both teams have a rifle, pistol and two medkits. The first to win two rounds takes the match.
 
-The server processes inputs at 25 Hz. It calculates movement, firing cadence, cover, hits, reloads, inventory, round scores and leaderboard results. Local bot history, equipment and currency stay in that browser. An existing local profile file is read on loopback for one-time migration without overwriting it. The original settings key is retained. Guest records, wins and kills use a separate SQLite file. Clearing browser storage removes access to the saved guest and local career.
+The server processes inputs at 25 Hz. It calculates movement, firing cadence, cover, hits, reloads, inventory, round scores and leaderboard results. Local bot history, equipment and currency stay in that browser. Optional one-time legacy profile import requires `APEX_IMPORT_LEGACY_PROFILE=1` on a private development loopback server; production never reads the legacy file. The original settings key is retained. Guest records, wins and kills use a separate SQLite file. Clearing browser storage removes access to the saved guest and local career.
 
 # Build and deploy
 
@@ -55,11 +55,11 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Stop the development server before starting the production server on the same port. `npm.cmd start` serves `dist` and WebSockets. Keep the project, server.ts, src and node_modules on the Node host. A static-only host cannot serve the online arena. The client stops after bounded connection attempts and offers a return to the lobby; local bot modes remain playable.
+Stop the development server before starting the production server on the same port. `npm.cmd start` serves `dist` and WebSockets. Keep the project, server.ts, src and node_modules on the Node host. A static-only host cannot serve the online arena without an explicitly configured, separately verified WSS server. See `docs/Online-Deployment.md` for the loopback container and production requirements. The client stops after bounded connection attempts and offers a return to the lobby; local bot modes remain playable.
 
 Run `npm.cmd run portable` to recreate `release/Apex-Fire-V2.html` from the production bundle. `npm.cmd run bake` regenerates the two character models. Only bake the generated assets. Keep original artist files in separate staging paths.
 
-The local development listener is 127.0.0.1 on port 3000. Use HOST and PORT to change the bind address and APEX_DATA to select a persistent data directory outside the web root. Use a TLS reverse proxy that preserves Host and supports WebSocket upgrades on /arena. Forward normal requests including /api/health to the same process. Keep development middleware private. Disable the legacy profile import route before putting a reverse proxy on the same machine. Incoming proxy connections can appear local. Back up the SQLite database and restrict file access to the service account. Rooms are in process memory. A restart clears active rooms. Multi-instance deployment, recovery of guest credentials, moderation, DDoS protection, full account authentication and production load testing remain open.
+The local development listener is 127.0.0.1 on port 3000. Use HOST and PORT to change the bind address and APEX_DATA to select a persistent data directory outside the web root. Use a TLS reverse proxy that preserves Host and supports WebSocket upgrades on /arena. Forward normal requests including /api/health to the same process. Keep development middleware private. Production always disables legacy profile import, avoiding proxy loopback ambiguity. Back up the SQLite database and restrict file access to the service account. Rooms are in process memory. A restart clears active rooms. Multi-instance deployment, recovery of guest credentials, moderation, DDoS protection, full account authentication and production load testing remain open.
 
 ## Dependencies and limits
 

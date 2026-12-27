@@ -1,3 +1,4 @@
+import {currentArenaEndpoint} from '../game/networking/endpoint';
 import React, { useState } from 'react';
 import { ChevronsRight, Crosshair, Gem, Coins, Settings, Package, Trophy, Store, SlidersHorizontal, Users, Smile, Radio, Plus, X, ChevronRight, Medal } from 'lucide-react';
 import {
@@ -87,7 +88,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
       {emoteWheelOpen && <aside>{EMOTES.map(em=><button key={em.id} onClick={()=>{onPlayEmote(em);setEmoteWheelOpen(false);}}>{em.name}</button>)}</aside>}
     </nav>
     <div className="crew">
-      {location.protocol!=='file:' && !window.__apexOffline && <button onClick={()=>onOpenModal('online')}><Radio size={17}/>Online arena<ChevronRight size={17}/></button>}
+      {currentArenaEndpoint()!==null && <button onClick={()=>onOpenModal('online')}><Radio size={17}/>Online arena<ChevronRight size={17}/></button>}
       <button onClick={()=>setFriendsExpanded(!friendsExpanded)}><Users size={17}/>Bot squad　{squadMembers.length+1}/4 {friendsExpanded ? <X size={16}/> : <Plus size={16}/>}</button>
       {friendsExpanded && <aside>{friends.map(f=>{
         const added=squadMembers.some(s=>s.uid===f.uid);

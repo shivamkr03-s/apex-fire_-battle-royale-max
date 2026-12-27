@@ -8,11 +8,12 @@ const app=express();
 const server=http.createServer(app);
 const data=process.env.APEX_DATA || path.resolve(import.meta.dirname,'.data');
 fs.mkdirSync(data,{recursive:true});
-const health=installRooms(server,path.join(data,'arena.sqlite'));
+const production=process.env.NODE_ENV==='production'||process.argv.includes('--production');
+const health=installRooms(server,path.join(data,'arena.sqlite'),{allowedOrigins:process.env.APEX_ALLOWED_ORIGINS,maxConnections:process.env.APEX_MAX_CONNECTIONS?Number(process.env.APEX_MAX_CONNECTIONS):undefined});
 app.get('/api/health',(_req,res)=>res.json(health()));
 app.get('/api/profile',(req,res)=>{
   // Import the previous local installation on loopback only. Never publish player files.
-  if(['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress??'')){
+  if(!production&&process.env.APEX_IMPORT_LEGACY_PROFILE==='1'&&['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress??'')){
     try {
       const p=JSON.parse(fs.readFileSync(path.join('/tmp','apex_fire_profile.json'),'utf8'));
       if(p.uid) {res.json({profile:p});return;}
@@ -21,7 +22,7 @@ app.get('/api/profile',(req,res)=>{
   res.json({profile:null});
 });
 app.use('/api',(_req,res)=>res.status(404).json({error:'Unknown route'}));
-if(process.env.NODE_ENV==='production'|| process.argv.includes('--production')){
+if(production){
   const dist=path.resolve(import.meta.dirname,'dist');
   app.use(express.static(dist));
   app.get('*',(_req,res)=>res.sendFile(path.join(dist,'index.html')));

@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {CanvasTexture} from 'three';
 import {Arena,mapId,tick} from './arena';
 import {createRankingStore} from './ranking';
+import {allowArenaOrigin,boundedPeerLimit,parseAllowedOrigins} from './endpoint';
 import {buildCombatWorld} from '../three/worldBuilder';
 
 interface Peer {
@@ -25,11 +26,12 @@ function send(peer:Peer|undefined,msg:unknown){
   if(peer?.readyState===1 && peer.bufferedAmount<65536)peer.send(JSON.stringify(msg));
 }
 
-export function installRooms(server:Server,dbPath:string) {
+export function installRooms(server:Server,dbPath:string,options:{allowedOrigins?:string;maxConnections?:number}={}) {
   const db=new DatabaseSync(dbPath);
   const ranking=createRankingStore(db);
   const ws=new WebSocketServer({noServer:true,maxPayload:1024});
   const sessions=new Map<string,Session>(),rooms=new Map<string,Arena>();
+  const peers=new Set<Peer>();const maxPeers=boundedPeerLimit(options.maxConnections),allowedOrigins=parseAllowedOrigins(options.allowedOrigins);
   const empty=new CanvasTexture({} as HTMLCanvasElement);
   const world=buildCombatWorld(mapId,{bumpNoise:empty,cobble:empty,wood:empty,water:empty,grass:empty,sandstone:empty,tarmac:empty,contactShadow:empty,dispose:()=>{}});
   const boxes=world.obstacles.map(({mesh,...o})=>o);
@@ -56,17 +58,15 @@ export function installRooms(server:Server,dbPath:string) {
   }
   server.on('upgrade',(req,socket,head)=>{
     if(req.url!=='/arena')return;
-    if(req.headers.origin){
-      try {if(new URL(req.headers.origin).host!==req.headers.host){socket.destroy();return;}}
-      catch{socket.destroy();return;}
-    }
+    if(!allowArenaOrigin(req.headers.origin,req.headers.host,allowedOrigins)||peers.size>=maxPeers){socket.destroy();return;}
     ws.handleUpgrade(req,socket,head,peer=>{
+      peers.add(peer);
       let user:Session|undefined;
       let stamp=Date.now(),count=0;
       const timeout=setTimeout(()=>{if(!user)peer.close();},8000);
       peer.on('error',()=>peer.close());
       peer.on('close',()=>{
-        clearTimeout(timeout);
+        peers.delete(peer);clearTimeout(timeout);
         if(user?.peer===peer){
           user.peer=undefined;
           user.room?.release(user.id);
@@ -153,6 +153,6 @@ export function installRooms(server:Server,dbPath:string) {
       }
     }
   },tick*1000);
-  server.on('close',()=>{clearInterval(interval);db.close();});
+  server.on('close',()=>{clearInterval(interval);for(const peer of peers)peer.close();peers.clear();db.close();});
   return ()=>({ok:true,playersOnline:[...sessions.values()].filter(u=>u.peer).length,rooms:rooms.size});
 }
