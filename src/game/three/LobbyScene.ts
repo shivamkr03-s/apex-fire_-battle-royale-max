@@ -89,14 +89,14 @@ export class LobbyScene {
     this.frameBackdrop();
 
     this.envTex = setupStudioEnvironment(renderer, this.scene);
-    this.tex = createTexturePack(renderer, false);
+    this.tex = createTexturePack(renderer, true);
 
     // Golden sunset desert lighting
-    const hemi = new THREE.HemisphereLight(0xcfe7ff, 0xc99065, 1.32);
+    const hemi = new THREE.HemisphereLight(0xafdcfa, 0x526473, .86);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffcd8d, 4.2);
-    sun.position.set(5, 6, -7);
+    const sun = new THREE.DirectionalLight(0xffc58a, 3.7);
+    sun.position.set(5, 6, -4);
     if (!isSoftwareGl && initial.graphicsPreset !== 'low') {
       sun.castShadow = true;
       sun.shadow.mapSize.set(1024, 1024);
@@ -112,45 +112,68 @@ export class LobbyScene {
     }
     this.scene.add(sun);
 
-    const rimLight = new THREE.DirectionalLight(0xffe4cb, 1.45);
+    const rimLight = new THREE.DirectionalLight(0xffe4cb, 1.8);
     rimLight.position.set(-5, 4, 6);
     this.scene.add(rimLight);
     this.glow.position.set(-1.45, 1.86, -.65);
     this.scene.add(this.glow);
-    const kicker = new THREE.DirectionalLight(0xb2edff, 2.1);
+    const kicker = new THREE.DirectionalLight(0x77ccff, 2.2);
     kicker.position.set(-3, 2, -2);
     this.scene.add(kicker);
     this.scene.environmentIntensity = .78;
 
-    // The matte supplies the distant valley. Only the live geometry casts
-    // onto the terrace, so shadows follow the hero and every emote.
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: .54 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    // Coastal command deck: an open horizon, real 3D circular dais, illuminated
+    // edge markers and industrial surface materials. Keep the operator unobstructed.
+    const deck = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 15, 1, 1),
+      new THREE.MeshStandardMaterial({color:0x3d5360,map:this.tex.tarmac,bumpMap:this.tex.bumpNoise,bumpScale:.06,roughness:.74,metalness:.28})
+    );
+    deck.position.set(0,-.105,-3);
+    deck.rotation.x=-Math.PI/2;
+    deck.receiveShadow=true;
+    this.scene.add(deck);
+
+    const platform=new THREE.Mesh(new THREE.CylinderGeometry(1.63,1.78,.095,72),new THREE.MeshStandardMaterial({
+      color:0x34414b,map:this.tex.cobble,roughness:.66,metalness:.43,bumpMap:this.tex.bumpNoise,bumpScale:.025
+    }));
+    platform.position.y=-.05;
+    platform.receiveShadow=true;
+    this.scene.add(platform);
+
+    const ring=(inner:number,outer:number,color:number,opacity=1)=>{
+      const m=new THREE.Mesh(new THREE.RingGeometry(inner,outer,96),new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:false}));
+      m.rotation.x=-Math.PI/2;m.position.y=.003;this.scene.add(m);
+    };
+    ring(1.43,1.46,0x62e8f5);
+    ring(1.57,1.60,0xffbb5a,.92);
+    ring(1.13,1.14,0x83d8e5,.36);
     const apron=new Details();
-    apron.box(0,-.08,-11,56,.15,34,0x545755);
-    for(let j=-7;j<=7;j++){
-      apron.box(j*3,.001,-11,.016,.001,34,0x282b2d);
-      apron.box(0,.002,j*3-15,56,.002,.022,0x282b2d);
-      apron.box(j*2,.01,-4,1.35,.012,.12,0xe1b44b);
-      for(const s of [-1,1]){
-        apron.box(s*7,2,j*2-12,.33,4,.33,0x34404b);
-        apron.box(s*7,3.8,j*2-12,.36,.11,.41,0xffb653);
+    // Low industrial safety rails frame the horizon rather than hiding the matte.
+    for(const side of [-1,1]){
+      for(let i=0;i<6;i++){
+        const x=side*(4.2+i*.82),z=-4.8-i*.40;
+        apron.box(x,.34,z,.10,.70,.10,0x364750);
+        apron.box(x,.73,z,.45,.09,.12,0x72b3c4);
       }
-    }
-    for(const s of [-1,1]){
-      apron.box(s*2,.012,-5,.072,.014,17,0xc6ba90);
-      for(let i=0;i<3;i++){
-        const x=s*(3.5+i*1.32),z=-4.8-i*.64;
-        apron.box(x,.54,z,1.21,1.08,1.2,0x454d38);
-        for(const k of [-1,1])apron.box(x+.38*k,.55,z,.093,1.14,1.22,0x212726);
+      for(let i=0;i<5;i++){
+        const x=side*(2.9+i*.90);
+        apron.box(x,-.09,-2.7,.45,.03,.12,0xffbe66);
       }
     }
     apron.build(this.scene);
-    this.aircraft.group.position.set(-3,2.6,-19);
-    this.aircraft.group.rotation.y=.59;
+    const ledMat=new THREE.MeshBasicMaterial({color:0x88f4ff});
+    const leds=new THREE.InstancedMesh(new THREE.BoxGeometry(.065,.012,.13),ledMat,24);
+    const matrix=new THREE.Matrix4();
+    for(let i=0;i<24;i++){
+      const angle=2*Math.PI*i/24;
+      matrix.makeRotationY(-angle);matrix.setPosition(1.51*Math.cos(angle),.007,1.51*Math.sin(angle));leds.setMatrixAt(i,matrix);
+    }
+    this.scene.add(leds);
+    this.aircraft.group.scale.setScalar(.55);
+    this.aircraft.group.position.set(-13,5.4,-32);
+    this.aircraft.group.rotation.y=.75;
     this.scene.add(this.aircraft.group);
+
     const dustGeo = new THREE.BufferGeometry();
     const xyz = Array.from({ length: 120 }, () => [
       Math.random() * 8 - 4, Math.random() * 3, Math.random() * 4 - 3,

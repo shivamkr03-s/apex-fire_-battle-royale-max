@@ -69,13 +69,18 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
         <div><strong>{profile.name}</strong><small>LV. {profile.level}　 {profile.xp} / {profile.xpToNext} XP</small>
         <div className="level-line"><div style={{width:profile.xp/profile.xpToNext*100+'%'}}/></div></div>
       </button>
+      <div className="lobby-brand" aria-label="Apex Fire Coastal Command">
+        <span className="lobby-brand-kicker">APEX FIRE / V2</span>
+        <strong>COASTAL COMMAND</strong>
+        <span className="lobby-brand-sub">OPERATOR SHOWCASE • LOCAL BOT MATCHES</span>
+      </div>
       <div className="status">
         <button onClick={()=>onOpenModal('store')}><Coins color="#ffc15d" size={17}/>{profile.gold.toLocaleString()}</button>
         <button onClick={()=>onOpenModal('store')}><Gem color="#70edff" size={17}/>{profile.diamonds.toLocaleString()}</button>
         <button onClick={()=>onOpenModal('settings')} aria-label="Open Settings"><Settings size={21}/></button>
       </div>
     </header>
-    <nav>{menu.map(([id,name,Icon])=><button key={id} onClick={()=>onOpenModal(id)}>
+    <nav><span className="menu-kicker">COMMAND CENTER</span>{menu.map(([id,name,Icon])=><button key={id} onClick={()=>onOpenModal(id)}>
       <Icon size={21} strokeWidth={1.8}/>{name}{id==='missions' && missions>0 && <b>{missions}</b>}
     </button>)}
       <button onClick={()=>setEmoteWheelOpen(!emoteWheelOpen)}><Smile size={21}/>Emotes</button>
@@ -97,7 +102,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
         <strong>{hero.name.split('"')[1] ?? hero.name}</strong>
         <span>{hero.skillName}</span>
       </button>
-      <div className="deploy">
+      <div className="deploy"><div className="deploy-label"><span className="ready-dot"/> READY TO DEPLOY <span>LOCAL</span></div>
         {selectedMode.startsWith('br_') && <div className="teams">
           {(['solo','duo','squad'] as const).map(t=><button key={t} aria-pressed={t===brSquadMode} onClick={()=>onToggleBrSquadMode(t)}>{t}</button>)}
         </div>}
@@ -105,7 +110,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
           <div><small>{MAPS_INFO[selectedMap].name}　/　BOTS</small>
           <strong>{currentMode.name}</strong></div><SlidersHorizontal size={21}/>
         </button>
-        <button className="launch" data-testid="lobby-start-btn" onClick={onStartMatch}>Start <ChevronsRight size={32} strokeWidth={3}/></button>
+        <button className="launch" data-testid="lobby-start-btn" onClick={onStartMatch}>Deploy <ChevronsRight size={32} strokeWidth={3}/></button>
       </div>
     </footer>
   </div>;

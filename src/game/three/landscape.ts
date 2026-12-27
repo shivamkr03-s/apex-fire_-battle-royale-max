@@ -8,14 +8,14 @@ function rng(seed: number) {
 
 // Fixed to the eye, so the horizon remains continuous during the plane drop.
 export function addSky(scene: THREE.Scene, map: MapId) {
-  const warm = map === 'mill_yard';
-  const haze = new THREE.Color(warm ? 0xffdeb2 : 0xc9d9db);
+  const warm = map !== 'skydeck_arena';
+  const haze = new THREE.Color(warm ? 0xd4ac8c : 0xc2dce8);
   scene.fog = new THREE.FogExp2(haze, (map === 'ember_coast'||map==='suryagarh') ? .00155 : map === 'emerald_island' ? .0056 : .009);
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
       clock: { value: 0 }, horizon: { value: haze },
-      zenith: { value: new THREE.Color(warm ? 0x44617a : 0x24649c) },
+      zenith: { value: new THREE.Color(warm ? 0x25496a : 0x1f5b88) },
     },
     vertexShader: `
       varying vec3 dir;
@@ -44,9 +44,11 @@ export function addSky(scene: THREE.Scene, map: MapId) {
         vec2 uv = ray.xz/(h+.055)*1.4;
         uv.x += clock*.009;
         float f = .52*noise(uv)+.27*noise(uv*2.13)+.14*noise(uv*4.53)+.07*noise(uv*9.5);
-        c = mix(c,vec3(1.,.968,.90),smoothstep(.48,.77,f)*smoothstep(.015,.18,h));
-        float sun = max(dot(ray,normalize(vec3(32.,32.,28.))),0.);
-        c += vec3(1.,.78,.5)*(.42*pow(sun,12.)+.5*pow(sun,190.)+2.*smoothstep(.9998,.99998,sun));
+        float clouds=smoothstep(.49,.76,f)*smoothstep(.025,.20,h);
+        vec3 cloudColor=mix(vec3(.46,.54,.67),vec3(1.,.82,.62),smoothstep(.47,.74,f));
+        c=mix(c,cloudColor,clouds*.86);
+        float sun = max(dot(ray,normalize(vec3(64.,34.,56.))),0.);
+        c += vec3(1.,.67,.34)*(.28*pow(sun,8.)+.68*pow(sun,150.)+2.*smoothstep(.9995,.9999,sun));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,

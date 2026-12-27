@@ -418,11 +418,11 @@ export class CombatEngine {
     this.camera = new THREE.PerspectiveCamera(58, w / h, 0.105, config.mapId==='suryagarh'?2900:config.mapId==='ember_coast'?1550:420);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0xd4e9ff, 0xb89970, 1.41);
+    const hemi = new THREE.HemisphereLight(0xb6d6ef, 0x87745e, .97);
     this.scene.add(hemi);
 
-    const sun = this.sun = new THREE.DirectionalLight(0xffe5bd, 2.72);
-    sun.position.set(64, 64, 56);
+    const sun = this.sun = new THREE.DirectionalLight(0xffc98f, 2.95);
+    sun.position.set(64, 34, 56);
     this.scene.add(sun.target);
     if (!isSoftwareGl && config.graphicsPreset !== 'low') {
       sun.castShadow = true;
@@ -1828,8 +1828,8 @@ export class CombatEngine {
         if(this.config.mapId==='suryagarh'&&this.scene.fog instanceof THREE.FogExp2){
           const cloud=.5-.5*Math.cos(this.stepTime*.038);
           this.scene.fog.density=.00105+cloud*.00145;
-          this.sun.intensity=2.85-1.28*cloud;
-          this.sun.color.setRGB(1,.86+.09*cloud,.65+.34*cloud);
+          this.sun.intensity=2.95-1.1*cloud;
+          this.sun.color.setRGB(1,.71+.18*cloud,.42+.42*cloud);
         }
         if(this.wind)this.wind.value=this.stepTime;
       }
@@ -1838,7 +1838,7 @@ export class CombatEngine {
       if (this.sun.castShadow) {
         const {x,z} = this.player.position;
         const cx = Math.round(x/8)*8, cz = Math.round(z/8)*8;
-        this.sun.position.set(cx+64,64,cz+56);
+        this.sun.position.set(cx+64,34,cz+56);
         this.sun.target.position.set(cx,0,cz);
       }
     }
