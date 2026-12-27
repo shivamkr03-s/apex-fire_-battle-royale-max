@@ -1,0 +1,20 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import assert from 'node:assert/strict';
+// Keep the full portable HTML for offline use; the website requests only needed files.
+const root=path.resolve('release/web');fs.mkdirSync(path.join(root,'web-assets'),{recursive:true});
+const read=p=>fs.readFileSync(path.join('dist',p));
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex').slice(0,16);
+function emit(name,bytes){const ext=path.extname(name),base=path.basename(name,ext),rel='web-assets/'+base+'-'+hash(bytes)+ext;fs.writeFileSync(path.join(root,rel),bytes);return '/'+rel;}
+const assets=['oasis-cinematic.jpg','terrain-cinematic.jpg','ph-diff.jpg','ph-normal.jpg','ph-rough.jpg','ph-rock-face.glb','ph-foliage-cluster.png','ph-facade-windows.glb','transport-aircraft.glb','assets/characters/field-operator.glb','assets/characters/coast-ranger.glb','assets/characters/female-operator.glb'];
+const page=read('index.html').toString(),js=page.match(/src="\/(assets\/[^"]+\.js)"/)[1],css=page.match(/href="\/(assets\/[^"]+\.css)"/)[1];
+let code=read(js).toString();const manifest={};for(const a of assets){const url=emit(a,read(a));manifest[a]=url;code=code.replaceAll('/'+a,url);}
+const models=Object.fromEntries(['studio','field'].map(q=>[q,emit('phantom-'+q+'.glb',read('assets/characters/phantom-'+q+'.glb'))]));
+const jsOut=emit('apex-client.js',Buffer.from(code)),cssOut=emit('apex-client.css',read(css));
+const config='<script>window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';</script>';
+const index=page.replace('<script type="module"',config+'<script type="module"').replace('/'+js,jsOut).replace('/'+css,cssOut);
+assert.ok(Buffer.byteLength(index)<3000);assert.ok(!index.includes('data:model/'));
+fs.writeFileSync(path.join(root,'index.html'),index);fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({entry:jsOut,css:cssOut,models,assets:manifest},null,2));
+fs.copyFileSync('public/assets/characters/field-operator-MIT.txt',path.join(root,'web-assets','field-operator-MIT.txt'));
+console.log('Split web index',Buffer.byteLength(index),'bytes; client',Buffer.byteLength(code),'bytes; assets loaded independently.');

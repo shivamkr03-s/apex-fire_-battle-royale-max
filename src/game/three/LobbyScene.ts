@@ -46,7 +46,7 @@ export class LobbyScene {
 
   private activeEmote: EmoteDef['animType'] | null = null;
   private emoteTimer = 0;
-  private aircraft=buildDropPlane();
+  private aircraft=buildDropPlane(typeof window!=='undefined'&&window.innerWidth>=700);
   inspect(front:number,zoom:number){
     this.userYaw=front;
     this.zoomGoal=zoom;
