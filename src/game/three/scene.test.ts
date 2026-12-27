@@ -64,6 +64,7 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
   const groups = [plane.group];
   for (const id of ['suryagarh','ember_coast','emerald_island', 'mill_yard', 'skydeck_arena', 'coastal_village'] as const) {
     const world = buildCombatWorld(id, textures);
+    if(id==='suryagarh'||id==='ember_coast'){const full=world.group.children.find(o=>o.userData.flightTerrainFull) as THREE.Mesh;const low=world.group.children.find(o=>o.userData.flightTerrainLow) as THREE.Mesh;assert.ok(full.visible&&!low.visible);assert.ok(low.geometry.index!.count<full.geometry.index!.count*.2);}
     assert.ok(world.spawnPointsA.length && world.spawnPointsB.length);
     assert.ok(world.obstacles.length);
     if(id==='suryagarh'){

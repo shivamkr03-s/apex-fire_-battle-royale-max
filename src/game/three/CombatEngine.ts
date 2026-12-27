@@ -289,6 +289,7 @@ export class CombatEngine {
   private maxRatio = 1;
   private qualityState = initialQualityState();
   private aerialVisuals=false;
+  private planeTerrainLod=false;
   private preparing=true;
   private accumulator = 0;
   private get br() {return this.config.mode.startsWith('br_');}
@@ -496,6 +497,12 @@ export class CombatEngine {
     return this.config.resolutionScale||this.config.graphicsPreset==='ultra'?this.maxRatio:Math.min(this.maxRatio,.85);
   }
   private updateAerialVisuals(){
+    const plane=this.player?.dropState==='in_plane'&&this.br;
+    if(plane!==this.planeTerrainLod){
+      this.planeTerrainLod=plane;
+      this.world.group.traverse(o=>{if(o.userData.flightTerrainFull)o.visible=!plane;if(o.userData.flightTerrainLow)o.visible=plane;});
+      this.renderer.domElement.dataset.terrainLod=plane?'flight':'full';
+    }
     const air=this.player?.dropState!=='landed' && this.br;
     if(air===this.aerialVisuals)return;
     this.aerialVisuals=air;

@@ -10,7 +10,7 @@ function rng(seed: number) {
 export function addSky(scene: THREE.Scene, map: MapId) {
   const warm = map !== 'skydeck_arena';
   const haze = new THREE.Color(warm ? 0xd4ac8c : 0xc2dce8);
-  scene.fog = new THREE.FogExp2(haze, (map === 'ember_coast'||map==='suryagarh') ? .00155 : map === 'emerald_island' ? .0056 : .009);
+  scene.fog = new THREE.FogExp2(haze, (map === 'ember_coast'||map==='suryagarh') ? .00105 : map === 'emerald_island' ? .0056 : .009);
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: {

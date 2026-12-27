@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ObstacleBox } from './worldBuilder';
 import { Details } from './landscape';
+import {terrainBiome} from './terrainBiome';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -228,7 +229,12 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
       const canopy=new THREE.InstancedMesh(leaves,foliage,96), bark=new THREE.InstancedMesh(trunk,barkMaterial,96);
       let count=0;
       for(let i=0;i<96;i++) {
-        const u=x+random()*250,v=z+random()*250,h=elevation(u,v,sun);
+        let u=x+random()*250,v=z+random()*250;
+          // Concentrate existing tree budget in natural woodland groups rather than a uniform scatter.
+          let best=terrainBiome(u,v,sun).forest;
+          for(let j=0;j<2;j++){const a=x+random()*250,b=z+random()*250,score=terrainBiome(a,b,sun).forest;
+            if(score>best){u=a;v=b;best=score;}}
+          const h=elevation(u,v,sun);
         if(h<.12)continue;
         const scale=.8+random()*.9;
         t.position.set(u,h+1.8*scale,v);

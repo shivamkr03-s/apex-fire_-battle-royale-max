@@ -1,4 +1,5 @@
 import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
+import {terrainBiome} from './terrainBiome';
 import { addPalmTree, dressMap, tile } from './landscape';
 import * as THREE from 'three';
 import type { MapId } from '../catalog';
@@ -344,7 +345,8 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   const sun=mapId==='suryagarh';
   const extended = sun || mapId === 'ember_coast';
   const islandRadius = sun?1250:extended ? coastRadius : 134;
-  const islandBase = new THREE.Mesh(new THREE.RingGeometry(0, islandRadius, extended ? 512 : 128, extended ? 250 : 48).rotateX(-Math.PI / 2), grassMat);
+  const makeIslandGround=(segments:number,rings:number)=>{
+  const islandBase = new THREE.Mesh(new THREE.RingGeometry(0,islandRadius,segments,rings).rotateX(-Math.PI / 2),grassMat);
   // Vary the dry and green patches at a larger scale than the grass tile.
   const ground = islandBase.geometry;
   const field = ground.attributes.position;
@@ -352,9 +354,12 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   for (let i = 0; i < field.count; i++) {
     const x = field.getX(i), z = field.getZ(i);
     if (extended) field.setY(i,elevation(x,z,sun));
-    const moisture = .5 + .24 * Math.sin(x * .13 + z * .23) + .15 * Math.cos(z * .38 - x * .3) + .11 * Math.sin(x * .67 + z * .25);
+    const biome=terrainBiome(x,z,sun);
+    const moisture=THREE.MathUtils.smoothstep(biome.wet,.24,.77);
     const shoulder = 1 - THREE.MathUtils.smoothstep(Math.min(Math.abs(x), Math.abs(z)), 5, 9);
-    const c = new THREE.Color(0xc59754).lerp(new THREE.Color(0xd6e7bc), moisture * (1 - shoulder));
+    const c=new THREE.Color(0xc6a479).lerp(new THREE.Color(0x73965e),moisture);
+    c.lerp(new THREE.Color(0x65736b),THREE.MathUtils.smoothstep(biome.rock,.63,.87)*.64);
+    c.lerp(new THREE.Color(0xc1a782),shoulder*.8);
     colors.push(c.r, c.g, c.b);
   }
   ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -362,7 +367,11 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   ground.computeVertexNormals();
   tile(islandBase.geometry, 7);
   islandBase.receiveShadow = true;
-  group.add(islandBase);
+  return islandBase;
+  };
+  const groundFull=makeIslandGround(extended?512:128,extended?250:48);
+  groundFull.userData.flightTerrainFull=extended;group.add(groundFull);
+  if(extended){const low=makeIslandGround(192,96);low.userData.flightTerrainLow=true;low.visible=false;group.add(low);}
 
   // Sandy coastal beach ring
   const beachRing = new THREE.Mesh(new THREE.RingGeometry(islandRadius - 9, islandRadius + 7, 64), sandMat);
