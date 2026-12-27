@@ -1,6 +1,7 @@
 import type {MapId} from './catalog';
 import {coastSites,coastRadius,sunSites,elevation} from './three/coast';
 import {terrainBiome} from './three/terrainBiome';
+import {islandRoadSegments} from './three/roadNetwork';
 
 export type MapPoint={x:number;y:number};
 type District=readonly [string,number,number];
@@ -35,8 +36,8 @@ export function getLandChart(id:MapId):LandChart{
   }
  }
  const p=(x:number,z:number)=>{const r=islandPoint(id,x,z);return r.x.toFixed(2)+' '+r.y.toFixed(2)};
- const edge=big?(sun?1200:940):114;
- const roads='M'+p(0,-edge)+'L'+p(0,edge)+'M'+p(-edge,0)+'L'+p(edge,0)+(big?districts(id).filter((_,i)=>sun||(i!==3&&i!==7)).map(([,x,z])=>'M'+p(0,z)+'L'+p(x,z)).join(''):'');
+ const layout=islandRoadSegments(big,sun,districts(id));
+ const roads=[layout[1],layout[0],...layout.slice(2)].map(s=>s.axis==='x'?'M'+p(s.start,s.fixed)+'L'+p(s.end,s.fixed):'M'+p(s.fixed,s.start)+'L'+p(s.fixed,s.end)).join('');
  // Offset labels away from the central road; the full name remains in the SVG title.
  const points=districts(id).map(([name,x,z])=>({name,point:islandPoint(id,x,z)}));
  const occupied:{l:number;r:number;t:number;b:number}[]=points.map(({point:{x,y}})=>({l:x-1.2,r:x+1.2,t:y-1.2,b:y+1.2}));

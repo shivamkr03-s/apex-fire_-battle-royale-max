@@ -8,6 +8,7 @@ import {IslandChart} from './IslandChart';
 import {buildCombatWorld} from '../game/three/worldBuilder';
 import {createTexturePack,createConfiguredRenderer,releaseConfiguredRenderer} from '../game/three/materials';
 import {disposeTree} from '../game/animation/skin';
+import {prepareWoodlandDetail,updateWoodlandDetail,disposeWoodlandDetail} from '../game/three/forestVisual';
 
 const cache=new Map<MapId,string>();
 export const previewPixelRatio=(preset:GraphicsPreset,dpr:number)=>Math.min(preset==='low'?1:1.25,Math.max(.5,Number.isFinite(dpr)?dpr:1));
@@ -20,8 +21,8 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
   useEffect(()=>{
     const el=host.current!;
     setStatus('loading');setFocus(0);
-    let renderer:T.WebGLRenderer;
-    try{renderer=createConfiguredRenderer(el,preset).renderer;}catch{setStatus('unavailable');return;}
+    let renderer:T.WebGLRenderer,software=false;
+    try{const configured=createConfiguredRenderer(el,preset);renderer=configured.renderer;software=configured.isSoftwareGl;}catch{setStatus('unavailable');return;}
     renderer.setPixelRatio(previewPixelRatio(preset,devicePixelRatio));
     const pack=createTexturePack(renderer);
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(47,1,.2,5200);
@@ -32,7 +33,8 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     scene.add(sun,new T.HemisphereLight(0xe4f4ff,0x94826a,1.95));
     const controls=new OrbitControls(camera,renderer.domElement);
     controls.minDistance=6;controls.maxPolarAngle=1.51;controls.maxDistance=2550;
-    const render=()=>renderer.render(scene,camera);
+    let world:T.Group|undefined,disposed=false,frame=0;
+    const render=()=>{if(world)updateWoodlandDetail(world,controls.target.x,controls.target.z,preset,false,software);renderer.render(scene,camera);};
     const resize=()=>{
       const w=el.clientWidth||320,h=el.clientHeight||230;
       renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();render();
@@ -47,7 +49,6 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
       controls.update();render();
     };
     move.current=i=>view(id,i);
-    let world:T.Group|undefined,disposed=false,frame=0;
     const timers:number[]=[];
     const snapshot=()=>{
       if(disposed||!world)return;
@@ -59,14 +60,14 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     frame=requestAnimationFrame(()=>{
       if(disposed)return;
       try{
-        world=buildCombatWorld(id,pack).group;scene.add(world);view(id,0);
+        world=buildCombatWorld(id,pack).group;scene.add(world);prepareWoodlandDetail(world,preset,software);view(id,0);
         controls.addEventListener('change',render);snapshot();setStatus('ready');
         void pack.ready?.then(snapshot).catch(()=>{});
         // A few bounded draws reveal asynchronously loaded original geometry.
         for(const ms of [400,1200,2200])timers.push(window.setTimeout(snapshot,ms));
       }catch{setStatus('unavailable');}
     });
-    return ()=>{disposed=true;cancelAnimationFrame(frame);timers.forEach(clearTimeout);move.current=()=>{};ro.disconnect();controls.dispose();disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
+    return ()=>{disposed=true;cancelAnimationFrame(frame);timers.forEach(clearTimeout);move.current=()=>{};ro.disconnect();controls.dispose();if(world)disposeWoodlandDetail(world);disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
   },[id,preset,update]);
   return <section className="mb-5">
     <h2 className="font-display text-lg text-white">{MAPS_INFO[id].name}</h2>

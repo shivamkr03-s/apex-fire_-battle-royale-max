@@ -103,7 +103,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
         <strong>{hero.name.split('"')[1] ?? hero.name}</strong>
         <span>{['field_operator','coast_ranger'].includes(profile.equippedOutfitId)?hero.skillName:'Try Field Operator in Operators'}</span>
       </button>
-      <div className="deploy"><div className="deploy-label"><span className="ready-dot"/> READY TO DEPLOY <span>LOCAL</span></div>
+      <div className="deploy"><div className="deploy-label"><span className="ready-dot"/> ROUTE SELECTED <span>LOCAL</span></div>
         {selectedMode.startsWith('br_') && <div className="teams">
           {(['solo','duo','squad'] as const).map(t=><button key={t} aria-pressed={t===brSquadMode} onClick={()=>onToggleBrSquadMode(t)}>{t}</button>)}
         </div>}

@@ -21,11 +21,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
   ] as const;
 
   return (
-    <div className="fixed inset-4 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[570px] max-h-[94dvh] z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl">
+    <section role="dialog" aria-labelledby="settings-title" className="launch-settings fixed inset-4 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[570px] max-h-[94dvh] z-40 bg-slate-950/96 flex flex-col pointer-events-auto shadow-2xl" onKeyDown={e=>{if(e.key==="Escape")onClose()}}>
       <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
-        <div className="flex items-center gap-2 font-display font-bold text-lg text-white tracking-wider">
+        <div id="settings-title" className="flex items-center gap-2 font-display font-bold text-lg text-white tracking-wider">
           <Sliders className="w-5 h-5 text-amber-400" />
-          GRAPHICS, CONTROLS & AUDIO
+          DEVICE PREFERENCES
         </div>
         <button
           type="button"
@@ -38,14 +38,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
       </div>
 
       <div className="p-4 flex flex-col gap-5 overflow-y-auto min-h-0">
+        <p className="launch-settings-note">Personalize graphics, controls and audio. Your choices are saved on this device when storage is available.</p>
         {/* Graphics Presets */}
         <div>
           <div className="text-xs font-mono text-slate-400 uppercase mb-2">GRAPHICS QUALITY PRESET</div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="launch-settings-presets grid grid-cols-2 sm:grid-cols-4 gap-2">
             {(['low', 'medium', 'high', 'ultra'] as GraphicsPreset[]).map((preset) => (
               <button
                 key={preset}
                 type="button"
+                aria-pressed={settings.graphicsPreset===preset}
                 onClick={() => onChange({ ...settings, graphicsPreset: preset })}
                 className={`py-2 text-xs font-display font-bold uppercase border cursor-pointer ${
                   settings.graphicsPreset === preset
@@ -53,7 +55,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
                     : 'bg-slate-900 text-slate-300 hover:text-white border-slate-700'
                 }`}
               >
-                {preset}
+                <strong>{preset}</strong>
+                <small>{({low:'Performance',medium:'Balanced',high:'Detail',ultra:'Max detail'})[preset]}</small>
               </button>
             ))}
           </div>
@@ -71,6 +74,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
               <button
                 key={c.id}
                 type="button"
+                aria-pressed={settings.controlScheme===c.id}
                 onClick={() => onChange({ ...settings, controlScheme: c.id })}
                 className={`py-2 text-xs font-display font-bold border cursor-pointer ${
                   settings.controlScheme === c.id
@@ -118,7 +122,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
             />
           </label>
 
-          <div className="grid grid-cols-2 gap-3 text-xs text-slate-200">
+          <div className="launch-settings-grid grid grid-cols-2 gap-3 text-xs text-slate-200">
             <label>Bot difficulty
               <select className="block w-full mt-1 bg-slate-800 p-2" value={settings.difficulty??1}
                 onChange={e=>onChange({...settings,difficulty:+e.target.value})}>
@@ -187,7 +191,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

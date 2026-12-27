@@ -1,3 +1,4 @@
+import {prepareWoodlandDetail,updateWoodlandDetail,disposeWoodlandDetail} from './forestVisual';
 import {FramePacer} from '../rendering/framePacing';
 import {clampTouchAxis} from '../touchInput';
 import { adaptRenderQuality, initialQualityState } from '../rendering/AdaptiveQuality';
@@ -63,6 +64,7 @@ import { animateParachuteVisual, resetParachuteVisual } from './parachuteVisual'
 import {attachFieldOperator,detachFieldOperator,fieldVariantFor,selectNearbyOperators} from './fieldOperator';
 import {buildFluxWallVisual} from './fluxWallVisual';
 import {aerialDetail,applyAerialDetail,DropCameraRig,type AerialDetail} from './dropPresentation';
+import {animateCoastalWater} from './coastalWater';
 
 export type TeamSide = 'A' | 'B';
 export type AiPolicy = 'rusher' | 'flanker' | 'cover' | 'sniper';
@@ -482,6 +484,7 @@ export class CombatEngine {
       await Promise.race([Promise.all([this.tex.ready??Promise.resolve(),this.dropPlane?.ready??Promise.resolve(false)]),new Promise<void>(r=>setTimeout(r,2200))]);
       if(this.dropPlane)void this.dropPlane.ready.then(loaded=>{if(loaded&&!this.disposed)this.renderer.domElement.dataset.transportVisual='cc0-pbr';});
       if(this.disposed)return;
+      prepareWoodlandDetail(this.world.group,config.graphicsPreset,this.isSoftwareGl);
       if(config.graphicsPreset!=='low'){
         const scan=scannedCoast(this.world.arenaRadius,config.graphicsPreset==='medium'?2:4);
         void scan.then(mesh=>{
@@ -1921,7 +1924,9 @@ export class CombatEngine {
       }
       this.updateAerialVisuals();
       this.updateCamera(dt);
-      this.tex.water.offset.set(now*.000017, now*.000029);
+      updateWoodlandDetail(this.world.group,this.player.position.x,this.player.position.z,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
+      this.tex.water.offset.set(this.stepTime*.017,this.stepTime*.029);
+      for(const part of this.world.animatedParts)if(part.kind==='water')animateCoastalWater(part.obj,this.stepTime);
       if (this.sun.castShadow) {
         const {x,z} = this.player.position;
         const cx = Math.round(x/8)*8, cz = Math.round(z/8)*8;
@@ -2786,6 +2791,7 @@ export class CombatEngine {
   public dispose(): void {
     if(this.recording?.state==='recording')this.recording.stop();
     this.disposed = true;
+    disposeWoodlandDetail(this.world.group);
     for(const c of this.combatants)detachFieldOperator(c.rig);this.activeExternalBots.clear();
     if(!this.renderer){disposeTree(this.scene);this.tex.dispose();return;}
     this.cancelFrame();

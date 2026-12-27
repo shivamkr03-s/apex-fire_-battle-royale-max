@@ -1,5 +1,7 @@
 import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
-import {terrainBiome} from './terrainBiome';
+import {applyTerrainSurface} from './terrainSurface';
+import {createCoastalWater} from './coastalWater';
+import {buildIslandRoadNetwork,islandRoadSegments} from './roadNetwork';
 import {attachLandmarkVisual} from './landmarkVisual';
 import { addPalmTree, dressMap, tile } from './landscape';
 import * as THREE from 'three';
@@ -199,15 +201,9 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
     beach.receiveShadow = true;
     group.add(beach);
 
-    // Crystal tropical ocean along North/West edge
-    const ocean = new THREE.Mesh(
-      new THREE.PlaneGeometry(400, 400),
-      new THREE.MeshStandardMaterial({ color: 0x287375, bumpMap: tex.water, bumpScale: .094, roughness: 0.23, metalness: 0.28 }),
-    );
-    ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(0, -0.12, 0);
-    group.add(ocean);
-    animatedParts.push({ obj: ocean, kind: 'water' });
+    // Depth tint, photo-style surface normals and subtle coastal breakers.
+    const ocean=createCoastalWater(arenaRadius+14,Math.hypot(200,200),tex.water,-.12);
+    group.add(ocean);animatedParts.push({obj:ocean,kind:'water'});
 
     // Wooden Stilt Houses on West & East Flanks + Central Dock Pier
     addBoxObstacle(group, obstacles, 'pier_deck', 0, 0, -18, 12, 0.35, 22, woodMat, false);
@@ -349,24 +345,9 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   const islandRadius = sun?1250:extended ? coastRadius : 134;
   const makeIslandGround=(segments:number,rings:number)=>{
   const islandBase = new THREE.Mesh(new THREE.RingGeometry(0,islandRadius,segments,rings).rotateX(-Math.PI / 2),grassMat);
-  // Vary the dry and green patches at a larger scale than the grass tile.
-  const ground = islandBase.geometry;
-  const field = ground.attributes.position;
-  const colors = [];
-  for (let i = 0; i < field.count; i++) {
-    const x = field.getX(i), z = field.getZ(i);
-    if (extended) field.setY(i,elevation(x,z,sun));
-    const biome=terrainBiome(x,z,sun);
-    const moisture=THREE.MathUtils.smoothstep(biome.wet,.24,.77);
-    const shoulder = 1 - THREE.MathUtils.smoothstep(Math.min(Math.abs(x), Math.abs(z)), 5, 9);
-    const c=new THREE.Color(0xc6a479).lerp(new THREE.Color(0x73965e),moisture);
-    c.lerp(new THREE.Color(0x65736b),THREE.MathUtils.smoothstep(biome.rock,.63,.87)*.64);
-    c.lerp(new THREE.Color(0xc1a782),shoulder*.8);
-    colors.push(c.r, c.g, c.b);
-  }
-  ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  grassMat.vertexColors = true;
-  ground.computeVertexNormals();
+  // Reuse only deterministic CPU height/color samples on repeated matches.
+  applyTerrainSurface(islandBase.geometry,mapId,segments,rings);
+  grassMat.vertexColors=true;
   tile(islandBase.geometry, 7);
   islandBase.receiveShadow = true;
   return islandBase;
@@ -384,28 +365,13 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   beachRing.position.y = 0.02;
   group.add(beachRing);
 
-  // Surrounding ocean plane
-  const brOcean = new THREE.Mesh(
-    new THREE.RingGeometry(islandRadius + 5, islandRadius+700, 128),
-    new THREE.MeshStandardMaterial({ color: 0x285e6d, bumpMap: tex.water, bumpScale: .094, roughness: 0.23, metalness: 0.25 }),
-  );
-  brOcean.rotation.x = -Math.PI / 2;
-  brOcean.position.y = -0.15;
-  group.add(brOcean);
-  animatedParts.push({ obj: brOcean, kind: 'water' });
+  // One radial ocean surface and one lightweight breaker batch.
+  const brOcean=createCoastalWater(islandRadius+5,islandRadius+700,tex.water);
+  group.add(brOcean);animatedParts.push({obj:brOcean,kind:'water'});
 
-  // Cross-island tarmac highway roads
-  const roadN = new THREE.Mesh(new THREE.BoxGeometry(10, 0.05, 228), tarmacMat);
-  roadN.position.y = -.018;
-  tile(roadN.geometry, 5);
-  roadN.receiveShadow = true;
-  group.add(roadN);
-
-  const roadE = new THREE.Mesh(new THREE.BoxGeometry(228, 0.05, 10), tarmacMat);
-  roadE.position.y = -.017;
-  tile(roadE.geometry, 5);
-  roadE.receiveShadow = true;
-  group.add(roadE);
+  // Same real in-game road footprints, now full-length photographed asphalt
+  // and continuous world-space UVs/paint with cut-open junctions.
+  group.add(buildIslandRoadNetwork(islandRoadSegments(extended,sun,sun?sunSites:coastSites),tarmacMat));
 
   // 1. Central Military Compound, Watchtower & Vaultable Perimeter Walls
   addBoxObstacle(group, obstacles, 'mil_hq', -16, 0, -16, 13, 6.2, 11, stoneMat, true);

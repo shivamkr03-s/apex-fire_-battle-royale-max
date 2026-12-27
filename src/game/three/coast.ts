@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ObstacleBox } from './worldBuilder';
 import { Details } from './landscape';
 import {terrainBiome} from './terrainBiome';
+import {createWoodlandBarkMaterial,registerWoodland,type ForestTree} from './forestVisual';
 import {addCityDistrict} from './cityDistrict';
 import {CottageInteriorBatch} from './cottageInterior';
 import {addRoyalFort} from './fortDistrict';
@@ -50,10 +51,12 @@ export function elevation(x:number,z:number,sun=false) {
   const d = Math.hypot(x,z);
   if (d < 145 || d>limit) return 0;
   let edge = Math.min(d-145,limit-d,Math.abs(x)-6,Math.abs(z)-6);
+  if(edge<=0)return 0;
   for (const [,cx,cz] of sun?sunSites:coastSites) {
     const u=Math.abs(x-cx), v=Math.abs(z-cz);
     edge = Math.min(edge, Math.max(u,v)-64);
     if (x*cx>=0 && Math.abs(x)<Math.abs(cx)) edge=Math.min(edge, v-5);
+    if(edge<=0)return 0;
   }
   const smooth=THREE.MathUtils.smoothstep(edge,0,90);
   return smooth * (12+Math.sin(x*.019+z*.012)*7+Math.sin(z*.031)*4+Math.cos(x*.051)*2+
@@ -118,18 +121,8 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   for(const [x,z] of [[-24,24],[-24,44],[24,24],[24,44],[-42,34],[42,34]]) house(x,z,x>0?0xd5ae78:0xd4cbb2,'cottage'+x+z,true);
   if(extended) {
     const asphalt=0x474d4e;
-    for(const s of [-1,1]) {
-      b.box(0,.02,s*(sun?657:527),10,.035,(sun?1086:826),asphalt);
-      b.box(s*(sun?657:527),.02,0,(sun?1086:826),.035,10,asphalt);
-      for(let k=116;k<(sun?1200:940);k+=8){
-        b.box(0,.05,s*k,.14,.02,3,0xe7ce8d);
-        b.box(s*k,.05,0,3,.02,.14,0xe7ce8d);
-      }
-    }
     (sun?sunSites:coastSites).forEach(([name,cx,cz],i)=>{
       if (!sun && (i===3 || i===7)) return;
-      b.box(cx/2,.026,cz,Math.abs(cx),.04,7,asphalt);
-      for(let x=10;x<Math.abs(cx);x+=9) b.box(Math.sign(cx)*x,.06,cz,3,.015,.12,0xd6d1b1);
       const tint=[0x968373,0x58767d,0xb3b6a3,0xcba274,0xa95f44][i%5];
       for (const s of [-1,1]) {
         house(cx+s*19,cz+s*19,tint,name+s,true);
@@ -223,7 +216,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
     const foliage=leafTexture?
       new THREE.MeshBasicMaterial({map:leafTexture,alphaTest:.48,side:THREE.DoubleSide,depthWrite:true}):
       new THREE.MeshStandardMaterial({roughness:.94,flatShading:true});
-    const barkMaterial=new THREE.MeshStandardMaterial({roughness:.98,flatShading:true});
+    const barkMaterial=createWoodlandBarkMaterial(),woodland:ForestTree[]=[];
     let seed=381;
     const random=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
     const t=new THREE.Object3D();
@@ -244,18 +237,21 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         t.scale.setScalar(scale);
         t.updateMatrix();
         bark.setMatrixAt(count,t.matrix);
-        bark.setColorAt(count,new THREE.Color(0x554637));
+        bark.setColorAt(count,new THREE.Color(0xffffff));
         t.position.y+=scale*3;
-        t.scale.set(scale*2.4,scale*(2+random()*2),scale*2.4);
+        const crownFactor=2+random()*2;
+        t.scale.set(scale*2.4,scale*crownFactor,scale*2.4);
         t.updateMatrix();
         canopy.setMatrixAt(count,t.matrix);
         canopy.setColorAt(count,leafTexture?new THREE.Color(0xffffff).lerp(new THREE.Color(0x829b63),random()*.46):new THREE.Color().setHSL(.18+random()*.118,.32,.2+random()*.13));
         obstacles.push({id:'trunk',minX:u-.25,maxX:u+.25,minZ:v-.25,maxZ:v+.25,minY:h-1,maxY:h+4*scale});
+        woodland.push({x:u,y:h,z:v,scale,crownFactor,bark,canopy,index:count});
         count++;
       }
       canopy.count=bark.count=count;
-      if(count)group.add(canopy,bark);
+      if(count){canopy.name='woodland-far-cards';bark.name='woodland-far-bark';group.add(canopy,bark);}
     }
+    registerWoodland(group,woodland);
   }
   b.build(group,undefined,220);
   walls.build(group,concreteMaterial,220);

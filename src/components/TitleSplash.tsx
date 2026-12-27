@@ -1,31 +1,21 @@
 import React from 'react';
+import { ArrowRight, ShieldCheck, MapPin, Gamepad2 } from 'lucide-react';
+import { LaunchIdentity, type launchDetails } from './LaunchPresentation';
 
-export const TitleSplash: React.FC<{ onStart: () => void }> = ({ onStart }) => (
-  <div className="title-scene fixed inset-0 pointer-events-none select-none">
-    <header className="flex items-center gap-3 text-xs font-bold tracking-[.22em] uppercase">
-      <svg viewBox="0 0 42 38" width="40" height="38" fill="#ffba43" aria-hidden="true">
-        <path d="M0 36 21 0l21 36H30L21 19l-5 9h6l4 8Z" />
-      </svg>
-      <span>Ember Coast</span>
-      <span className="opacity-50">/</span>
-      <span className="text-amber-300">Operations</span>
-    </header>
+export const TitleSplash: React.FC<{ onStart: () => void; details: ReturnType<typeof launchDetails> }> = ({ onStart,details }) => (
+  <div className="launch-title">
+    <header><LaunchIdentity/><span className="launch-local"><ShieldCheck size={16}/> Local play available</span></header>
     <main>
-      <h1 aria-label="Apex Fire" className="title-wordmark">
-        APEX<br /><span>FIRE</span>
-      </h1>
-      <div className="title-edition">Battle Royale</div>
-      <button type="button" data-start="true" onClick={onStart}
-        className="title-enter pointer-events-auto cursor-pointer hover:brightness-110 active:translate-y-0.5">
-        Enter lobby
-        <svg width="27" height="22" viewBox="0 0 27 22" fill="currentColor" aria-hidden="true">
-          <path d="M0 1h7l8 10-8 10H0l8-10ZM11 1h7l8 10-8 10h-7l8-10Z"/>
-        </svg>
-      </button>
+      <div className="launch-kicker"><i/> COASTAL COMMAND</div>
+      <h1 aria-label="Apex Fire" className="launch-wordmark">APEX<span>FIRE</span></h1>
+      <p className="launch-edition">A new front. Your next mission.</p>
+      <div className="launch-route">
+        <span><MapPin size={16}/><small>Selected map</small><strong>{details.map}</strong></span>
+        <span><Gamepad2 size={16}/><small>Selected mode</small><strong>{details.mode}</strong></span>
+      </div>
+      <button type="button" data-start="true" onClick={onStart} className="launch-enter">Enter lobby <ArrowRight size={26}/></button>
+      <p className="launch-note">Choose operators, customize your collection and deploy into a local bot match.</p>
     </main>
-    <footer className="flex justify-between uppercase text-[11px] font-bold tracking-[.16em] text-white/80">
-      <span className="hidden sm:block">Enter / Space to start</span>
-      <span>Oasis Outpost</span>
-    </footer>
+    <footer><span className="launch-key-hint"><kbd>Enter</kbd> or <kbd>Space</kbd> to start</span><span>Oasis Outpost · {details.quality} preset selected</span></footer>
   </div>
 );

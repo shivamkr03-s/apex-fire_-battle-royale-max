@@ -277,7 +277,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
       pixels.data.set([gray, gray, gray, 255], (j * s + i) * 4);
     }
     ctx.putImageData(pixels, 0, 0);
-  }, false, 48, maxA);
+  }, false, 1, maxA);
 
   // Soft radial contact shadow
   const c = document.createElement('canvas');

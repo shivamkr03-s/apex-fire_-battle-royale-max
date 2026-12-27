@@ -18,6 +18,7 @@ import { LobbyScene } from './game/three/LobbyScene';
 import { CombatEngine, type CombatHudSnapshot } from './game/three/CombatEngine';
 import type { BrSquadMode, PlayerProfileState, SettingsState } from './game/types';
 import { TitleSplash } from './components/TitleSplash';
+import { MatchLoading, launchDetails } from './components/LaunchPresentation';
 import { LobbyHUD, type ActiveLobbyModal } from './components/LobbyHUD';
 import { VaultModal } from './components/VaultModal';
 import { ArmoryModal } from './components/ArmoryModal';
@@ -27,6 +28,7 @@ import { ModeSelectModal } from './components/ModeSelectModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CombatHUD } from './components/CombatHUD';
 import './components/CareerPresentation.css';
+import './components/LaunchPresentation.css';
 
 type AppScreenState = 'title' | 'lobby' | 'playing' | 'paused' | 'gameover';
 
@@ -56,6 +58,7 @@ export default function App() {
 
   const [combatHud, setCombatHud] = useState<CombatHudSnapshot | null>(null);
   const [matchNonce, setMatchNonce] = useState(0);
+  const [preparedMatch,setPreparedMatch]=useState<number|null>(null);
   const [completedMatchId,setCompletedMatchId]=useState<string|null>(null);
 
   const updateSettings = useCallback((input: SettingsState) => {
@@ -123,7 +126,7 @@ export default function App() {
 
   // Esc / P pause shortcut during combat
   useEffect(() => {
-    if (screen !== 'playing' && screen !== 'paused') return;
+    if ((screen !== 'playing' && screen !== 'paused') || !combatHud) return;
     const onKey = (e: KeyboardEvent) => {
       if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) {
         e.preventDefault();
@@ -136,7 +139,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen]);
+  }, [screen,combatHud!==null]);
 
   // Mount Lobby 3D Golden Temple Oasis Scene when in Title or Lobby
   const inLobbyOrTitle = screen === 'title' || (screen === 'lobby' && activeModal!=='online');
@@ -191,8 +194,16 @@ export default function App() {
 
   // Mount CombatEngine when in playing / paused / gameover
   const inMatch = screen === 'playing' || screen === 'paused' || screen === 'gameover';
+  // Allow the deploy briefing to paint before synchronous world creation.
+  // The effect callback alone marks preparation; the first HUD snapshot ends the loading screen.
+  useEffect(()=>{
+    if(!inMatch)return;
+    let nextFrame=0;
+    const firstFrame=requestAnimationFrame(()=>{nextFrame=requestAnimationFrame(()=>setPreparedMatch(matchNonce));});
+    return ()=>{cancelAnimationFrame(firstFrame);if(nextFrame)cancelAnimationFrame(nextFrame);};
+  },[inMatch,matchNonce]);
   useEffect(() => {
-    if (!inMatch) return;
+    if (!inMatch || preparedMatch!==matchNonce) return;
     const el = combatMountRef.current;
     if (!el) return;
 
@@ -226,7 +237,7 @@ export default function App() {
       engine.dispose();
       combatEngineRef.current = null;
     };
-  }, [inMatch, matchNonce, selectedMode, selectedMap, brSquadMode]);
+  }, [inMatch, preparedMatch, matchNonce, selectedMode, selectedMap, brSquadMode]);
 
   const handleEquip = async (patch: {
     characterId?: string;
@@ -264,13 +275,14 @@ export default function App() {
     setScreen('playing');
   };
 
+  const details=launchDetails(selectedMode,selectedMap,brSquadMode,settings);
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
       {/* 3D Lobby Canvas Host */}
       {inLobbyOrTitle && <div ref={lobbyMountRef} className="fixed inset-0 z-0" />}
 
       {/* Title Screen Overlay */}
-      {screen === 'title' && <TitleSplash onStart={enterLobby} />}
+      {screen === 'title' && <TitleSplash onStart={enterLobby} details={details}/>}
 
       {/* Main Lobby Overlay + Modals */}
       {screen === 'lobby' && (
@@ -374,12 +386,9 @@ export default function App() {
       {inMatch && (
         <>
           <div ref={combatMountRef} className="fixed inset-0 z-0" />
-          {!combatHud && <div role="status" className="fixed inset-0 z-10 flex flex-col items-center justify-center bg-slate-950 text-cyan-100">
-            <div className="mb-4 text-xs uppercase tracking-[.32em] text-cyan-300">Apex Fire / Preparing terrain</div>
-            <div className="text-2xl font-bold tracking-wider">LOADING MAP</div>
-            <p className="mt-2 text-sm text-slate-300">Preparing materials, lighting and match actors...</p>
-            <div className="mt-5 h-1 w-44 overflow-hidden rounded bg-slate-800"><div className="h-full w-1/2 animate-pulse bg-cyan-300"/></div>
-          </div>}
+          {!combatHud && <MatchLoading details={details} low={settings.graphicsPreset==='low'}
+            onReturn={()=>{setPreparedMatch(null);setScreen('lobby');}}
+            onLow={()=>{updateSettings({...settings,graphicsPreset:'low',resolutionScale:0,frameLimit:30});setPreparedMatch(null);setMatchNonce(n=>n+1);}}/>}
           {combatHud && (
             <CombatHUD
               hud={combatHud}
