@@ -1,3 +1,6 @@
+import {addGrassChunks} from './grassVisual';
+import {addPalmTree,finishPalmTrees} from './palmVisual';
+export {addPalmTree} from './palmVisual';
 import * as THREE from 'three';
 import type { MapId } from '../catalog';
 import type { ObstacleBox } from './worldBuilder';
@@ -70,66 +73,6 @@ export function tile(geo: THREE.BufferGeometry, metres: number) {
     uv.setXY(i, (Math.abs(n.getX(i)) > .7 ? p.getZ(i) : p.getX(i)) / metres, (top ? p.getZ(i) : p.getY(i)) / metres);
   }
   return geo;
-}
-
-let crown: THREE.BufferGeometry | undefined;
-function palmLeaves() {
-  if (crown) return crown;
-  const rand = rng(140), points: number[] = [], colors: number[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
-  for (let i = 0; i < 20; i++) {
-    const a = i * 2.4, length = 2.1 + rand() * 1.48;
-    const radial = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-    const tangent = radial.clone().cross(up);
-    const tilt = i / 20 * 1.22 - .26;
-    const color = new THREE.Color().setHSL(.205 + rand() * .054, .41, .19 + rand() * .126);
-    const rib = (t: number) => radial.clone().multiplyScalar(t * length)
-      .addScaledVector(up, length * (tilt * t - .98 * t * t + .41 * t));
-    for (let j = 0; j < 26; j++) {
-      const t = j / 26, start = rib(t), end = rib(t + 1 / 26);
-      for (const s of [-1, 1]) {
-        const w = (.09 + .34 * Math.sin(t * Math.PI)) * (.8 + rand() * .4);
-        const tip = end.clone().addScaledVector(tangent, w * s).addScaledVector(radial, w * .75).addScaledVector(up, -w * .9);
-        const base = start.clone().addScaledVector(tangent, s * .025);
-        for (const v of [start, base, end, base, tip, end]) {
-          points.push(v.x, v.y, v.z);
-          const f = (v === tip ? 1.5 : .69) + t * .4;
-          colors.push(color.r * f, color.g * f, color.b * f);
-        }
-      }
-    }
-  }
-  crown = new THREE.BufferGeometry();
-  crown.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  crown.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  crown.computeVertexNormals();
-  return crown;
-}
-
-const fronds = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .89 });
-export function addPalmTree(group: THREE.Group, x: number, y: number, z: number, scale = 1) {
-  const palm = new THREE.Group();
-  const trunkGeo = new THREE.CylinderGeometry(.127, .245, 6.6, 9, 48);
-  const p = trunkGeo.attributes.position;
-  const colors = [];
-  for (let i = 0; i < p.count; i++) {
-    const h = p.getY(i) + 3.3;
-    const v = .56 + .34 * Math.sin(h * 22.84);
-    colors.push(.29 * v, .18 * v, .091 * v);
-    p.setX(i, p.getX(i) + .014 * h * h);
-  }
-  trunkGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  trunkGeo.computeVertexNormals();
-  const trunk = new THREE.Mesh(trunkGeo, new THREE.MeshStandardMaterial({ vertexColors: true }));
-  trunk.position.y = 3.26;
-  const leaves = new THREE.Mesh(palmLeaves(), fronds);
-  leaves.position.set(.61, 6.52, 0);
-  leaves.castShadow = trunk.castShadow = true;
-  palm.add(trunk, leaves);
-  palm.position.set(x, y, z);
-  palm.rotation.y = x * 2.5 + z;
-  palm.scale.setScalar(scale);
-  group.add(palm);
 }
 
 // Trim, window frames, roofs and painted lines are batched into one draw call.
@@ -285,6 +228,7 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
   }
   group.add(rock);
   b.build(group);
+  finishPalmTrees(group);
 
   if (!island && map !== 'coastal_village') return;
   const blades: number[] = [], shades: number[] = [];
@@ -300,16 +244,5 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
       shades.push(.048, .059, .014, .062, .081, .025, .32, .37, .109);
     }
   }
-  const patch = new THREE.BufferGeometry();
-  patch.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
-  patch.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
-  const grass = new THREE.Mesh(patch, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true }));
-  grass.material.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.x += sin(position.x*.75+position.z+wind*1.8)*position.y*.23;');
-    shader.vertexShader='uniform float wind;\n'+shader.vertexShader;
-    shader.uniforms.wind=grass.userData.wind;
-  };
-  grass.userData.wind={value:0};
-  grass.name='grass';grass.userData.airHidden=true;
-  group.add(grass);
+  addGrassChunks(group,blades,shades);
 }

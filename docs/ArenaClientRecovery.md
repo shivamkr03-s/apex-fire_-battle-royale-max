@@ -1,0 +1,11 @@
+# Arena client session recovery
+
+This changes the existing online client only. It does not provision a server, change game rules, add a public leaderboard, or convert local bot matches into online rooms.
+
+The client now explicitly separates the open socket, authenticated server welcome, and resumed room snapshot. Application commands are blocked until the server confirms the current session. A reconnecting game remains visible but suspended: no old-snapshot control, stale ping or pointer lock. A compact overlay gives a truthful local-lobby escape, including the distinction that leaving without a connection cannot confirm immediate server-side departure. On failed retries the user may manually retry an available configured endpoint; a static/offline build still does not pretend there is a server.
+
+Guest credentials remain scoped through the existing endpoint key; denied storage access no longer prevents play or welcome. In-memory credentials preserve the same guest through reconnects while the panel stays mounted. Without browser storage, credential persistence across reload/closure is not guaranteed. Silence detection, handshake/sync timeouts and bounded reconnects handle dead or half-open sockets and incomplete session restoration. The existing retry budget replenishes only after a usable welcome or fresh resumed state. Late callbacks from retired transports are ignored, all timers and handlers are cleared on termination, and a disconnected leave cannot send a command it did not actually deliver.
+
+Room code input now accepts the same six hexadecimal characters emitted by the server, preventing invalid joins. No server, rating, gameplay, map, rendering or profile modifications were made.
+
+Verification: deterministic fake clock/socket tests for initial authentication gating, denied storage, stale/mismatched snapshots, rejoin gating, heartbeat silence, repeated incomplete sync, bounded constructor failures, manual retry, cleanup and honest overlay markup. A real existing local WebSocket server test opened a room, closed the underlying transport, then verified the same guest ID/token and room code after a fresh reconnect despite denied storage. Existing reconnect tests passed. TypeScript and portable/split builds passed. No external deployed server nor real phone/browser reconnect/visual timing has been tested.

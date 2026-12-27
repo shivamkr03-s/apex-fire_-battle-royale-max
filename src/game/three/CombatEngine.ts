@@ -1,3 +1,5 @@
+import {updateGrassDetail} from './grassVisual';
+import {updatePalmDetail} from './palmVisual';
 import {updateLootDetail} from './lootVisual';
 import {updateVehicleVisuals,disposeVehicleVisuals} from './vehicleVisual';
 import {prepareWoodlandDetail,updateWoodlandDetail,disposeWoodlandDetail} from './forestVisual';
@@ -1935,6 +1937,8 @@ export class CombatEngine {
         updateLootDetail(this.world.lootSpots,this.player.position,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
       }
       updateVehicleVisuals(this.world.vehicles,this.player.position,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl,this.player.vehicleId);
+      updateGrassDetail(this.world.group,this.player.position.x,this.player.position.z,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
+      updatePalmDetail(this.world.group,this.player.position.x,this.player.position.z,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
       updateWoodlandDetail(this.world.group,this.player.position.x,this.player.position.z,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
       this.tex.water.offset.set(this.stepTime*.017,this.stepTime*.029);
       for(const part of this.world.animatedParts)if(part.kind==='water')animateCoastalWater(part.obj,this.stepTime);

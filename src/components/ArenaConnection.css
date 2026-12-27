@@ -1,0 +1,8 @@
+.arena-reconnect-overlay{position:absolute;inset:0;display:grid;place-items:center;z-index:9;background:#04121a9e;pointer-events:auto;padding:16px}
+.arena-reconnect-overlay section{width:min(94vw,450px);border:1px solid #7ecbd2a0;border-left:3px solid #ffc479;background:linear-gradient(110deg,#12313e,#081824);padding:18px 22px;border-radius:5px;box-shadow:0 16px 45px #0008;color:#e1f4f6}
+.arena-reconnect-overlay small{display:block;letter-spacing:.08em;color:#b4d4df;font-size:10px}
+.arena-reconnect-overlay h2{font-size:24px;font-weight:900;margin:8px 0;color:#ffd298}
+.arena-reconnect-overlay p{font-size:13px;line-height:1.45;color:#c7e1e7;margin-bottom:12px}
+.arena-reconnect-overlay button{min-height:44px;background:#ffc479;padding:8px 14px;color:#11232d;font-weight:800;border-radius:4px;margin-bottom:8px;cursor:pointer}
+.arena-reconnect-overlay button:focus-visible{outline:2px solid #b9f7fc;outline-offset:3px}
+.arena button:disabled{opacity:.48;cursor:not-allowed}

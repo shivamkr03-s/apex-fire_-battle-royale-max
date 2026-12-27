@@ -30,6 +30,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { CombatHUD } from './components/CombatHUD';
 import './components/CareerPresentation.css';
 import './components/RoundPresentation.css';
+import './components/ArenaConnection.css';
 import './components/StoreBoard.css';
 import './components/LaunchPresentation.css';
 

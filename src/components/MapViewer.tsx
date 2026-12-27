@@ -1,3 +1,5 @@
+import {updateGrassDetail} from '../game/three/grassVisual';
+import {updatePalmDetail} from '../game/three/palmVisual';
 import {useEffect,useRef,useState} from 'react';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -37,7 +39,7 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     controls.minDistance=6;controls.maxPolarAngle=1.51;controls.maxDistance=2550;
     let world:T.Group|undefined,disposed=false,frame=0;
     let vehicles:VehicleInstance[]=[];
-    const render=()=>{if(world){updateVehicleVisuals(vehicles,camera.position,preset,camera.position.y-controls.target.y>100,software);updateWoodlandDetail(world,controls.target.x,controls.target.z,preset,false,software);}renderer.render(scene,camera);};
+    const render=()=>{if(world){updateVehicleVisuals(vehicles,camera.position,preset,camera.position.y-controls.target.y>100,software);updateGrassDetail(world,controls.target.x,controls.target.z,preset,camera.position.y-controls.target.y>100,software);updatePalmDetail(world,controls.target.x,controls.target.z,preset,camera.position.y-controls.target.y>100,software);updateWoodlandDetail(world,controls.target.x,controls.target.z,preset,false,software);}renderer.render(scene,camera);};
     const resize=()=>{
       const w=el.clientWidth||320,h=el.clientHeight||230;
       renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();render();
