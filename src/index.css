@@ -219,3 +219,20 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .combat-hud .bearing{background:#082734ec;border:1px solid #7bd1db66;border-radius:5px}
 .combat-hud [class*="bg-slate-950/90"],.combat-hud [class*="bg-slate-950/92"],.combat-hud [class*="bg-slate-950/85"]{background:#071e2bef;border-color:#8abfcf60;border-radius:4px}
 .combat-hud button:focus-visible,.basecamp button:focus-visible{outline:2px solid #b1fcf1;outline-offset:2px}
+
+/* A real, accessible recovery screen instead of an empty canvas on unsupported devices. */
+.recovery-shell{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:clamp(16px,5vw,48px);background:radial-gradient(ellipse at 80% 15%,#153c4e 0%,#101d2b 34%,#080e17 76%);color:#e7f0f4;box-sizing:border-box;}
+.recovery-card{max-width:590px;width:100%;padding:clamp(22px,5vw,44px);border:1px solid #295c72;background:rgba(7,19,28,.9);box-shadow:0 25px 80px #0008;box-sizing:border-box;border-radius:18px;}
+.recovery-eyebrow{letter-spacing:.2em;font-size:11px;color:#8bd8e8;font-weight:700;margin:0 0 22px;}
+.recovery-badge{display:inline-block;border:1px solid #a27639;color:#ffd08c;padding:6px 11px;font-size:11px;font-weight:bold;letter-spacing:.12em;background:#66442134;}
+.recovery-card h1{font-size:clamp(28px,5vw,42px);line-height:1.14;margin:14px 0;font-weight:800;}
+.recovery-card p{font-size:14px;color:#c4d7df;line-height:1.65;}
+.recovery-guidance{padding:15px 18px;margin:22px 0;border:1px solid #264451;border-radius:10px;background:#142630;}
+.recovery-guidance h2{font-size:15px;color:#c1f5ff;font-weight:700;margin:0 0 8px;}
+.recovery-guidance ul{list-style:disc;padding-left:19px;color:#d6e6ea;font-size:13px;line-height:1.5;}
+.recovery-guidance li+li{margin-top:7px;}
+.recovery-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;}
+.recovery-actions button{min-height:47px;padding:10px 14px;border:1px solid #48899d;border-radius:8px;background:#183544;color:#e7f8fc;font-weight:700;cursor:pointer;}
+.recovery-actions button:first-child{background:#77d9ed;color:#071720;border-color:#77d9ed;}
+.recovery-card small{display:block;margin-top:15px;color:#a7bec6;line-height:1.5;font-size:11px;}
+@media(max-width:420px){.recovery-actions{grid-template-columns:1fr}.recovery-card{padding:20px}.recovery-shell{place-items:start center;}}
