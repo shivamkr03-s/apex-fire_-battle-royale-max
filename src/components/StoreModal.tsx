@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Award, CheckCircle2, Crown, Gift, Sparkles, X } from 'lucide-react';
+import {refreshMembership,refreshDailyMissions} from '../game/profile';
 import type { PlayerProfileState } from '../game/types';
 
 interface StoreModalProps {
@@ -19,13 +20,17 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 }) => {
   const [tab, setTab] = useState<'store' | 'missions'>(initialTab);
   const daily=profile.daily===new Date().toDateString();
+  const days=refreshMembership(profile);
+  const today=refreshDailyMissions(profile).dailyMissions??[];
+  const [notice,setNotice]=useState('');
+  const action=(tier:'weekly'|'monthly'|'gift_m500'|'daily')=>{onMembershipAction(tier);setNotice(tier==='gift_m500'?'Seahorse equipped for free.':tier==='weekly'?'Weekly exchange applied.':tier==='monthly'?'Monthly exchange applied.':'Daily supplies collected.');};
   return (
     <div className="fixed inset-4 md:inset-10 z-40 bg-slate-950/96 border border-amber-500/60 flex flex-col pointer-events-auto shadow-2xl max-w-4xl mx-auto">
       <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
         <div className="flex items-center gap-3">
           <Crown className="w-5 h-5 text-amber-400" />
           <div className="font-display font-bold text-lg text-white tracking-wider">
-            PRIME STORE, MEMBERSHIP & FIELD PASS
+            QUARTERMASTER EXCHANGE
           </div>
         </div>
         <button
@@ -38,6 +43,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         </button>
       </div>
 
+      <div className="exchange-summary"><span>LOCAL GAME CURRENCY · NO REAL PAYMENTS</span><strong>◈ {profile.gold.toLocaleString()} gold</strong><strong>◆ {profile.diamonds.toLocaleString()} diamonds</strong></div>
       <div className="flex border-b border-slate-800 bg-slate-900/70">
         <button
           type="button"
@@ -55,11 +61,12 @@ export const StoreModal: React.FC<StoreModalProps> = ({
             tab === 'missions' ? 'border-amber-400 text-amber-300 bg-slate-900' : 'border-transparent text-slate-400'
           }`}
         >
-          DAILY MISSIONS & PASS
+          DAILY & CAREER MISSIONS
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-4 exchange-content">
+        {notice&&<p className="exchange-notice" role="status">{notice}</p>}
         {tab === 'store' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Weekly & Monthly Membership Cards (matched to video!) */}
@@ -68,7 +75,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono text-amber-400 uppercase">WEEKLY MEMBERSHIP</span>
                   <span className="text-xs font-mono text-emerald-400 tabular-nums">
-                    ACTIVATED · {profile.weeklyDaysLeft}D LEFT
+                    {days.weeklyDaysLeft>0?`ACTIVE · ${days.weeklyDaysLeft}D LEFT`:'AVAILABLE'}
                   </span>
                 </div>
                 <div className="font-display font-bold text-xl text-white mt-1">
@@ -80,10 +87,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
               <button
                 type="button"
-                disabled={profile.gold<1000} onClick={() => onMembershipAction('weekly')}
+                disabled={profile.gold<1000} onClick={()=>action('weekly')}
                 className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
               >
-                EXTEND +7 DAYS (+200 ◆)
+                EXCHANGE 1,000 GOLD · +200 ◆
               </button>
             </div>
 
@@ -92,7 +99,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono text-cyan-400 uppercase">MONTHLY MEMBERSHIP</span>
                   <span className="text-xs font-mono text-emerald-400 tabular-nums">
-                    ACTIVATED · {profile.monthlyDaysLeft}D LEFT
+                    {days.monthlyDaysLeft>0?`ACTIVE · ${days.monthlyDaysLeft}D LEFT`:'AVAILABLE'}
                   </span>
                 </div>
                 <div className="font-display font-bold text-xl text-white mt-1">
@@ -104,10 +111,10 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
               <button
                 type="button"
-                disabled={profile.gold<4500} onClick={() => onMembershipAction('monthly')}
+                disabled={profile.gold<4500} onClick={()=>action('monthly')}
                 className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
               >
-                EXTEND +30 DAYS (+1,000 ◆)
+                EXCHANGE 4,500 GOLD · +1,000 ◆
               </button>
             </div>
 
@@ -116,21 +123,21 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[10px] font-mono bg-sky-950 text-sky-300 border border-sky-600 px-1.5 py-0.5">
-                    PRIME 8 EXCLUSIVE GIFT
+                    COLLECTION SPOTLIGHT
                   </span>
                   <div className="font-display font-bold text-lg text-white mt-1.5">M500 — Seahorse Prime</div>
                   <p className="text-xs text-slate-300 mt-1">
-                    Scoped aquatic sidearm with 3.6x headshot multiplier and glowing cyan core.
+                    Original aquatic-inspired cosmetic already available in the Armory. Equip it without spending currency.
                   </p>
                 </div>
                 <Gift className="w-6 h-6 text-sky-400 shrink-0" />
               </div>
               <button
                 type="button"
-                disabled={profile.diamonds<2250} onClick={() => onMembershipAction('gift_m500')}
+                disabled={profile.equippedWeaponId==='m500_seahorse'} onClick={()=>action('gift_m500')}
                 className="w-full py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-display font-bold text-sm tracking-wider cursor-pointer"
               >
-                CLAIM / EQUIP FOR 2,250 ◆
+                {profile.equippedWeaponId==='m500_seahorse'?'EQUIPPED':'EQUIP FREE'}
               </button>
             </div>
 
@@ -149,7 +156,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               </div>
               <button
                 type="button"
-                disabled={daily} onClick={()=>onMembershipAction('daily')}
+                disabled={daily} onClick={()=>action('daily')}
                 className="w-full py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-display font-bold text-sm tracking-wider cursor-pointer"
               >
                 {daily?'COLLECTED':'CLAIM 500 GOLD'}
@@ -158,7 +165,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">
-            {profile.missions.map((m) => {
+            {[...today,...profile.missions].map((m) => {
               const ready = !m.claimed && m.progress >= m.target;
               return (
                 <div
@@ -166,10 +173,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   className="bg-slate-900 border border-slate-800 p-3.5 flex items-center justify-between gap-4"
                 >
                   <div className="flex-1 min-w-0">
-                    <div className="font-display font-bold text-sm text-white">{m.title}</div>
+                    <div className="text-[10px] font-mono text-cyan-300 uppercase">{m.id.startsWith('daily_')?'DAILY CHALLENGE':'CAREER CHALLENGE'}</div><div className="font-display font-bold text-sm text-white">{m.title}</div>
                     <div className="text-xs text-amber-300 font-mono mt-0.5">
                       Reward: +{m.rewardGold} Gold · +{m.rewardXp} XP ({m.progress}/{m.target})
                     </div>
+                    <div className="exchange-progress" role="progressbar" aria-label={m.title} aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={m.progress}><div style={{width:Math.min(100,100*m.progress/Math.max(1,m.target))+'%'}}/></div>
                   </div>
                   {m.claimed ? (
                     <span className="flex items-center gap-1 text-xs font-mono text-emerald-400">

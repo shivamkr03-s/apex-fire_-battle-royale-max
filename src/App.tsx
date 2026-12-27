@@ -213,7 +213,7 @@ export default function App() {
         setScreen('gameover');
         soundEngine.playBooyahFanfare(result.won);
         const summary = combatEngineRef.current?.getStatsSummary();
-        updateProfile(prev=>record(prev,{...result, map:MAPS_INFO[result.mapId].name,glooWalls:summary?.glooUsed??0}));
+        updateProfile(prev=>record(prev,{...result, map:MAPS_INFO[result.mapId].name,glooWalls:summary?.glooUsed??0,survivalSec:summary?.survivalSec??60}));
       },
     });
     combatEngineRef.current = engine;

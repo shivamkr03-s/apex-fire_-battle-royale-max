@@ -19,6 +19,7 @@ export interface MatchRecord {
   damage: number;
   headshots: number;
   timestamp: string;
+  survivalSec?: number;
 }
 
 export interface CustomRoom {
@@ -36,6 +37,8 @@ export interface CustomRoom {
 
 export interface PlayerProfileState {
   daily?: string;
+  dailyMissionsDate?: string;
+  dailyMissions?: MissionItem[];
   uid: string;
   name: string;
   guild: string;
@@ -50,6 +53,8 @@ export interface PlayerProfileState {
   diamonds: number;
   weeklyDaysLeft: number;
   monthlyDaysLeft: number;
+  weeklyUntil?: number;
+  monthlyUntil?: number;
   brRankPoints: number;
   csRankPoints: number;
   equippedCharacterId: string;

@@ -2748,7 +2748,7 @@ export class CombatEngine {
   }
 
   public getStatsSummary() {
-    return { glooUsed: this.glooUsedCount, kills: this.player.kills, damage: Math.round(this.player.damageDealt) };
+    return { glooUsed: this.glooUsedCount, kills: this.player.kills, damage: Math.round(this.player.damageDealt), survivalSec:Math.round(this.stepTime) };
   }
 
   public dispose(): void {

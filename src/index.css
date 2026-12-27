@@ -278,3 +278,7 @@ canvas{touch-action:none;}
 .arena .online-touch-actions button{min-width:66px;min-height:44px;border:1px solid #a8e8ed60;border-radius:8px;background:#0c3548df;color:#e1f7ff;font-size:12px;padding:6px;}
 .arena .online-touch-actions button[aria-label=Fire]{grid-column:2;background:#a92f38ef;border-color:#ffc7ca;}
 @media(max-width:480px){.arena .online-health{max-width:94vw;font-size:11px;bottom:max(5px,env(safe-area-inset-bottom,0px));flex-wrap:wrap;justify-content:center}.arena .online-health button{min-height:35px;padding:5px 8px}.arena .online-touch-actions{gap:5px}.arena .online-touch-actions button{min-width:56px;min-height:42px;}}
+
+.exchange-summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 15px;background:linear-gradient(110deg,#102c39,#08131e);border-bottom:1px solid #405f6f;}
+.exchange-summary span{color:#b0dce3;font-size:10px;letter-spacing:.12em;font-weight:700;flex:1 0 100%;}.exchange-summary strong{font-size:14px;color:#a6f3f6}.exchange-summary strong:nth-child(2){color:#ffd890;}
+.exchange-content{touch-action:pan-y;overscroll-behavior:contain;}.exchange-content>div>div{border-radius:10px;}.exchange-notice{background:#123b40;color:#c7f4e7;padding:8px 12px;margin:0 0 12px;border:1px solid #65aaa5;font-size:12px;border-radius:6px;}.exchange-progress{height:6px;border-radius:4px;background:#203441;margin-top:8px;overflow:hidden;}.exchange-progress>div{height:100%;background:linear-gradient(90deg,#45a7b8,#c2f4e8);border-radius:4px;}

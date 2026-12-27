@@ -1,6 +1,6 @@
-import { CHARACTERS,EMOTES,PETS,WEAPONS } from './catalog';
+import { CHARACTERS,EMOTES,PETS,WEAPONS,OUTFIT_BUNDLES } from './catalog';
 import { calculateMatchRewards,upgradeEvoWeapon } from './rules';
-import type {PlayerProfileState} from './types';
+import type {PlayerProfileState,MissionItem} from './types';
 export function createDefaultProfile(): PlayerProfileState {
   const evoLevels: Record<string, number> = {};
   for (const w of WEAPONS) {
@@ -43,26 +43,66 @@ export function createDefaultProfile(): PlayerProfileState {
 
 
 const key='apex_fire_offline_v2';
+const DAY=86_400_000;
+const obj=(x:unknown):Record<string,unknown>=>x&&typeof x==='object'&&!Array.isArray(x)?x as Record<string,unknown>:{};
+const nonnegative=(x:unknown,fallback:number,max=1e9)=>typeof x==='number'&&Number.isFinite(x)?Math.max(0,Math.min(max,Math.trunc(x))):fallback;
+const txt=(x:unknown,fallback:string,max=32)=>typeof x==='string'&&x.trim()?x.trim().slice(0,max):fallback;
+const known=(x:unknown,ids:readonly string[],fallback:string)=>typeof x==='string'&&ids.includes(x)?x:fallback;
+export function refreshMembership(p:PlayerProfileState,now=Date.now()):PlayerProfileState{
+  const expiry=(until:unknown,days:unknown)=>typeof until==='number'&&Number.isFinite(until)&&until>=0?until:nonnegative(days,0,36500)>0?now+nonnegative(days,0,36500)*DAY:0;
+  const weeklyUntil=expiry(p.weeklyUntil,p.weeklyDaysLeft),monthlyUntil=expiry(p.monthlyUntil,p.monthlyDaysLeft);
+  return {...p,weeklyUntil,monthlyUntil,weeklyDaysLeft:Math.max(0,Math.ceil((weeklyUntil-now)/DAY)),monthlyDaysLeft:Math.max(0,Math.ceil((monthlyUntil-now)/DAY))};
+}
+const dailyTemplate=():MissionItem[]=>[
+ {id:'daily_play',title:'Complete 2 local matches',progress:0,target:2,rewardGold:300,rewardXp:100,claimed:false},
+ {id:'daily_survive',title:'Spend 180 seconds in local Battle Royale matches',progress:0,target:180,rewardGold:400,rewardXp:120,claimed:false},
+ {id:'daily_win',title:'Win 1 local match',progress:0,target:1,rewardGold:450,rewardXp:150,claimed:false},
+];
+export function refreshDailyMissions(p:PlayerProfileState,now=Date.now()):PlayerProfileState{
+ const date=new Date(now).toDateString();const old=p.dailyMissionsDate===date&&Array.isArray(p.dailyMissions)?p.dailyMissions.map(obj):[];
+ const dailyMissions=dailyTemplate().map(m=>{const previous=old.find(v=>v.id===m.id);return previous?{...m,progress:Math.min(m.target,nonnegative(previous.progress,0)),claimed:previous.claimed===true}:m;});
+ return {...p,dailyMissionsDate:date,dailyMissions};
+}
+export function normalizeProfile(input:unknown,now=Date.now()):PlayerProfileState{
+  const d=createDefaultProfile(),s=obj(input),stats=obj(s.stats),evo=obj(s.evoLevels),p={...d};
+  const fields=['level','xp','xpToNext','likes','primeLevel','veteranYears','gold','diamonds','weeklyDaysLeft','monthlyDaysLeft','brRankPoints','csRankPoints'] as const;
+  for(const k of fields)p[k]=nonnegative(s[k],d[k]);p.level=Math.max(1,p.level);p.xpToNext=Math.max(100,p.xpToNext);p.primeLevel=Math.max(1,p.primeLevel);
+  for(const k of ['uid','name','guild','language'] as const)p[k]=txt(s[k],d[k],k==='name'?24:40);
+  const ids=(arr:{id:string}[])=>arr.map(v=>v.id);
+  p.equippedCharacterId=known(s.equippedCharacterId,ids(CHARACTERS),d.equippedCharacterId);p.equippedOutfitId=known(s.equippedOutfitId,ids(OUTFIT_BUNDLES),d.equippedOutfitId);p.equippedWeaponId=known(s.equippedWeaponId,ids(WEAPONS),d.equippedWeaponId);p.equippedPetId=known(s.equippedPetId,ids(PETS),d.equippedPetId);
+  const filter=(raw:unknown,list:string[],fallback:string[])=>Array.isArray(raw)?[...new Set(raw.filter((v):v is string=>typeof v==='string'&&list.includes(v)))].slice(0,24):fallback;
+  p.equippedEmotes=filter(s.equippedEmotes,ids(EMOTES),d.equippedEmotes);p.showcaseOutfits=filter(s.showcaseOutfits,ids(OUTFIT_BUNDLES),d.showcaseOutfits);
+  for(const k of Object.keys(p.stats) as (keyof typeof p.stats)[])p.stats[k]=nonnegative(stats[k],0);
+  for(const w of WEAPONS)if(w.isEvo)p.evoLevels[w.id]=Math.min(w.maxEvoLevel,Math.max(1,nonnegative(evo[w.id],1)));
+  const missions=Array.isArray(s.missions)?s.missions.map(obj):[];
+  p.missions=p.missions.map(m=>{const old=missions.find(v=>v.id===m.id);return old?{...m,progress:Math.min(m.target,nonnegative(old.progress,0)),claimed:old.claimed===true}:m;});
+  p.matchHistory=Array.isArray(s.matchHistory)?s.matchHistory.slice(0,12).map(obj).filter(h=>typeof h.id==='string').map(h=>({id:txt(h.id,'match',80),mode:txt(h.mode,'MATCH'),map:txt(h.map,'Unknown'),won:h.won===true,kills:nonnegative(h.kills,0),damage:nonnegative(h.damage,0),headshots:nonnegative(h.headshots,0),timestamp:txt(h.timestamp,'',80),...(typeof h.survivalSec==='number'&&Number.isFinite(h.survivalSec)?{survivalSec:nonnegative(h.survivalSec,0,3600)}:{})})):[];
+  if(typeof s.daily==='string')p.daily=s.daily.slice(0,50);
+  if(typeof s.dailyMissionsDate==='string')p.dailyMissionsDate=s.dailyMissionsDate;
+  if(Array.isArray(s.dailyMissions))p.dailyMissions=s.dailyMissions as MissionItem[];
+  if(typeof s.weeklyUntil==='number')p.weeklyUntil=s.weeklyUntil;if(typeof s.monthlyUntil==='number')p.monthlyUntil=s.monthlyUntil;
+  return refreshDailyMissions(refreshMembership(p,now),now);
+}
 export function readProfile(){
   try{
     const saved=localStorage.getItem(key);
-    if(saved) return JSON.parse(saved) as PlayerProfileState;
+    if(saved){const profile=normalizeProfile(JSON.parse(saved));try{localStorage.setItem(key,JSON.stringify(profile));}catch{}return profile;}
   }catch{}
-  return createDefaultProfile();
+  return refreshDailyMissions(createDefaultProfile());
 }
 export function persist(p:PlayerProfileState){
-  try{localStorage.setItem(key,JSON.stringify(p));}catch{console.warn('Profile storage unavailable');}
-  return p;
+  const normalized=normalizeProfile(p);
+  try{localStorage.setItem(key,JSON.stringify(normalized));}catch{console.warn('Profile storage unavailable');}
+  return normalized;
 }
-export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,headshots,glooWalls}:{
-  mode:string;map:string;won:boolean;kills:number;damage:number;headshots:number;glooWalls:number
+export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,headshots,glooWalls,survivalSec=60}:{
+  mode:string;map:string;won:boolean;kills:number;damage:number;headshots:number;glooWalls:number;survivalSec?:number
 }){
-  const survivalSec=0;
-  const profileState=structuredClone(profile);
+  const profileState=refreshDailyMissions(refreshMembership(structuredClone(profile)));
     const isBr = String(mode).startsWith('br');
     const currentPoints = isBr ? profileState.brRankPoints : profileState.csRankPoints;
     const rewards = calculateMatchRewards(
-      { mode: String(mode), won: Boolean(won), kills: kills, damage: damage, headshots: headshots, survivalSec: Number(survivalSec) || 60 },
+      { mode: String(mode), won: Boolean(won), kills: kills, damage: damage, headshots: headshots, survivalSec: nonnegative(survivalSec,60,3600) },
       currentPoints,
     );
 
@@ -94,6 +134,11 @@ export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,hea
       if (m.id === 'm4') m.progress = Math.min(m.target, m.progress + (Number(glooWalls) || 0));
     });
 
+    if(mode!=='training')for(const m of profileState.dailyMissions??[]){
+      if(m.id==='daily_play')m.progress=Math.min(m.target,m.progress+1);
+      if(m.id==='daily_survive'&&isBr)m.progress=Math.min(m.target,m.progress+nonnegative(survivalSec,0,3600));
+      if(m.id==='daily_win'&&won)m.progress=Math.min(m.target,m.progress+1);
+    }
     profileState.matchHistory.unshift({
       id: `mh_${Date.now()}`,
       mode: String(mode).toUpperCase().replace('_', '-'),
@@ -103,6 +148,7 @@ export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,hea
       damage: damage,
       headshots: headshots,
       timestamp: new Date().toLocaleString(),
+      survivalSec:nonnegative(survivalSec,60,3600),
     });
     profileState.matchHistory = profileState.matchHistory.slice(0, 12);
 
@@ -110,10 +156,10 @@ export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,hea
   return profileState;
 }
 
-export function reward(old:PlayerProfileState,action:string,id=''){
-  const p=structuredClone(old);
+export function reward(old:PlayerProfileState,action:string,id='',now=Date.now()){
+  const p=refreshDailyMissions(refreshMembership(structuredClone(old),now),now);
   if(action==='claim'){
-    const m=p.missions.find(m=>m.id===id);
+    const m=[...p.missions,...p.dailyMissions??[]].find(m=>m.id===id);
     if(!m || m.claimed || m.progress<m.target)return old;
     m.claimed=true;
     p.gold+=m.rewardGold;
@@ -126,14 +172,15 @@ export function reward(old:PlayerProfileState,action:string,id=''){
     if(!cost.success)return old;
     p.diamonds=cost.nextDiamonds;
     p.evoLevels[id]=cost.nextLevel;
-  } else if(action==='gift_m500' && p.diamonds>=2250) {
-    p.diamonds-=2250;p.equippedWeaponId='m500_seahorse';
+  } else if(action==='gift_m500') {
+    // Already accessible from the original Armory, so never charge for re-equipping it.
+    p.equippedWeaponId='m500_seahorse';
   } else if(action==='weekly' && p.gold>=1000) {
-    p.gold-=1000;p.weeklyDaysLeft+=7;p.diamonds+=200;
+    p.gold-=1000;p.weeklyUntil=Math.max(now,p.weeklyUntil??0)+7*DAY;p.diamonds+=200;
   } else if(action==='monthly' && p.gold>=4500){
-    p.gold-=4500;p.monthlyDaysLeft+=30;p.diamonds+=1000;
-  } else if(action==='daily' && p.daily!==new Date().toDateString()){
-    p.daily=new Date().toDateString();p.gold+=500;
+    p.gold-=4500;p.monthlyUntil=Math.max(now,p.monthlyUntil??0)+30*DAY;p.diamonds+=1000;
+  } else if(action==='daily' && p.daily!==new Date(now).toDateString()){
+    p.daily=new Date(now).toDateString();p.gold+=500;
   }
-  return p;
+  return refreshMembership(p,now);
 }

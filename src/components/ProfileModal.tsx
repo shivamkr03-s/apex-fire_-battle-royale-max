@@ -101,7 +101,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ profile, onClose, on
 
             <div>
               <div className="text-xs font-display font-bold text-slate-300 uppercase tracking-wider mb-2">
-                6 SHOWCASE COLLECTION OUTFITS
+                {profile.showcaseOutfits.length} SHOWCASE COLLECTION OUTFITS
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {profile.showcaseOutfits.map((oid) => {
@@ -190,7 +190,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ profile, onClose, on
                     <span className="text-xs font-mono text-white">{m.mode}</span>
                     <span className="text-xs text-slate-400">· {m.map}</span>
                   </div>
-                  <div className="text-[11px] text-slate-400">{m.timestamp}</div>
+                  <div className="text-[11px] text-slate-400">{m.timestamp}{m.survivalSec!==undefined?` · ${Math.floor(m.survivalSec/60)}m ${m.survivalSec%60}s`:''}</div>
                 </div>
                 <div className="flex items-center gap-4 text-xs font-mono text-slate-200 tabular-nums">
                   <span>{m.kills} KILLS</span>
