@@ -58,6 +58,8 @@ import {
 import { buildCombatWorld, createLootMesh, type BuiltWorld, type LootSpot, type ObstacleBox } from './worldBuilder';
 import { buildDropPlane, type VehicleInstance } from './vehicleBuilder';
 import { animateParachuteVisual, resetParachuteVisual } from './parachuteVisual';
+import {attachFieldOperator,detachFieldOperator,fieldVariantFor,selectNearbyOperators} from './fieldOperator';
+import {buildFluxWallVisual} from './fluxWallVisual';
 
 export type TeamSide = 'A' | 'B';
 export type AiPolicy = 'rusher' | 'flanker' | 'cover' | 'sniper';
@@ -293,6 +295,8 @@ export class CombatEngine {
   private aerialVisuals=false;
   private planeTerrainLod=false;
   private preparing=true;
+  private activeExternalBots=new Set<Combatant>();
+  private nextOperatorUpdate=0;
   private accumulator = 0;
   private get br() {return this.config.mode.startsWith('br_');}
   private friends(a: Combatant,b: Combatant) {
@@ -541,17 +545,19 @@ export class CombatEngine {
 
   private clearCombatants(): void {
     for (const c of this.combatants) {
+      detachFieldOperator(c.rig);
       disposeTree(c.rig.root);
       this.scene.remove(c.rig.root);
       if (c.parachute) this.scene.remove(c.parachute);
     }
     this.combatants = [];
+    this.activeExternalBots.clear();this.nextOperatorUpdate=0;
     if (this.dropPlane) {
       this.scene.remove(this.dropPlane.group);
       this.dropPlane = null;
     }
     while (this.glooGroup.children.length > 0) {
-      this.glooGroup.remove(this.glooGroup.children[0]);
+      const wall=this.glooGroup.children[0];this.glooGroup.remove(wall);disposeTree(wall);
     }
     this.world.obstacles = this.world.obstacles.filter((o) => !o.destructible);
     this.space=new Space(this.world.obstacles);
@@ -728,7 +734,7 @@ export class CombatEngine {
 
     const allyNames = ['RiyA | FF !!', 'Rex | KINGDOM', 'KARAN | FF'];
     const allyChars = ['kira', 'ryder', 'titan'];
-    const allyOutfits = ['street_racer', 'golden_oni', 'midnight_watcher'];
+    const allyOutfits = ['field_operator', 'coast_ranger', 'field_operator'];
     const policies: AiPolicy[] = ['flanker', 'rusher', 'cover', 'sniper'];
 
     for (let i = 1; i < teamASize; i++) {
@@ -758,7 +764,7 @@ export class CombatEngine {
     for (let i = 0; i < teamBSize; i++) {
       const sp = this.world.spawnPointsB[i % this.world.spawnPointsB.length];
       const hero = CHARACTERS[(i + 1) % CHARACTERS.length];
-      const outfit = OUTFIT_BUNDLES[(i + 3) % OUTFIT_BUNDLES.length];
+      const outfit = (i%4!==3?OUTFIT_BUNDLES.find(o=>o.id===(i%4===0?'coast_ranger':'field_operator')):undefined) ?? OUTFIT_BUNDLES[(i + 3) % OUTFIT_BUNDLES.length];
       const wep = isTraining
         ? WEAPONS[0]
         : isBR
@@ -1267,39 +1273,9 @@ export class CombatEngine {
     if(blocked){if(c.isPlayer)this.showBanner('Clear space needed for cover',1);return}
     c.glooWalls--;
     if(c.isPlayer)this.glooUsedCount++;
-    const glooMat = new THREE.MeshStandardMaterial({
-      color: c.team === 'A' ? 0x06b6d4 : 0xf43f5e,
-      emissive: c.team === 'A' ? 0x0891b2 : 0xbe123c,
-      emissiveIntensity: 0.42,
-      roughness: 0.22,
-      metalness: 0.45,
-    });
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      metalness: 0.75,
-      roughness: 0.3,
-    });
-    const glooParent = new THREE.Group();
-    glooParent.position.set(wx, 0, wz);
-    glooParent.rotation.y = c.yaw;
-
-    const centerPanel = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 0.38), glooMat);
-    centerPanel.position.y = 1.1;
-    glooParent.add(centerPanel);
-
-    for (const s of [-1, 1] as const) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.05, 0.34), glooMat);
-      wing.position.set(s * 1.38, 1.03, 0.16);
-      wing.rotation.y = -s * 0.34;
-      glooParent.add(wing);
-
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.25, 0.44), frameMat);
-      pillar.position.set(s * 0.96, 1.12, 0);
-      glooParent.add(pillar);
-    }
-    const topCap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 0.46), frameMat);
-    topCap.position.y = 2.22;
-    glooParent.add(topCap);
+    const glooParent=buildFluxWallVisual(c.team);
+    glooParent.position.set(wx,0,wz);
+    glooParent.rotation.y=c.yaw;
 
     this.glooGroup.add(glooParent);
 
@@ -1718,7 +1694,7 @@ export class CombatEngine {
     if (hitFlux && hitFlux.hp !== undefined) {
       hitFlux.hp -= wep.damage / pellets;
       if (hitFlux.hp <= 0 && hitFlux.mesh) {
-        this.glooGroup.remove(hitFlux.mesh);
+        this.glooGroup.remove(hitFlux.mesh);disposeTree(hitFlux.mesh);
         disposeTree(hitFlux.mesh);
         this.world.obstacles = this.world.obstacles.filter((o) => o.id !== hitFlux!.id);
       }
@@ -1924,6 +1900,21 @@ export class CombatEngine {
     }
     this.emitHud(true);
     return {scene:this.scene,camera:this.camera,time:this.stepTime};
+  }
+
+  private updateNearbyOperatorVisuals(time:number){
+    if(!this.renderer||time<this.nextOperatorUpdate)return;
+    this.nextOperatorUpdate=time+.5;
+    const preset=this.config.graphicsPreset;
+    const budget=this.player.dropState!=='landed'||this.isSoftwareGl||preset==='low'?0:preset==='medium'?1:preset==='ultra'?4:3;
+    const candidates=budget?this.combatants.filter(c=>!c.isPlayer&&c.alive&&c.dropState==='landed'&&!c.vehicleId&&fieldVariantFor(c.characterId,c.outfitId)):[];
+    const selected=new Set(selectNearbyOperators(candidates.map(c=>({id:c.id,distance:c.position.distanceTo(this.player.position),active:this.activeExternalBots.has(c)})),budget));
+    for(const c of this.activeExternalBots)if(!selected.has(c.id)){detachFieldOperator(c.rig);this.activeExternalBots.delete(c);}
+    for(const c of candidates)if(selected.has(c.id)&&!this.activeExternalBots.has(c)){
+      const variant=fieldVariantFor(c.characterId,c.outfitId);if(!variant)continue;
+      attachFieldOperator(c.rig,variant);this.activeExternalBots.add(c);
+    }
+    this.renderer.domElement.dataset.nearbyRealisticOperators=String(this.activeExternalBots.size);
   }
 
   private stepSimulation(dt: number, time: number): void {
@@ -2150,6 +2141,8 @@ export class CombatEngine {
         });
       }
     }
+
+    this.updateNearbyOperatorVisuals(time);
 
     // Step Vehicles
     for (const v of this.world.vehicles) {
@@ -2736,6 +2729,7 @@ export class CombatEngine {
   public dispose(): void {
     if(this.recording?.state==='recording')this.recording.stop();
     this.disposed = true;
+    for(const c of this.combatants)detachFieldOperator(c.rig);this.activeExternalBots.clear();
     if(!this.renderer){disposeTree(this.scene);this.tex.dispose();return;}
     if (this.timerHandle !== null) {
       if (this.isSoftwareGl) clearTimeout(this.timerHandle);

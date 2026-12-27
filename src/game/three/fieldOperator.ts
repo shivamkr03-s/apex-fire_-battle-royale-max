@@ -3,26 +3,51 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import type {HumanRig} from './characterBuilder';
-export type FieldVariant='field'|'ranger'|'female';
-const modelUrls:Record<FieldVariant,string>={field:'/assets/characters/field-operator.glb',ranger:'/assets/characters/coast-ranger.glb',female:'/assets/characters/female-operator.glb'};
+export type FieldVariant='field'|'ranger'|'female'|'breacher'|'scout'|'commander'|'female-ranger';
+const modelUrls:Record<FieldVariant,string>={field:'/assets/characters/field-operator.glb',ranger:'/assets/characters/coast-ranger.glb',female:'/assets/characters/female-operator.glb',breacher:'/assets/characters/breacher-operator.glb',scout:'/assets/characters/scout-operator.glb',commander:'/assets/characters/commander-operator.glb','female-ranger':'/assets/characters/female-ranger.glb'};
 const pending=new Map<FieldVariant,Promise<THREE.Group|null>>();
 export function fieldVariantFor(heroId:string,outfitId:string):FieldVariant|null{
   if(outfitId!=='field_operator'&&outfitId!=='coast_ranger')return null;
-  return heroId==='kira'?'female':outfitId==='coast_ranger'?'ranger':'field';
+  if(heroId==='kira')return outfitId==='coast_ranger'?'female-ranger':'female';
+  if(outfitId==='coast_ranger')return 'ranger';
+  return heroId==='ryder'?'breacher':heroId==='sora'?'scout':heroId==='titan'?'commander':'field';
 }
 export function preloadFieldOperator(variant:FieldVariant='field'){
   if(typeof document==='undefined')return Promise.resolve(null);
   let job=pending.get(variant);
-  if(!job){job=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrls[variant]).then(g=>g.scene).catch(()=>null);pending.set(variant,job);}
+  if(!job){job=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrls[variant]).then(g=>g.scene).catch(()=>{pending.delete(variant);return null;});pending.set(variant,job);}
   return job;
 }
 const normalize=(name:string)=>name.replace(/[^a-z0-9]/gi,'').toLowerCase();
 /** Retarget the existing, tested gameplay pose to the external Biped skin.
  * The control skeleton, weapon mounts, hit boxes and collision stay unchanged.
  */
+// Track active requests so a distant bot or disposed scene cannot be mutated
+// by an asynchronous asset load from an earlier selection.
+const requests=new WeakMap<HumanRig,{variant:FieldVariant;model?:THREE.Group}>();
+export function detachFieldOperator(rig:HumanRig){
+  const active=requests.get(rig);if(!active)return;
+  requests.delete(rig);rig.visualPose=undefined;
+  if(active.model){
+    active.model.removeFromParent();
+    // Skeletons belong to each clone; geometries/materials are shared with the cache.
+    active.model.traverse(o=>{if(o instanceof THREE.SkinnedMesh)o.skeleton.dispose();});
+  }
+  rig.hips.traverse(o=>{if(o instanceof THREE.SkinnedMesh)o.visible=true;});
+}
 export function attachFieldOperator(rig:HumanRig,variant:FieldVariant){
+  if(requests.get(rig)?.variant===variant)return;
+  detachFieldOperator(rig);
+  const entry:{variant:FieldVariant;model?:THREE.Group}={variant};requests.set(rig,entry);
   void preloadFieldOperator(variant).then(template=>{
-    if(!template||!rig.root.parent)return;
+    if(requests.get(rig)!==entry)return;
+    if(!template||!rig.root.parent){requests.delete(rig);return;}
+    const model=bindFieldOperator(rig,template,variant);
+    if(model)entry.model=model;else requests.delete(rig);
+  });
+}
+/** Bind a loaded shared template to a rig. Kept synchronous for model regression tests. */
+export function bindFieldOperator(rig:HumanRig,template:THREE.Group,variant:FieldVariant):THREE.Group|undefined{
     const model=clone(template) as THREE.Group;
     model.name='field-operator-visual';model.userData.variant=variant;model.updateMatrixWorld(true);
     const find=(name:string)=>{let result:THREE.Object3D|undefined;model.traverse(o=>{if(normalize(o.name)===normalize(name))result=o;});return result;};
@@ -67,5 +92,13 @@ export function attachFieldOperator(rig:HumanRig,variant:FieldVariant){
       }
     };
     rig.visualPose();
-  });
+    return model;
+}
+
+export type NearbyOperator={id:string;distance:number;active:boolean};
+/** Bounded near-field visual LOD; existing nearby skins get hysteresis. */
+export function selectNearbyOperators(candidates:readonly NearbyOperator[],budget:number):string[]{
+  return candidates.filter(c=>Number.isFinite(c.distance)&&c.distance>=0&&c.distance<=(c.active?38:30))
+    .sort((a,b)=>(a.distance-(a.active?5:0))-(b.distance-(b.active?5:0))||a.id.localeCompare(b.id))
+    .slice(0,Math.max(0,Math.trunc(budget))).map(c=>c.id);
 }

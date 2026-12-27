@@ -330,7 +330,7 @@ export const OUTFIT_BUNDLES: OutfitBundle[] = [
     },
   },
   {
-    id:'field_operator',name:'Field Operator Mk I (Realistic Rig)',rarity:'epic',collectionTag:'V3 Operator Lab',
+    id:'field_operator',name:'Field Operator Mk I (Hero-specific Realistic Rig)',rarity:'epic',collectionTag:'V3 Operator Lab',
     colors:{
       head:{style:'cap',primary:'#343c36',accent:'#616858'},
       mask:{style:'none',primary:'#343c36',accent:'#343c36'},

@@ -196,7 +196,7 @@ export default function App() {
 
   useEffect(() => {
     lobbySceneRef.current?.setTitle(screen === 'title');
-    lobbySceneRef.current?.setSuspended(activeModal === 'vault');
+    lobbySceneRef.current?.setSuspended(activeModal === 'vault' || activeModal === 'modes' || activeModal === 'armory');
   }, [screen,activeModal,settings.graphicsPreset,settings.resolutionScale]);
 
   // Update Lobby 3D hero/outfit/weapon/squad without recreating WebGL context
@@ -376,6 +376,7 @@ export default function App() {
             <ModeSelectModal
               selectedMode={selectedMode}
               selectedMap={selectedMap}
+              graphicsPreset={settings.graphicsPreset}
               onSelect={(mode, map) => {
                 soundEngine.playUiClick();
                 setSelectedMode(mode);

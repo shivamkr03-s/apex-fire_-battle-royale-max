@@ -2,6 +2,7 @@ import {buildDropPlane} from './vehicleBuilder';
 import {Details} from './landscape';
 import {buildLobbyScenery} from './lobbyScenery';
 import { loadOperator } from './operator';
+import {detachFieldOperator} from './fieldOperator';
 import { disposeTree } from '../animation/skin';
 import * as THREE from 'three';
 import {
@@ -317,6 +318,7 @@ export class LobbyScene {
         if (!this.disposed && this.current && this.modelKey === key) this.updateDisplay(this.current);
       });
     }
+    if(this.heroRig)detachFieldOperator(this.heroRig);for(const rig of this.squadRigs)detachFieldOperator(rig);
     disposeTree(this.heroGroup);
     while (this.heroGroup.children.length > 0) {
       this.heroGroup.remove(this.heroGroup.children[0]);
@@ -447,6 +449,7 @@ export class LobbyScene {
     window.removeEventListener('pointercancel',this.onPointerUp);
     window.removeEventListener('resize', this.onResize);
     this.renderer.domElement.removeEventListener('wheel',this.onZoom);
+    if(this.heroRig)detachFieldOperator(this.heroRig);for(const rig of this.squadRigs)detachFieldOperator(rig);
     disposeTree(this.scene);
     this.backdrop.dispose();
     this.tex.dispose();

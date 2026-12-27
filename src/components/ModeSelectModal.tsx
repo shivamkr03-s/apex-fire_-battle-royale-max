@@ -1,12 +1,13 @@
 import {MapViewer} from './MapViewer';
 import React, { useEffect, useState } from 'react';
 import { Crosshair, MapPin, Plus, Users, X } from 'lucide-react';
-import { GAME_MODES, MAPS_INFO, type GameModeId, type MapId } from '../game/catalog';
+import { GAME_MODES, MAPS_INFO, type GameModeId, type MapId, type GraphicsPreset } from '../game/catalog';
 import type { CustomRoom } from '../game/types';
 
 interface ModeSelectModalProps {
   selectedMode: GameModeId;
   selectedMap: MapId;
+  graphicsPreset: GraphicsPreset;
   onSelect: (mode: GameModeId, map: MapId) => void;
   onClose: () => void;
   onLaunchCustomRoom: (map: MapId) => void;
@@ -15,6 +16,7 @@ interface ModeSelectModalProps {
 export const ModeSelectModal: React.FC<ModeSelectModalProps> = ({
   selectedMode,
   selectedMap,
+  graphicsPreset,
   onSelect,
   onClose,
   onLaunchCustomRoom,
@@ -93,7 +95,7 @@ export const ModeSelectModal: React.FC<ModeSelectModalProps> = ({
         </div>
 
         <div className="lg:col-span-5 self-start bg-slate-900 p-5 border-l-2 border-cyan-400">
-          <MapViewer key={selectedMap} id={selectedMap} update={setImages}/>
+          <MapViewer key={selectedMap} id={selectedMap} preset={graphicsPreset} update={setImages}/>
           {offline ? <>
             <h2 className="font-bold text-amber-300">OFFLINE PLAY</h2>
             <p className="text-sm my-4">Play solo or lead a bot squad. To try weapons and vehicles without affecting your stats, choose Training Ground.</p>

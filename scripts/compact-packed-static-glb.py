@@ -20,7 +20,7 @@ old = data[28 + json_size:28 + json_size + bin_size]
 assert not doc.get('animations') and not doc.get('skins')
 assert not any('sparse' in a for a in doc['accessors'])
 assert not set(doc.get('extensionsUsed', [])) - {
-    'EXT_meshopt_compression', 'KHR_materials_emissive_strength', 'KHR_mesh_quantization'
+    'EXT_meshopt_compression', 'KHR_materials_emissive_strength', 'KHR_materials_specular', 'KHR_mesh_quantization'
 }
 consumers = doc['accessors'] + doc['images']
 used = sorted({o['bufferView'] for o in consumers})

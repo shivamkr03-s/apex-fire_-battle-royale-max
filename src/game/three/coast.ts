@@ -4,6 +4,7 @@ import type { ObstacleBox } from './worldBuilder';
 import { Details } from './landscape';
 import {terrainBiome} from './terrainBiome';
 import {addCityDistrict} from './cityDistrict';
+import {CottageInteriorBatch} from './cottageInterior';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -57,8 +58,9 @@ export function elevation(x:number,z:number,sun=false) {
 }
 
 export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:boolean,
-  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture,roadMaterial?:THREE.MeshStandardMaterial) {
+  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture,roadMaterial?:THREE.MeshStandardMaterial,woodMaterial?:THREE.MeshStandardMaterial) {
   const b=new Details(),walls=new Details();
+  const interiors=new CottageInteriorBatch(woodMaterial);
   const wall=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number) => {
     walls.box(x,base+h/2,z,w,h,d,tint);
     obstacles.push({id,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:base,maxY:base+h});
@@ -78,14 +80,21 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
       for(const k of [-1,1]) b.box(x+k*.92,1.2,v,.13,2.4,.32,trim);
     }
     wall(id,x,3.23,z,9.6,.22,8.6,trim);
-    b.box(x,.019,z,8.85,.038,8,0x8e8272);
-    wall(id,x-3,0,z-2,1.45,1.12,.81,0x674532);
-    b.box(x-3,1.12,z-2,1.62,.1,.96,0x926e4e);
-    const door=new THREE.Mesh(new THREE.BoxGeometry(1.78,2.4,.14),new THREE.MeshStandardMaterial({color:0x2c5962}));
-    door.position.set(x,1.2,z+4);
-    door.castShadow=true;
-    group.add(door);
-    obstacles.push({id:id+'-door',door:true,mesh:door,minX:x-.89,maxX:x+.89,minZ:z+3.93,maxZ:z+4.07,maxY:2.4});
+    const central=id.startsWith('cottage');
+    if(central){
+      interiors.add(group,obstacles,x,z,id,sun);
+      // Low wooden skirting follows solid wall edges and never obstructs either passage.
+      for(const side of [-1,1])b.box(x+side*4.39,.12,z,.07,.18,7.7,0x7d634d);
+    }else{
+      b.box(x,.019,z,8.85,.038,8,0x8e8272);
+      wall(id,x-3,0,z-2,1.45,1.12,.81,0x674532);
+      b.box(x-3,1.12,z-2,1.62,.1,.96,0x926e4e);
+      const door=new THREE.Mesh(new THREE.BoxGeometry(1.78,2.4,.14),new THREE.MeshStandardMaterial({color:0x2c5962}));
+      door.position.set(x,1.2,z+4);
+      door.castShadow=true;
+      group.add(door);
+      obstacles.push({id:id+'-door',door:true,mesh:door,minX:x-.89,maxX:x+.89,minZ:z+3.93,maxZ:z+4.07,maxY:2.4});
+    }
     if (stairs) for(let step=1;step<=16;step++) {
       wall(id+'-step',x+5.38,0,z+4.6-step*.43,1.55,step*3.45/16,.44,step%2?0x65777a:0x596365);
     }
@@ -93,9 +102,11 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
       wall(id+'-tank',x-2.9,3.45,z-2,1.65,1.6,1.65,0x223443);
       for(let j=0;j<5;j++)b.box(x-2.9,3.62+j*.32,z-2,1.72,.06,1.72,trim);
       for(let j=0;j<3;j++) b.box(x+j*1.04,3.69,z-2,1,.12,2,0x274660,-.11);
-      wall(id+'-bed',x+2.8,0,z+2.4,2.3,.54,1.35,0x5a3c29);
-      b.box(x+2.8,.58,z+2.4,2.26,.14,1.31,0xbda17e);
-      b.box(x+3.55,.7,z+2.4,.48,.15,.91,0xeee9dc);
+      if(!central){
+        wall(id+'-bed',x+2.8,0,z+2.4,2.3,.54,1.35,0x5a3c29);
+        b.box(x+2.8,.58,z+2.4,2.26,.14,1.31,0xbda17e);
+        b.box(x+3.55,.7,z+2.4,.48,.15,.91,0xeee9dc);
+      }
       b.box(x,2.99,z,.12,.47,.12,trim);
       b.box(x,2.74,z,1.44,.06,.19,trim);
     }
@@ -257,4 +268,5 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   }
   b.build(group,undefined,220);
   walls.build(group,concreteMaterial,220);
+  interiors.finish(group);
 }

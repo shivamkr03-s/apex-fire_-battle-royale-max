@@ -3,7 +3,7 @@ import { Motion } from '../animation/Motion';
 import { createBody } from './operator';
 import {attachFieldOperator,fieldVariantFor} from './fieldOperator';
 import { Surface } from './modeling';
-import {attachFoxCompanion} from './companionVisual';
+import {attachFoxCompanion,attachRobotCompanion,attachFalconCompanion,createFalconPerch} from './companionVisual';
 import { createParachuteVisual } from './parachuteVisual';
 import * as THREE from 'three';
 import type { CharacterHero, EmoteDef, OutfitBundle, PetDef, WeaponDef } from '../catalog';
@@ -403,27 +403,36 @@ function reachGrip(arm: THREE.Group, forearm: THREE.Group, grip: THREE.Vector3, 
 export function buildCompanionPet(pet: PetDef): THREE.Group {
   const g = new THREE.Group();
   g.name = `pet_${pet.id}`;
-  const mainMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pet.primaryColor), roughness: 0.45, metalness: 0.15 });
+  if (pet.species === 'falcon') {
+    // Lightweight, original perched raptor silhouette while the licensed
+    // compact skinned model loads, or when the device cannot load GLB assets.
+    g.add(createFalconPerch());
+    const body=new Surface(10);
+    const feather=0x56504a,darkFeather=0x363a3b;
+    body.oval(feather,0,.44,.025,.104,.18,.104);
+    body.oval(0xbbb0a0,0,.45,.102,.071,.143,.062);
+    body.oval(darkFeather,0,.624,.087,.078,.083,.074);
+    body.oval(0xd5c7b2,0,.585,.134,.053,.048,.035);
+    body.oval(0x9a8055,0,.603,.173,.026,.022,.032);
+    body.oval(0x393830,0,.584,.191,.018,.022,.018);
+    body.oval(feather,0,.288,-.107,.065,.138,.07);
+    for(const side of [-1,1]){
+      body.oval(darkFeather,side*.08,.416,-.016,.056,.161,.09);
+      body.oval(0x827265,side*.085,.362,-.072,.043,.11,.071);
+      body.oval(0x17191a,side*.052,.639,.138,.014,.013,.01);
+      body.oval(0xc6a55f,side*.039,.28,.082,.018,.034,.026);
+    }
+    body.mesh(g,0,.87);
+    attachFalconCompanion(g);
+    return g;
+  }
+
   const accentMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(pet.accentColor),
     emissive: new THREE.Color(pet.accentColor),
     emissiveIntensity: 0.5,
     roughness: 0.3,
   });
-
-  if (pet.species === 'falcon') {
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 8), mainMat);
-    body.rotation.x = Math.PI * 0.35;
-    body.position.y = 0.85;
-    g.add(body);
-    for (const s of [-1, 1] as const) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.18), accentMat);
-      wing.position.set(s * 0.24, 0.9, 0);
-      wing.rotation.z = s * 0.22;
-      g.add(wing);
-    }
-    return g;
-  }
 
   const fur = new Surface(16);
   const coat = new THREE.Color(pet.primaryColor).lerp(new THREE.Color(0xb39375), .34);
@@ -450,6 +459,7 @@ export function buildCompanionPet(pet: PetDef): THREE.Group {
   collar.position.set(0, .293, .023);
   g.add(collar);
   if(pet.species==='kitsune')attachFoxCompanion(g);
+  else if(pet.species==='cyber_pup')attachRobotCompanion(g);
   return g;
 }
 

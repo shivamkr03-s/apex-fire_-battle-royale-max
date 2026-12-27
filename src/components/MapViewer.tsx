@@ -1,25 +1,26 @@
 import {useEffect,useRef,useState} from 'react';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {type MapId,MAPS_INFO} from '../game/catalog';
+import {type MapId,type GraphicsPreset,MAPS_INFO} from '../game/catalog';
 import {sunSites,coastSites} from '../game/three/coast';
 import {buildCombatWorld} from '../game/three/worldBuilder';
-import {createTexturePack,releaseConfiguredRenderer} from '../game/three/materials';
+import {createTexturePack,createConfiguredRenderer,releaseConfiguredRenderer} from '../game/three/materials';
 import {disposeTree} from '../game/animation/skin';
 
 const cache=new Map<MapId,string>();
+export const previewPixelRatio=(preset:GraphicsPreset,dpr:number)=>Math.min(preset==='low'?1:1.25,Math.max(.5,Number.isFinite(dpr)?dpr:1));
 const sites=(id:MapId)=>id==='suryagarh'?sunSites:id==='ember_coast'?coastSites:[];
-export function MapViewer({id,update}:{id:MapId,update:(value:Map<MapId,string>)=>void}){
+export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,update:(value:Map<MapId,string>)=>void}){
   const host=useRef<HTMLDivElement>(null);
   const [focus,setFocus]=useState(0);
+  const [status,setStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
   const move=useRef<(i:number)=>void>(()=>{});
   useEffect(()=>{
     const el=host.current!;
-    const renderer=new T.WebGLRenderer({antialias:true});
-    renderer.outputColorSpace=T.SRGBColorSpace;
-    renderer.toneMapping=T.ACESFilmicToneMapping;
-    renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));
-    el.appendChild(renderer.domElement);
+    setStatus('loading');
+    let renderer:T.WebGLRenderer;
+    try{renderer=createConfiguredRenderer(el,preset).renderer;}catch{setStatus('unavailable');return;}
+    renderer.setPixelRatio(previewPixelRatio(preset,devicePixelRatio));
     const pack=createTexturePack(renderer);
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(47,1,.2,5200);
     scene.background=new T.Color(0x9fbec9);
@@ -44,32 +45,34 @@ export function MapViewer({id,update}:{id:MapId,update:(value:Map<MapId,string>)
       controls.update();render();
     };
     move.current=i=>view(id,i);
-    const world=buildCombatWorld(id,pack).group;
-    scene.add(world);view(id,0);
-    controls.addEventListener('change',render);
-    const snapshot=(key:MapId)=>{
-      cache.set(key,renderer.domElement.toDataURL('image/jpeg',.86));update(new Map(cache));
+    let world:T.Group|undefined,disposed=false,frame=0;
+    const timers:number[]=[];
+    const snapshot=()=>{
+      if(disposed||!world)return;
+      try{render();cache.set(id,renderer.domElement.toDataURL('image/jpeg',.82));update(new Map(cache));}
+      catch{setStatus('unavailable');}
     };
-    snapshot(id);
-    const queue=(Object.keys(MAPS_INFO) as MapId[]).filter(k=>!cache.has(k)&&
-      (sites(k).length>0||k==='emerald_island')===(sites(id).length>0||id==='emerald_island'));
-    let timer=0;
-    function next(){
-      const key=queue.shift();if(!key)return;
-      const pos=camera.position.clone(),target=controls.target.clone();
-      const other=buildCombatWorld(key,pack).group;
-      scene.remove(world);scene.add(other);view(key,0);snapshot(key);
-      scene.remove(other);disposeTree(other);scene.add(world);
-      camera.position.copy(pos);controls.target.copy(target);controls.update();render();
-      timer=window.setTimeout(next,250);
-    }
-    timer=window.setTimeout(next,300);
-    return ()=>{clearTimeout(timer);ro.disconnect();controls.dispose();disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
-  },[id,update]);
+    // Only build the map the player selected. The former background loop
+    // constructed every other full world, competing with the lobby on phones.
+    frame=requestAnimationFrame(()=>{
+      if(disposed)return;
+      try{
+        world=buildCombatWorld(id,pack).group;scene.add(world);view(id,0);
+        controls.addEventListener('change',render);snapshot();setStatus('ready');
+        void pack.ready?.then(snapshot).catch(()=>{});
+        // A few bounded draws reveal asynchronously loaded original geometry.
+        for(const ms of [400,1200,2200])timers.push(window.setTimeout(snapshot,ms));
+      }catch{setStatus('unavailable');}
+    });
+    return ()=>{disposed=true;cancelAnimationFrame(frame);timers.forEach(clearTimeout);move.current=()=>{};ro.disconnect();controls.dispose();disposeTree(scene);pack.dispose();releaseConfiguredRenderer(renderer);};
+  },[id,preset,update]);
   return <section className="mb-5">
     <h2 className="font-display text-lg text-white">{MAPS_INFO[id].name}</h2>
-    <div ref={host} className="h-56 w-full my-2 overflow-hidden cursor-grab"/>
-    {sites(id).length>0&&<select className="p-2 bg-slate-950 text-cyan-200 w-full text-sm" aria-label="Preview district" value={focus} onChange={e=>{setFocus(+e.target.value);move.current(+e.target.value)}}>
+    <div className="relative h-56 w-full my-2 overflow-hidden bg-slate-950">
+      <div ref={host} className="absolute inset-0 cursor-grab"/>
+      {status!=='ready'&&<p role="status" className="absolute inset-0 grid place-items-center bg-slate-950/95 px-4 text-center text-sm text-cyan-100">{status==='loading'?'Preparing selected 3D map…':'3D preview unavailable. You can still select the map.'}</p>}
+    </div>
+    {status==='ready'&&sites(id).length>0&&<select className="p-2 bg-slate-950 text-cyan-200 w-full text-sm" aria-label="Preview district" value={focus} onChange={e=>{setFocus(+e.target.value);move.current(+e.target.value)}}>
     {sites(id).map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>}
     <p className="text-xs text-slate-400 mt-2">Drag to orbit · Scroll or pinch to zoom</p>
   </section>
