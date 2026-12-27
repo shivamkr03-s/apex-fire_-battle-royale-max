@@ -18,3 +18,13 @@ test('licensed Field Operator GLB contains a real skinned mesh and texture metad
     assert.ok(j.nodes.some((n:any)=>n.name===bone));
   assert.ok(OUTFIT_BUNDLES.some(o=>o.id==='field_operator'));
 });
+
+import {fieldVariantFor} from './fieldOperator';
+test('existing Ranger and female tactical users get distinct licensed rigs without profile changes',()=>{
+  assert.equal(fieldVariantFor('phantom','coast_ranger'),'ranger');
+  assert.equal(fieldVariantFor('kira','coast_ranger'),'female');
+  assert.equal(fieldVariantFor('kira','field_operator'),'female');
+  assert.equal(fieldVariantFor('phantom','field_operator'),'field');
+  assert.equal(fieldVariantFor('ryder','golden_oni'),null);
+  for(const [name,count] of [['coast-ranger',8231],['female-operator',13015]] as const){const b=fs.readFileSync('public/assets/characters/'+name+'.glb');assert.equal(b.readUInt32LE(8),b.length);const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString());assert.match(j.asset.copyright,/Microsoft.*MIT/);assert.equal(j.asset.extras.license,'MIT');assert.equal(j.skins[0].joints.length,80);assert.equal(j.meshes.reduce((s:any,m:any)=>s+m.primitives.reduce((t:any,p:any)=>t+j.accessors[p.indices].count/3,0),0),count);}
+});

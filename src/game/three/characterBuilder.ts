@@ -1,7 +1,7 @@
 import { disposeTree } from '../animation/skin';
 import { Motion } from '../animation/Motion';
 import { createBody } from './operator';
-import {attachFieldOperator} from './fieldOperator';
+import {attachFieldOperator,fieldVariantFor} from './fieldOperator';
 import { Surface } from './modeling';
 import * as THREE from 'three';
 import type { CharacterHero, EmoteDef, OutfitBundle, PetDef, WeaponDef } from '../catalog';
@@ -78,7 +78,8 @@ export function buildHumanRig(
     root.add(contactShadow);
   }
 
-  const externalSkin=outfit.id==='field_operator' && options?.realistic!==false;
+  const variant=options?.realistic===false?null:fieldVariantFor(hero.id,outfit.id);
+  const externalSkin=variant!==null;
   // External skin needs only the lightweight fallback and control skeleton.
   const hips = createBody(hero, outfit, externalSkin ? false : (options?.detailed ?? true));
   root.add(hips);
@@ -97,7 +98,7 @@ export function buildHumanRig(
   };
   attachWeaponToRig(rig, weapon, evoLevel);
   animateHumanRig(rig, { time: 0, moveSpeed: 0, isAiming: false, isCrouching: false, isJumping: false, isKnocked: false, fireKick: 0 });
-  if(externalSkin)attachFieldOperator(rig);
+  if(variant)attachFieldOperator(rig,variant);
   return rig;
 }
 

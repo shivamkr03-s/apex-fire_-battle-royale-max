@@ -1,7 +1,7 @@
 import { readProfile, persist, reward, record } from './game/profile';
 import { NetworkPanel } from './components/NetworkPanel';
 import { loadOperator } from './game/three/operator';
-import {preloadFieldOperator} from './game/three/fieldOperator';
+import {preloadFieldOperator,fieldVariantFor} from './game/three/fieldOperator';
 import {preloadTransportVisual} from './game/three/transportVisual';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -118,7 +118,8 @@ export default function App() {
       if(d?.profile?.uid && !localStorage.getItem('apex_fire_offline_v2')) setProfile(persist(d.profile));
     }).catch(()=>{});
     void loadOperator('phantom','golden_oni',false);
-    void preloadFieldOperator();
+    const variant=fieldVariantFor(profile.equippedCharacterId,profile.equippedOutfitId);
+    if(variant)void preloadFieldOperator(variant);
     void preloadTransportVisual();
   },[]);
   const updateProfile=(change:(prev:PlayerProfileState)=>PlayerProfileState)=>setProfile(prev=>persist(change(prev)));

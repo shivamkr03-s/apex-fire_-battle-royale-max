@@ -3,21 +3,28 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import type {HumanRig} from './characterBuilder';
-let pending:Promise<THREE.Group|null>|undefined;
-export function preloadFieldOperator(){
+export type FieldVariant='field'|'ranger'|'female';
+const modelUrls:Record<FieldVariant,string>={field:'/assets/characters/field-operator.glb',ranger:'/assets/characters/coast-ranger.glb',female:'/assets/characters/female-operator.glb'};
+const pending=new Map<FieldVariant,Promise<THREE.Group|null>>();
+export function fieldVariantFor(heroId:string,outfitId:string):FieldVariant|null{
+  if(outfitId!=='field_operator'&&outfitId!=='coast_ranger')return null;
+  return heroId==='kira'?'female':outfitId==='coast_ranger'?'ranger':'field';
+}
+export function preloadFieldOperator(variant:FieldVariant='field'){
   if(typeof document==='undefined')return Promise.resolve(null);
-  return pending??=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/assets/characters/field-operator.glb')
-    .then(g=>g.scene).catch(()=>null);
+  let job=pending.get(variant);
+  if(!job){job=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrls[variant]).then(g=>g.scene).catch(()=>null);pending.set(variant,job);}
+  return job;
 }
 const normalize=(name:string)=>name.replace(/[^a-z0-9]/gi,'').toLowerCase();
 /** Retarget the existing, tested gameplay pose to the external Biped skin.
  * The control skeleton, weapon mounts, hit boxes and collision stay unchanged.
  */
-export function attachFieldOperator(rig:HumanRig){
-  void preloadFieldOperator().then(template=>{
+export function attachFieldOperator(rig:HumanRig,variant:FieldVariant){
+  void preloadFieldOperator(variant).then(template=>{
     if(!template||!rig.root.parent)return;
     const model=clone(template) as THREE.Group;
-    model.name='field-operator-visual';model.updateMatrixWorld(true);
+    model.name='field-operator-visual';model.userData.variant=variant;model.updateMatrixWorld(true);
     const find=(name:string)=>{let result:THREE.Object3D|undefined;model.traverse(o=>{if(normalize(o.name)===normalize(name))result=o;});return result;};
     const pair=(source:THREE.Object3D,target:string,child?:string)=>{
       const bone=find('Bip01 '+target);

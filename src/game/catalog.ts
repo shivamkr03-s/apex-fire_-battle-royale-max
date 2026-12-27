@@ -279,7 +279,7 @@ export const OUTFIT_BUNDLES: OutfitBundle[] = [
     },
   },
   {
-    id:'coast_ranger',name:'Suryagarh Ranger',rarity:'epic',collectionTag:'Coastal Guard',
+    id:'coast_ranger',name:'Suryagarh Ranger (Realistic Rig)',rarity:'epic',collectionTag:'Coastal Guard',
     colors:{
       head:{style:'hair_only',primary:'#201916',accent:'#433427'},
       top:{style:'hoodie',primary:'#466553',secondary:'#95623f',accent:'#d8bd88',glow:'#875735'},
