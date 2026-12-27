@@ -37,3 +37,5 @@ Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.co
 - Suryagarh Ranger and female tactical variants: Microsoft Rocketbox Military Male 02 and Military Female 01, MIT (Copyright (c) 2020 Microsoft), converted GLBs obtained from https://models.codelove.in/models/military-male-02/ and https://models.codelove.in/models/military-female-01/. Embedded complete license and shared field-operator-MIT.txt notice. 8,231/13,015 triangles, 80-bone rigs.
 
 - Mochi Kitsune visual: tevy Red Fox LOD1, CC0 1.0 (https://tevy.dev/models/red-fox), 4,500 triangles, skinned model with original idle clip; embedded textures locally transcoded for portable browser use.
+
+- Civilian pickup visuals for original jeep-class vehicles: tevy Crew-Cab Pickup (https://tevy.dev/models/pickup-truck), CC0 1.0, actual measured GLB geometry 10,098 triangles detail and 3,159 triangles budget. Local texture transcode; visual wheels only, existing vehicle simulation unchanged.
