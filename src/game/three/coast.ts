@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ObstacleBox } from './worldBuilder';
 import { Details } from './landscape';
 
@@ -54,7 +55,7 @@ export function elevation(x:number,z:number,sun=false) {
 }
 
 export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:boolean,
-  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial) {
+  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture) {
   const b=new Details(),walls=new Details();
   const wall=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number) => {
     walls.box(x,base+h/2,z,w,h,d,tint);
@@ -204,14 +205,27 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
       }
     });
     // Seeded stands of trees across the slopes. Cluster instancing keeps bounds local.
-    const trunk=new THREE.CylinderGeometry(.17,.32,5,6), leaves=new THREE.DodecahedronGeometry(1,0);
-    const foliage=new THREE.MeshStandardMaterial({roughness:.94,flatShading:true});
+    const trunk=new THREE.CylinderGeometry(.17,.32,5,6);
+    // Dense photographic leaf clusters on intersecting cards.
+    const cards=leafTexture?[
+      new THREE.PlaneGeometry(2.15,2.05),
+      new THREE.PlaneGeometry(2.2,2.05).rotateY(Math.PI/3),
+      new THREE.PlaneGeometry(2.2,2.05).rotateY(2*Math.PI/3),
+      new THREE.PlaneGeometry(2.15,2.0).rotateX(1.15).rotateY(.4),
+      new THREE.PlaneGeometry(2.0,2.15).rotateX(-1.2).rotateY(1.4),
+    ]:null;
+    const leaves=cards?mergeGeometries(cards)!:new THREE.DodecahedronGeometry(1,0);
+    cards?.forEach(g=>g.dispose());
+    const foliage=leafTexture?
+      new THREE.MeshBasicMaterial({map:leafTexture,alphaTest:.48,side:THREE.DoubleSide,depthWrite:true}):
+      new THREE.MeshStandardMaterial({roughness:.94,flatShading:true});
+    const barkMaterial=new THREE.MeshStandardMaterial({roughness:.98,flatShading:true});
     let seed=381;
     const random=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
     const t=new THREE.Object3D();
     const edge=sun?1250:1000;
     for(let x=-edge;x<edge;x+=250) for(let z=-edge;z<edge;z+=250) {
-      const canopy=new THREE.InstancedMesh(leaves,foliage,96), bark=new THREE.InstancedMesh(trunk,foliage,96);
+      const canopy=new THREE.InstancedMesh(leaves,foliage,96), bark=new THREE.InstancedMesh(trunk,barkMaterial,96);
       let count=0;
       for(let i=0;i<96;i++) {
         const u=x+random()*250,v=z+random()*250,h=elevation(u,v,sun);
@@ -226,7 +240,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         t.scale.set(scale*2.4,scale*(2+random()*2),scale*2.4);
         t.updateMatrix();
         canopy.setMatrixAt(count,t.matrix);
-        canopy.setColorAt(count,new THREE.Color().setHSL(.18+random()*.118,.32,.2+random()*.13));
+        canopy.setColorAt(count,leafTexture?new THREE.Color(0xffffff).lerp(new THREE.Color(0x829b63),random()*.46):new THREE.Color().setHSL(.18+random()*.118,.32,.2+random()*.13));
         obstacles.push({id:'trunk',minX:u-.25,maxX:u+.25,minZ:v-.25,maxZ:v+.25,minY:h-1,maxY:h+4*scale});
         count++;
       }

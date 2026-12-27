@@ -87,6 +87,7 @@ export interface PhotoSurface { map: THREE.CanvasTexture; normalMap: THREE.Canva
 export interface ProceduralTexturePack {
   photo?:Record<'sandstone'|'tarmac'|'grass'|'cobble'|'concrete',PhotoSurface>;
   ready?:Promise<void>;
+  foliage?:THREE.CanvasTexture;
   sandstone: THREE.CanvasTexture;
   cobble: THREE.CanvasTexture;
   wood: THREE.CanvasTexture;
@@ -224,7 +225,17 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
     image.onerror=()=>resolve();
     image.src=url;
   });
+  const foliage=makeCanvasTex(512,(ctx,size)=>{
+    ctx.clearRect(0,0,size,size);ctx.fillStyle='#536a38';ctx.beginPath();ctx.ellipse(size/2,size/2,size*.43,size*.42,0,0,Math.PI*2);ctx.fill();
+  },true,1,maxA);
+  foliage.wrapS=foliage.wrapT=THREE.ClampToEdgeWrapping;
+  const loadFoliage=()=>new Promise<void>(resolve=>{
+    const image=new Image();
+    image.onload=()=>{if(!disposed){const canvas=foliage.image as HTMLCanvasElement;const ctx=canvas.getContext('2d')!;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);foliage.needsUpdate=true;}resolve();};
+    image.onerror=()=>resolve();image.src='/ph-foliage-cluster.png';
+  });
   const ready=terrain?Promise.all([
+    loadFoliage(),
     loadAtlas('/ph-diff.jpg','map',512),
     loadAtlas('/ph-normal.jpg','normalMap',256),
     loadAtlas('/ph-rough.jpg','roughnessMap',256),
@@ -259,7 +270,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
   const contactShadow = new THREE.CanvasTexture(c);
 
   return {
-    photo,ready,
+    photo,ready,foliage,
     sandstone,
     cobble,
     wood,
@@ -270,7 +281,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
     contactShadow,
     dispose: () => {
       disposed = true;
-      concrete.dispose();
+      concrete.dispose();foliage.dispose();
       for(const surface of Object.values(photo)){surface.normalMap.dispose();surface.roughnessMap.dispose();}
       sandstone.dispose();
       cobble.dispose();

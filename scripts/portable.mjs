@@ -7,7 +7,7 @@ const page = read('dist/index.html');
 const js = page.match(/src="\/(assets\/[^"]+\.js)"/)[1];
 const css = page.match(/href="\/(assets\/[^"]+\.css)"/)[1];
 const models = Object.fromEntries(['studio','field'].map(quality=>[quality,embed('assets/characters/phantom-'+quality+'.glb','model/gltf-binary')]));
-const code = read('dist/'+js).replaceAll('/oasis-cinematic.jpg',embed('oasis-cinematic.jpg','image/jpeg')).replaceAll('/terrain-cinematic.jpg',embed('terrain-cinematic.jpg','image/jpeg')).replaceAll('/ph-diff.jpg',embed('ph-diff.jpg','image/jpeg')).replaceAll('/ph-normal.jpg',embed('ph-normal.jpg','image/jpeg')).replaceAll('/ph-rough.jpg',embed('ph-rough.jpg','image/jpeg')).replaceAll('/ph-rock-face.glb',embed('ph-rock-face.glb','model/gltf-binary'));
+const code = read('dist/'+js).replaceAll('/oasis-cinematic.jpg',embed('oasis-cinematic.jpg','image/jpeg')).replaceAll('/terrain-cinematic.jpg',embed('terrain-cinematic.jpg','image/jpeg')).replaceAll('/ph-diff.jpg',embed('ph-diff.jpg','image/jpeg')).replaceAll('/ph-normal.jpg',embed('ph-normal.jpg','image/jpeg')).replaceAll('/ph-rough.jpg',embed('ph-rough.jpg','image/jpeg')).replaceAll('/ph-rock-face.glb',embed('ph-rock-face.glb','model/gltf-binary')).replaceAll('/ph-foliage-cluster.png',embed('ph-foliage-cluster.png','image/png'));
 const config = 'window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';';
 const result = page.replace(/<link rel="stylesheet"[^>]*>/,()=>'<style>'+read('dist/'+css)+'</style>')
   .replace(/<script type="module"[^>]*><\/script>/,()=>'<script type="module">'+config+code.replace(/<\/script/gi,'<\\/script')+'</script>');
