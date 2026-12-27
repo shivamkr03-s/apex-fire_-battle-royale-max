@@ -6,7 +6,7 @@ export function detectSoftwareGl(): boolean {
   if (typeof document === 'undefined') return true;
   try {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    const gl = canvas.getContext('webgl2',{powerPreference:'high-performance'}) || canvas.getContext('webgl',{powerPreference:'high-performance'});
     if (!gl) return true;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
@@ -28,6 +28,10 @@ export function createConfiguredRenderer(
     antialias: useAA,
     powerPreference: 'high-performance',
   });
+  const gl=renderer.getContext();
+  const debug=gl.getExtension('WEBGL_debug_renderer_info');
+  const adapter=String(gl.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:gl.RENDERER)??'WebGL renderer');
+  renderer.domElement.dataset.gpuAdapter=adapter;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;

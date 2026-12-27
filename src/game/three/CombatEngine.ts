@@ -593,7 +593,7 @@ export class CombatEngine {
       const outfit = OUTFIT_BUNDLES.find((o) => o.id === outfitId) || OUTFIT_BUNDLES[0];
       const rig = buildHumanRig(hero, outfit, startWep, isPlayer ? this.config.evoLevel : 5, {
         contactShadowTex: this.tex.contactShadow,
-        detailed: false,
+        detailed: false,realistic:isPlayer,
       });
 
       const pos = spawnPos.clone();

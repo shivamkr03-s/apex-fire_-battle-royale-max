@@ -27,3 +27,6 @@ CC0 assets from Poly Haven (https://polyhaven.com/license), resized/repacked loc
 - Rock Face 02 photogrammetry model (https://polyhaven.com/a/rock_face_02), Dario Barresi and Rico Cilliers.
 Original API file MD5s verified before encoding. Packed 512px albedo, 256px normal and roughness atlases; 29,566-triangle GLB scan with 512px maps and shared instancing. Existing collision remains original; scanned cliff scenery is outside the playable boundary.
 - Island Tree 03 leaf diffuse and opacity maps (https://polyhaven.com/a/island_tree_03), Rico Cilliers and Rob Tuytel. The game uses a compact original cluster composite of the CC0 photographed leaves on instanced crossed 3D cards, not the multi-million-triangle full tree model.
+
+## V3 operator pilot
+Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.com/microsoft/Microsoft-Rocketbox), converted GLB obtained from https://models.codelove.in/models/military-male-04/. Copyright (c) 2020 Microsoft; MIT license embedded in the GLB, also reproduced in the adjacent notice. 14,907 triangles, 80+ bone rig, four materials and eight PBR textures; retargeted to the existing gameplay control rig. Existing outfits remain selectable.

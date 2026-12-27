@@ -1,0 +1,18 @@
+# Apex Fire V3 development evidence
+
+This is an incremental browser-game upgrade, not a claim of AAA completion.
+
+## Actual visual and performance validation (Dec 27, 2026)
+
+- Target: Suryagarh Island, 50 local participants, High preset in the Windows in-app browser at 1280x720. Original first telemetry sample 2 FPS / 639.7 ms (shader startup and map load); later flight samples 82–86 FPS. Revised loading/warm-up build 56–59 FPS in flight and 60 FPS in freefall; foliage build 66 FPS (15.1 ms, 785 draws, 728386 triangles) and 72 FPS in flight. These were separate randomized flight routes, not a controlled average or proof of improved peak FPS.
+- The live browser used AMD Radeon 660M via ANGLE D3D11 despite a high-performance WebGL request. The laptop has an NVIDIA RTX 3050 6 GB, but `nvidia-smi` showed 0 MiB/0% at that check. No RTX/CUDA, WebGPU or DLSS claim. Device/browser adapter selection is controlled by the OS/browser.
+- Original Coastal Command 3D lobby, photo-derived PBR terrain, real scanned cliff and photographic tree foliage have been rendered in browser. Flat geometry still exists. The new optional Field Operator Mk I is a genuinely skinned 14,907-triangle MIT Rocketbox model with four materials, 8 textures and 80-plus joints. Actual vault equip, lobby render, training launch and crouch were checked. The existing movement/combat rig is retained; full animation QA and all-operator upgrades are pending. No console errors in the inspected lobby/training run. 34 tests and TypeScript/build passed after adding the asset integrity check.
+
+## Remaining V3 gates
+
+1. Replace remaining stylized characters and scenery with properly licensed, game-budgeted assets; validate retargeting, hands, foot contact and all gameplay actions.
+2. Benchmark BR/CS on desktop and physical mobile, with reproducible map seed/settings, GPU adapter, frame-time distribution and load times; avoid quality regressions.
+3. Preserve original gameplay, inventory, rank and collection functionality; test every screen and mode, not just simulation.
+4. Evaluate WebGPU, optimized physics and asset compression with WebGL fallback; avoid expensive engine migration without measured benefit.
+5. Original or licensed sound and music; genuine online arena service and separate-player verification. The static Vercel build is local bot play, not full online BR. No purchases or proprietary assets without authorization.
+6. Final screenshots/recording, tested source and playable deployment. Do not label final release AAA before meeting actual quality criteria.

@@ -329,6 +329,16 @@ export const OUTFIT_BUNDLES: OutfitBundle[] = [
       auraColor: '#facc15',
     },
   },
+  {
+    id:'field_operator',name:'Field Operator Mk I (Realistic Rig)',rarity:'epic',collectionTag:'V3 Operator Lab',
+    colors:{
+      head:{style:'cap',primary:'#343c36',accent:'#616858'},
+      mask:{style:'none',primary:'#343c36',accent:'#343c36'},
+      top:{style:'armor',primary:'#3d4939',secondary:'#596345',accent:'#282e28'},
+      bottom:{style:'cargo',primary:'#4b5043',accent:'#292e27'},
+      shoes:{primary:'#2c302a',accent:'#1b1c18'},
+    }
+  },
 ];
 
 export const WEAPONS: WeaponDef[] = [

@@ -1,6 +1,7 @@
 import { disposeTree } from '../animation/skin';
 import { Motion } from '../animation/Motion';
 import { createBody } from './operator';
+import {attachFieldOperator} from './fieldOperator';
 import { Surface } from './modeling';
 import * as THREE from 'three';
 import type { CharacterHero, EmoteDef, OutfitBundle, PetDef, WeaponDef } from '../catalog';
@@ -28,6 +29,7 @@ export interface HumanRig {
   aim: number;
   contactShadow?: THREE.Mesh;
   headWorldAnchor: THREE.Object3D;
+  visualPose?:()=>void;
 }
 
 export interface RigPoseInput {
@@ -55,7 +57,7 @@ export function buildHumanRig(
   outfit: OutfitBundle,
   weapon: WeaponDef | null,
   evoLevel: number = 7,
-  options?: { contactShadowTex?: THREE.Texture; detailed?: boolean },
+  options?: { contactShadowTex?: THREE.Texture; detailed?: boolean; realistic?:boolean },
 ): HumanRig {
   const root = new THREE.Group();
   root.name = `char_${hero.id}_${outfit.id}`;
@@ -82,7 +84,7 @@ export function buildHumanRig(
   const torso = joint('torso');
   const weaponMount = new THREE.Group();
   torso.add(weaponMount);
-  const rig = {
+  const rig:HumanRig = {
     root, hips, torso, weaponMount, contactShadow, motion: new Motion(hips, hips.animations.length ? hips.animations : undefined), stride: 0, aim: 0,
     head: joint('head'), headWorldAnchor: joint('headWorldAnchor'),
     leftArm: joint('leftArm'), rightArm: joint('rightArm'),
@@ -93,6 +95,7 @@ export function buildHumanRig(
   };
   attachWeaponToRig(rig, weapon, evoLevel);
   animateHumanRig(rig, { time: 0, moveSpeed: 0, isAiming: false, isCrouching: false, isJumping: false, isKnocked: false, fireKick: 0 });
+  if(outfit.id==='field_operator' && options?.realistic!==false)attachFieldOperator(rig);
   return rig;
 }
 
@@ -115,7 +118,11 @@ export function attachWeaponToRig(rig: HumanRig, weapon: WeaponDef | null, evoLe
   }
 }
 
-export function animateHumanRig(rig: HumanRig, pose: RigPoseInput): void {
+export function animateHumanRig(rig:HumanRig,pose:RigPoseInput):void{
+  animateHumanRigControls(rig,pose);
+  rig.visualPose?.();
+}
+function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
   const { time, moveSpeed, isAiming, isCrouching, isJumping, isKnocked, isParachuting, isFreeFalling, isVaulting, fireKick, emote } = pose;
 
   const dt = Math.min(.08, Math.max(0, time - (rig.lastPoseTime ?? time)));
