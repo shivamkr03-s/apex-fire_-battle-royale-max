@@ -16,8 +16,8 @@ export function joystickVector(dx:number,dy:number,radius:number,deadZone=.12,re
   const magnitude=response==='precision'?Math.pow(adjusted,1.6):response==='quick'?Math.pow(adjusted,.7):adjusted;
   return {x:dx/d*magnitude,y:dy/d*magnitude,visualX:dx/d*strength*radius,visualY:dy/d*strength*radius};
 }
-export type TouchTuning=Pick<SettingsState,'joystickDeadZone'|'joystickResponse'|'touchLookScale'|'invertTouchLookY'>;
-export const defaultTouchTuning=():Required<TouchTuning>=>({joystickDeadZone:.12,joystickResponse:'linear',touchLookScale:1,invertTouchLookY:false});
+export type TouchTuning=Pick<SettingsState,'joystickMode'|'vehicleControlMode'|'joystickDeadZone'|'joystickResponse'|'touchLookScale'|'invertTouchLookY'>;
+export const defaultTouchTuning=():Required<TouchTuning>=>({joystickMode:'fixed',vehicleControlMode:'stick',joystickDeadZone:.12,joystickResponse:'linear',touchLookScale:1,invertTouchLookY:false});
 export function calibratedJoystick(dx:number,dy:number,radius:number,preferences:TouchTuning={}){
  const dead=Number.isFinite(preferences.joystickDeadZone)?Math.max(0,Math.min(.35,preferences.joystickDeadZone!)):.12;
  return joystickVector(dx,dy,radius,dead,preferences.joystickResponse??'linear');
@@ -61,4 +61,41 @@ export class PointerDrag {
  }
  end(id:number){if(this.origin?.id===id)this.origin=null;}
  reset(){this.origin=null;}
+}
+
+/** A movement-only gesture; dynamic mode anchors at the initial touch within
+ * the existing custom HUD hit area. Geometry stays stable during capture. */
+export class MovementStick {
+ private gesture:{id:number;x:number;y:number;radius:number;scale:number;anchorX:number;anchorY:number}|null=null;
+ begin(id:number,x:number,y:number,rect:Rect,layoutWidth:number,preferences:TouchTuning={}){
+  const width=rect.right-rect.left,height=rect.bottom-rect.top;
+  if(this.gesture||![x,y,width,height,rect.left,rect.top,layoutWidth].every(Number.isFinite)||width<=0||height<=0||layoutWidth<=0)return null;
+  const cx=rect.left+width/2,cy=rect.top+height/2,scale=Math.max(.1,width/layoutWidth);
+  const dynamic=preferences.joystickMode==='dynamic';
+  const ox=dynamic?x:cx,oy=dynamic?y:cy;
+  this.gesture={id,x:ox,y:oy,radius:Math.max(18,width*.32),scale,anchorX:(ox-cx)/scale,anchorY:(oy-cy)/scale};
+  return this.move(id,x,y,preferences);
+ }
+ move(id:number,x:number,y:number,preferences:TouchTuning={}){
+  const g=this.gesture;
+  if(!g||g.id!==id||!Number.isFinite(x)||!Number.isFinite(y))return null;
+  const v=calibratedJoystick(x-g.x,y-g.y,g.radius,preferences);
+  return {x:v.x,y:v.y,knobX:v.visualX/g.scale,knobY:v.visualY/g.scale,anchorX:g.anchorX,anchorY:g.anchorY};
+ }
+ end(id:number){if(this.gesture?.id!==id)return false;this.gesture=null;return true;}
+ reset(){this.gesture=null;}
+}
+
+export type VehicleDirection='left'|'right'|'forward'|'reverse';
+/** Independent held virtual driving controls. Opposite directions cancel,
+ * releasing one pointer cannot release any other held direction. */
+export class VehiclePadInput{
+ private held=new Map<number,VehicleDirection>();
+ begin(id:number,direction:VehicleDirection){if(this.held.has(id))return false;this.held.set(id,direction);return true;}
+ end(id:number){return this.held.delete(id);}
+ reset(){this.held.clear();}
+ snapshot(){
+  const held=new Set(this.held.values());
+  return {x:Number(held.has('right'))-Number(held.has('left')),y:Number(held.has('reverse'))-Number(held.has('forward')),held};
+ }
 }

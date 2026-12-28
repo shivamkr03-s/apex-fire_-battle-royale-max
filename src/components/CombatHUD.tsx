@@ -1,4 +1,4 @@
-import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag,getTouchViewportSnapshot,subscribeTouchViewport,PointerDrag} from '../game/touchInput';
+import {TouchOwner,MovementStick,calibratedTouchLook,dragBounds,boundedDrag,getTouchViewportSnapshot,subscribeTouchViewport,PointerDrag} from '../game/touchInput';
 import {applyHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot,HUD_CONTROLS,HUD_CONTROL_NAMES,nudgeHudControl,hudControlOpacity} from '../game/hudLayoutPresets';
 import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
@@ -30,6 +30,8 @@ import {GraphicsDiagnostics} from './GraphicsDiagnostics';
 import {VirtualScopeView,PracticeScopeSelector} from './VirtualScopeView';
 import {virtualScope,virtualScopeLabel} from '../game/virtualScope';
 import {MasterAudioControl} from './MasterAudioControl';
+import {TouchCalibration} from './TouchCalibration';
+import {VehicleTouchPad} from './VehicleTouchPad';
 import {useMatchCaptions,MatchCaptionRail,RecentMatchCaptions} from './MatchCaptions';
 import {observedPractice} from '../game/trainingPractice';
 import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
@@ -74,6 +76,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const showTouchControls =
     settings.controlScheme === 'touch' || (settings.controlScheme === 'auto' && isTouchDevice);
 
+  const splitDriving=showTouchControls&&hud.inVehicle&&settings.vehicleControlMode==='split';
   const captions=useMatchCaptions(hud,settings.matchCaptions??false);
   const [mapOpen, setMapOpen] = useState(false);
   const label = (code:string)=>keyLabel(settings.bindings,code);
@@ -99,14 +102,15 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{if(isPaused)setLayoutEditMode(false);},[isPaused]);
 
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
-  const joyOwner=useRef(new TouchOwner());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const fireDrag=useRef(new PointerDrag());const dragOwner=useRef(new TouchOwner());
-  const joyOriginRef = useRef<{ x: number; y: number; radius:number; scale:number } | null>(null);
+  const [joyAnchor,setJoyAnchor]=useState({x:0,y:0});
+  const movementStick=useRef(new MovementStick());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const fireDrag=useRef(new PointerDrag());const dragOwner=useRef(new TouchOwner());
   const lookOriginRef = useRef<{ x: number; y: number } | null>(null);
   const hudRoot=useRef<HTMLDivElement|null>(null);
   const [displayOffsets,setDisplayOffsets]=useState<Partial<Record<HudControlKey,{dx:number;dy:number}>>>({});
   const [dragPreview,setDragPreview]=useState<{key:HudControlKey;dx:number;dy:number}|null>(null);
   const dragControlRef = useRef<{ key: HudControlKey; startX: number; startY: number; origDx: number; origDy: number; bounds:ReturnType<typeof dragBounds>; dx:number;dy:number } | null>(null);
-  const resetInputs=()=>{joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();lookOriginRef.current=null;joyOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+  const resetInputs=()=>{movementStick.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();lookOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+  useEffect(()=>{resetInputs();},[hud.inVehicle,splitDriving]);
   const capture=(element:HTMLElement,id:number)=>{try{element.setPointerCapture(id);}catch{/* pointer may already be lost */}};
 
   useEffect(() => {
@@ -148,7 +152,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{
     const interrupted=()=>resetInputs();const visibility=()=>{if(document.hidden)interrupted();};
     window.addEventListener('blur',interrupted);document.addEventListener('visibilitychange',visibility);
-    return ()=>{window.removeEventListener('blur',interrupted);document.removeEventListener('visibilitychange',visibility);joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+    return ()=>{window.removeEventListener('blur',interrupted);document.removeEventListener('visibilitychange',visibility);movementStick.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
   },[engineRef]);
   useEffect(()=>{if(hud.phase==='buy'||hud.phase==='match_end'||hud.phase==='round_end'||hud.hp<=0)resetInputs();},[hud.phase,hud.hp<=0]);
 
@@ -170,26 +174,32 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     return ()=>window.removeEventListener('resize',project);
   },[displayedLayout,displayOffsets,showTouchControls,hud.phase,isPaused,mapOpen,backpackOpen,layoutEditMode]);
 
+  const applyMovement=(v:NonNullable<ReturnType<MovementStick['move']>>)=>{
+    setJoyOffset({x:v.knobX,y:v.knobY});setJoyAnchor({x:v.anchorX,y:v.anchorY});
+    engineRef.current?.setTouchMove(v.x,v.y);
+  };
   const handleJoyStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (layoutEditMode || !joyOwner.current.begin(e.pointerId)) return;
-    capture(e.currentTarget,e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    const scale=Math.max(.1,rect.width/(e.currentTarget.offsetWidth||rect.width||1));
-    joyOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, radius:Math.max(18,rect.width*.32),scale };
-    handleJoyMove(e);
+    if(layoutEditMode||!showTouchControls||isPaused)return;
+    const v=movementStick.current.begin(e.pointerId,e.clientX,e.clientY,e.currentTarget.getBoundingClientRect(),e.currentTarget.offsetWidth,settings);
+    if(!v)return;
+    capture(e.currentTarget,e.pointerId);applyMovement(v);
   };
-
   const handleJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if(layoutEditMode || !joyOriginRef.current || !joyOwner.current.owns(e.pointerId))return;
-    const o=joyOriginRef.current;
-    const v=calibratedJoystick(e.clientX-o.x,e.clientY-o.y,o.radius,settings);
-    setJoyOffset({x:v.visualX/o.scale,y:v.visualY/o.scale});engineRef.current?.setTouchMove(v.x,v.y);
+    if(layoutEditMode)return;
+    const v=movementStick.current.move(e.pointerId,e.clientX,e.clientY,settings);
+    if(v)applyMovement(v);
   };
-
   const handleJoyEnd=(e:React.PointerEvent<HTMLElement>)=>{
-    if(!joyOwner.current.end(e.pointerId))return;
-    joyOriginRef.current=null;setJoyOffset({x:0,y:0});engineRef.current?.setTouchMove(0,0);
+    if(!movementStick.current.end(e.pointerId))return;
+    setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});engineRef.current?.setTouchMove(0,0);
   };
+  useEffect(()=>{
+    // Do not leave movement stuck if the screen rotates or touch controls
+    // are hidden while a finger is captured.
+    const clear=()=>{movementStick.current.reset();setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});engineRef.current?.setTouchMove(0,0);};
+    clear();window.addEventListener('resize',clear);window.addEventListener('orientationchange',clear);
+    return ()=>{window.removeEventListener('resize',clear);window.removeEventListener('orientationchange',clear);};
+  },[showTouchControls,settings.joystickMode,splitDriving,engineRef]);
 
   // Drag-to-reposition controls in HUD Layout Editor
   const startLayoutDrag = (key: HudControlKey, e: React.PointerEvent<HTMLElement>) => {
@@ -978,6 +988,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       {/* TOUCH VIRTUAL CONTROLS & CUSTOM HUD LAYOUT */}
       {(showTouchControls || layoutEditMode) && !isPaused && !mapOpen && !backpackOpen && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting' || layoutEditMode) && (
         <>
+          {splitDriving&&!layoutEditMode?<VehicleTouchPad engineRef={engineRef}/>:<>
           {/* Left Virtual Joystick */}
           <div
             data-hud-control="joystick" data-hud-selected={layoutEditMode&&selectedControl==='joystick'?'true':undefined} style={controlStyle('joystick')}
@@ -992,15 +1003,16 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             onPointerUp={(e)=>{if(layoutEditMode)endLayoutDrag(e);else handleJoyEnd(e);}}
             onPointerCancel={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleJoyEnd(e);}}
             onLostPointerCapture={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleJoyEnd(e);}}
-            aria-label="Movement joystick"
-            className={`hud-joystick absolute bottom-28 left-4 w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 bg-slate-950/40 pointer-events-auto flex items-center justify-center touch-none ${
+            aria-label="Movement joystick" data-joystick-mode={layoutEditMode?'fixed':settings.joystickMode??'fixed'}
+            className={`hud-joystick absolute bottom-28 left-4 w-24 h-24 sm:w-28 sm:h-28 rounded-full pointer-events-auto flex items-center justify-center touch-none ${
               layoutEditMode && selectedControl === 'joystick' ? 'border-amber-400' : 'border-white/30'
             }`}
           >
-            <div
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-amber-400/80 border-2 border-white"
-              style={{ transform: `translate(${joyOffset.x}px, ${joyOffset.y}px)` }}
-            />
+            <div aria-hidden="true" className="hud-stick-visual absolute inset-0 rounded-full border-2 bg-slate-950/40 pointer-events-none flex items-center justify-center"
+              style={{transform:`translate(${joyAnchor.x}px, ${joyAnchor.y}px)`}}>
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-amber-400/80 border-2 border-white"
+                style={{transform:`translate(${joyOffset.x}px, ${joyOffset.y}px)`}}/>
+            </div>
           </div>
 
           {/* Right Action Buttons (Individually movable/scalable in HUD Layout Mode) */}
@@ -1088,6 +1100,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <Crosshair className="w-5 h-5" />
           </button>
           </>}
+          </>}
         </>
       )}
 
@@ -1098,6 +1111,10 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <div className="font-display font-bold text-2xl text-amber-400 tracking-wider">MATCH PAUSED</div>
             <MasterAudioControl settings={settings} onChange={onUpdateSettings}/>
             <ControlsHelp touch={showTouchControls} bindings={settings.bindings}/>
+            {showTouchControls&&<details className="pause-touch-settings text-left">
+              <summary>Adjust touch controls</summary>
+              <TouchCalibration settings={settings} onChange={onUpdateSettings}/>
+            </details>}
             {settings.telemetry&&<GraphicsDiagnostics sample={hud.diagnostics} detail paused/>}
             {settings.matchCaptions&&<RecentMatchCaptions history={captions.history}/>}
             {!showTouchControls&&<p className="text-xs text-slate-300">

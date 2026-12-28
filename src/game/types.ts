@@ -101,6 +101,8 @@ export interface SettingsState {
   graphicsPreset: GraphicsPreset;
   controlScheme: ControlScheme;
   sensitivity: number;
+  joystickMode?:'fixed'|'dynamic';
+  vehicleControlMode?:'stick'|'split';
   joystickDeadZone?:number;
   joystickResponse?:'precision'|'linear'|'quick';
   touchLookScale?:number;

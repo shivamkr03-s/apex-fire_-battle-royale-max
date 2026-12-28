@@ -12,12 +12,12 @@ test('old settings preserve original joystick and touch look behavior; calibrate
  assert.equal(old.sensitivity,1.4);
  assert.deepEqual(calibratedJoystick(19,-14,40,old),joystickVector(19,-14,40));
  assert.deepEqual(calibratedTouchLook(7,-19,old),{dx:7,dy:-19});
- const custom=sanitizeSettings({...defaultSettings(),joystickDeadZone:.24,joystickResponse:'precision',touchLookScale:1.6,invertTouchLookY:true});
+ const custom=sanitizeSettings({...defaultSettings(),joystickMode:'dynamic',vehicleControlMode:'split',joystickDeadZone:.24,joystickResponse:'precision',touchLookScale:1.6,invertTouchLookY:true});
  const restored=sanitizeSettings(JSON.parse(JSON.stringify(custom)));
- assert.equal(restored.joystickDeadZone,.24);assert.equal(restored.joystickResponse,'precision');assert.equal(restored.touchLookScale,1.6);assert.equal(restored.invertTouchLookY,true);
- const invalid=sanitizeSettings({joystickDeadZone:99,touchLookScale:NaN,joystickResponse:'invalid',invertTouchLookY:'yes'});
- assert.equal(invalid.joystickDeadZone,.35);assert.equal(invalid.touchLookScale,1);assert.equal(invalid.joystickResponse,'linear');assert.equal(invalid.invertTouchLookY,false);
- assert.deepEqual(defaultTouchTuning(),{joystickDeadZone:.12,joystickResponse:'linear',touchLookScale:1,invertTouchLookY:false});
+ assert.equal(restored.joystickMode,'dynamic');assert.equal(restored.vehicleControlMode,'split');assert.equal(restored.joystickDeadZone,.24);assert.equal(restored.joystickResponse,'precision');assert.equal(restored.touchLookScale,1.6);assert.equal(restored.invertTouchLookY,true);
+ const invalid=sanitizeSettings({joystickMode:'invalid',joystickDeadZone:99,touchLookScale:NaN,joystickResponse:'invalid',invertTouchLookY:'yes'});
+ assert.equal(invalid.joystickMode,'fixed');assert.equal(invalid.joystickDeadZone,.35);assert.equal(invalid.touchLookScale,1);assert.equal(invalid.joystickResponse,'linear');assert.equal(invalid.invertTouchLookY,false);
+ assert.deepEqual(defaultTouchTuning(),{joystickMode:'fixed',vehicleControlMode:'stick',joystickDeadZone:.12,joystickResponse:'linear',touchLookScale:1,invertTouchLookY:false});
 });
 test('all joystick curves preserve radial zero and maximum, while touch look applies only bounded user preference',()=>{
  assert.equal(calibratedJoystick(20,0,100,{joystickDeadZone:.25}).x,0);
@@ -33,7 +33,7 @@ test('calibration UI reports the actual shared preview output and offers reset a
  const settings={...defaultSettings(),joystickDeadZone:.25,joystickResponse:'precision' as const,touchLookScale:1.5,invertTouchLookY:true};
  const expected=Math.round(calibratedJoystick(50,0,100,settings).x*100);
  const markup=renderToStaticMarkup(React.createElement(TouchCalibration,{settings,onChange:()=>{}}));
- assert.match(markup,/TOUCH CONTROL CALIBRATION/);assert.match(markup,/Joystick dead zone/);
+ assert.match(markup,/TOUCH CONTROL CALIBRATION/);assert.match(markup,/Joystick dead zone/);assert.match(markup,/Movement joystick position/);assert.match(markup,/Starts at your touch/);assert.match(markup,/Drag to test movement joystick/);assert.match(markup,/Live movement magnitude/);assert.match(markup,/Vehicle touch controls/);
  assert.match(markup,new RegExp('aria-valuenow="'+expected+'"'));assert.match(markup,new RegExp(expected+'% movement output'));
  assert.match(markup,/30 px upward/);assert.match(markup,/Restore touch defaults/);assert.match(markup,/mouse feel is unchanged/);
 });
