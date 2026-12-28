@@ -24,11 +24,15 @@ export function centralPavement(tex:ProceduralTexturePack){
  const root=new THREE.Group();root.name='central-weathered-service-pavement';
  const surface=new Batch(),metal=new Batch();
  const tone=new THREE.Color(0xa9aaa1),dark=new THREE.Color(0x40433e);
- let tileCount=0;
+ let tileCount=0,curbCount=0;
  for(const pad of centralForecourts){
   for(let z=pad.z0;z<pad.z1;z+=2.75)for(let x=pad.x0;x<pad.x1;x+=2.75){
-   const v=.85+.14*(.5+.5*Math.sin(x*1.13+z*2.91));
-   surface.quad(x+.019,z+.019,Math.min(x+2.75,pad.x1)-.019,Math.min(z+2.75,pad.z1)-.019,.019,tone.clone().multiplyScalar(v));tileCount++;
+   // Distinct dry slabs and darker tropical dampness near the planted edge.
+   // This is original vertex material response, not a new texture.
+   const weather=.82+.16*(.5+.5*Math.sin(x*1.13+z*2.91));
+   const damp=.5+.5*Math.sin(x*.42-z*.69),cool=new THREE.Color(0xcbd4c5);
+   const c=tone.clone().multiplyScalar(weather*(.86+.14*damp)).lerp(cool,.08*damp);
+   surface.quad(x+.019,z+.019,Math.min(x+2.75,pad.x1)-.019,Math.min(z+2.75,pad.z1)-.019,.019,c);tileCount++;
   }
  }
  // Flush shoulder slabs along the north-south route and a few east-west
@@ -38,7 +42,17 @@ export function centralPavement(tex:ProceduralTexturePack){
    const end=Math.min(a+2.1,64);if(a<7&&end> -7)continue;
    const low=side<0?-6.45:5.08,hi=side<0?-5.08:6.45;
    const f=(u:number,v:number,y:number,col:THREE.Color)=>axis==='z'?surface.quad(low,u,hi,v,y,col):surface.quad(u,low,v,hi,y,col);
-   f(a+.015,end-.015,.018,tone.clone().multiplyScalar(.87+.10*(.5+.5*Math.sin(a*3.09+side))));
+   f(a+.015,end-.015,.018,tone.clone().multiplyScalar(.81+.16*(.5+.5*Math.sin(a*3.09+side))));
+   // Original segmented kerb stone cap with narrow dark joint. Everything
+   // remains a shallow, non-solid surface on the existing shoulder slab.
+   const cap=(x0:number,x1:number,y:number,col:THREE.Color)=>axis==='z'
+      ?surface.quad(x0,a+.032,x1,end-.032,y,col)
+      :surface.quad(a+.032,x0,end-.032,x1,y,col);
+   const inner=side<0?hi-.19:low+.025;
+   const edge=side<0?hi-.025:low+.19;
+   cap(inner,edge,.021,dark.clone().multiplyScalar(.92+.15*Math.sin(a*.83+side)));
+   cap(inner+.026,edge-.026,.023,tone.clone().multiplyScalar(.96+.12*Math.sin(a*1.17+side)));
+   curbCount++;
    // Small flush drain grate in selected slabs, dark base and visible bars.
    if(Math.round((a+64)/2.1)%7===5&&end-a>1.1){
     const l=(low+hi)/2-.26,h=l+.52,z0=a+.58,z1=z0+.65;
@@ -53,6 +67,6 @@ export function centralPavement(tex:ProceduralTexturePack){
  mat.normalScale.set(.47,.47);
  const grille=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.28});
  root.add(surface.mesh(mat,'pavement-photographic-slabs'),metal.mesh(grille,'flush-drain-relief'));
- root.userData.forecourtTileCount=tileCount;
+ root.userData.forecourtTileCount=tileCount;root.userData.curbCapCount=curbCount;
  return root;
 }

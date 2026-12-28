@@ -100,3 +100,7 @@ The game's original procedural music workflow is retained. Reusable synthesized 
 Cosmetic hand alignment was checked on three actual decoded licensed visual skins during sampled idle/walk/run poses. Maximum model-space visual palm-to-existing-prop gaps decreased from 0.093/0.121/0.107 to 0.002/0.019/0.005, with a repeat-pose rest-transform reset regression; these are 3D artwork measurements only, not a weapon-use or motion-capture validation. Two procedural gait checks and existing character/scene regressions pass. A physical rendering and audio listening check remains separate.
 
 Seventh-pass final integrated regression: 266/266 automated checks and TypeScript lint passed on the exact final source. Two older label expectations were corrected to match the new controls and background music UI; full suite rerun passed.
+
+## Eighth pass — original map surface realism
+
+[Road surface art](V4-Road-Surface-Art.md) adds weathered asphalt, dusty shoulders, subtle tire-wear and repaired seams, faded pedestrian bars, damp concrete variation and flush kerb caps across the existing three island roads and central pavement. Two batch meshes per road/pavement are retained; no new texture downloads or gameplay footprint/collision changes. 266/266 integrated tests and TypeScript lint passed. The native GPU appearance and performance remain separate from the CPU/world geometry validation.
