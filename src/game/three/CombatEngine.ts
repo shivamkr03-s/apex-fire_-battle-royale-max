@@ -8,6 +8,7 @@ import {updateVehicleVisuals,disposeVehicleVisuals} from './vehicleVisual';
 import {prepareWoodlandDetail,updateWoodlandDetail,disposeWoodlandDetail} from './forestVisual';
 import {FramePacer} from '../rendering/framePacing';
 import {clampTouchAxis} from '../touchInput';
+import {virtualScope,virtualScopeAttachment,type VirtualScope} from '../virtualScope';
 import { adaptRenderQuality, initialQualityState } from '../rendering/AdaptiveQuality';
 import {buildWeaponMesh} from './weaponBuilder';
 import { Space, groundAt, areAllies, route, squadSize, intercept } from '../physics/space';
@@ -998,7 +999,7 @@ export class CombatEngine {
   }
 
   public setTouchLook(dx: number, dy: number): void {
-    if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+    if(this.paused||this.overlay||!this.player.alive||!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const sens = 0.004 * this.config.sensitivity;
     const beforeYaw=this.player.yaw;
     this.player.yaw -= dx * sens;
@@ -1016,11 +1017,24 @@ export class CombatEngine {
   }
 
   public setTouchFire(firing: boolean): void {
-    this.touchFire = firing;
+    this.touchFire = firing&&!this.paused&&!this.overlay;
   }
 
   public toggleAim(): void {
-    this.player.isAiming = !this.player.isAiming;
+    const p=this.player;
+    if(this.paused||this.overlay||this.phase!=='active'||!p.alive||p.knocked||p.vehicleId||p.slots[p.activeSlot].category==='melee')return;
+    p.isAiming=!p.isAiming;this.emitHud(true);
+  }
+
+  // Practice-only convenience: select existing virtual scope equipment in the
+  // training sandbox. Ranked/casual games still use normal item acquisition.
+  public selectPracticeScope(mode:VirtualScope):boolean{
+    const p=this.player;
+    if(this.config.mode!=='training'||this.phase!=='active'||this.paused||this.overlay||!p.alive||p.knocked||p.vehicleId||p.slots[p.activeSlot].category==='melee'||!['open','2x','4x'].includes(mode))return false;
+    const a=virtualScopeAttachment(mode);
+    if(a)p.slotAttachments[p.activeSlot].scope=a;
+    else delete p.slotAttachments[p.activeSlot].scope;
+    this.emitHud(true);return true;
   }
 
   public triggerJump(): void {
@@ -1192,6 +1206,7 @@ export class CombatEngine {
   public switchWeaponSlot(slot: 0 | 1 | 2): void {
     if (!this.player.alive || this.player.knocked) return;
     this.player.activeSlot = slot;
+    this.player.isAiming=false;
     this.player.reloadTimer = 0;
     attachWeaponToRig(this.player.rig, this.player.slots[slot], this.config.evoLevel);
     soundEngine.playEquip();
@@ -2702,9 +2717,18 @@ export class CombatEngine {
     }
     this.dropCamera.reset();
     const activeStats=this.getEffectiveWeaponStats(p,p.activeSlot);
+    const scoped=p.isAiming&&!p.vehicleId&&p.alive&&!p.knocked&&virtualScope(p.slots[p.activeSlot].category,p.slotAttachments[p.activeSlot].scope)!=='open';
     const targetFov=p.isAiming?activeStats.adsFov:p.vehicleId?68:(this.config.fieldOfView??64);
     this.camera.fov+=(targetFov-this.camera.fov)*Math.min(1,dt*10);
     this.camera.updateProjectionMatrix();
+    // Magnified mode is an original first-person game camera presentation.
+    // It does not modify shot handling, collisions, or physical simulation.
+    if(scoped){
+      const y=p.position.y+(p.isCrouching?1.1:1.52);
+      this.camera.position.set(p.position.x,Math.max(y,this.world.groundHeightAt(p.position.x,p.position.z)+.26),p.position.z);
+      this.camera.lookAt(p.position.x+Math.sin(p.yaw)*24,this.camera.position.y+Math.tan(p.pitch)*24,p.position.z+Math.cos(p.yaw)*24);
+      p.rig.root.visible=false;return;
+    }
     const dist=p.vehicleId?6.8:p.isAiming?2.15:3.5;
     const camHeight = p.vehicleId ? 2.6 : p.isCrouching ? 1.35 : 1.78;
     const shoulder = p.vehicleId ? 0 : this.shoulder*(p.isAiming ? .8 : 1.02);

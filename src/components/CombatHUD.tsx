@@ -1,4 +1,4 @@
-import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag,getTouchViewportSnapshot,subscribeTouchViewport} from '../game/touchInput';
+import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag,getTouchViewportSnapshot,subscribeTouchViewport,PointerDrag} from '../game/touchInput';
 import {applyHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot,HUD_CONTROLS,HUD_CONTROL_NAMES,nudgeHudControl,hudControlOpacity} from '../game/hudLayoutPresets';
 import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
@@ -27,6 +27,8 @@ import {MatchResults} from './MatchResults';
 import {PreparationClock,RoundScore,RoundIntermission} from './RoundPresentation';
 import {PracticeGuide,ControlsHelp} from './PracticeGuide';
 import {GraphicsDiagnostics} from './GraphicsDiagnostics';
+import {VirtualScopeView,PracticeScopeSelector} from './VirtualScopeView';
+import {virtualScope,virtualScopeLabel} from '../game/virtualScope';
 import {MasterAudioControl} from './MasterAudioControl';
 import {useMatchCaptions,MatchCaptionRail,RecentMatchCaptions} from './MatchCaptions';
 import {observedPractice} from '../game/trainingPractice';
@@ -97,14 +99,14 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{if(isPaused)setLayoutEditMode(false);},[isPaused]);
 
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
-  const joyOwner=useRef(new TouchOwner());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const dragOwner=useRef(new TouchOwner());
+  const joyOwner=useRef(new TouchOwner());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const fireDrag=useRef(new PointerDrag());const dragOwner=useRef(new TouchOwner());
   const joyOriginRef = useRef<{ x: number; y: number; radius:number; scale:number } | null>(null);
   const lookOriginRef = useRef<{ x: number; y: number } | null>(null);
   const hudRoot=useRef<HTMLDivElement|null>(null);
   const [displayOffsets,setDisplayOffsets]=useState<Partial<Record<HudControlKey,{dx:number;dy:number}>>>({});
   const [dragPreview,setDragPreview]=useState<{key:HudControlKey;dx:number;dy:number}|null>(null);
   const dragControlRef = useRef<{ key: HudControlKey; startX: number; startY: number; origDx: number; origDy: number; bounds:ReturnType<typeof dragBounds>; dx:number;dy:number } | null>(null);
-  const resetInputs=()=>{joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();dragOwner.current.reset();lookOriginRef.current=null;joyOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+  const resetInputs=()=>{joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();lookOriginRef.current=null;joyOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
   const capture=(element:HTMLElement,id:number)=>{try{element.setPointerCapture(id);}catch{/* pointer may already be lost */}};
 
   useEffect(() => {
@@ -146,7 +148,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{
     const interrupted=()=>resetInputs();const visibility=()=>{if(document.hidden)interrupted();};
     window.addEventListener('blur',interrupted);document.addEventListener('visibilitychange',visibility);
-    return ()=>{window.removeEventListener('blur',interrupted);document.removeEventListener('visibilitychange',visibility);joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();dragOwner.current.reset();engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+    return ()=>{window.removeEventListener('blur',interrupted);document.removeEventListener('visibilitychange',visibility);joyOwner.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
   },[engineRef]);
   useEffect(()=>{if(hud.phase==='buy'||hud.phase==='match_end'||hud.phase==='round_end'||hud.hp<=0)resetInputs();},[hud.phase,hud.hp<=0]);
 
@@ -210,7 +212,17 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     if(save&&d)onUpdateSettings({...settings,hudLayout:{...settings.hudLayout,[d.key]:{...settings.hudLayout[d.key],dx:d.dx,dy:d.dy}}});
   };
   const handleLookEnd=(e:React.PointerEvent<HTMLElement>)=>{if(lookOwner.current.end(e.pointerId))lookOriginRef.current=null;};
-  const handleFireEnd=(e:React.PointerEvent<HTMLElement>)=>{if(fireOwner.current.end(e.pointerId))engineRef.current?.setTouchFire(false);};
+  const handleFireEnd=(e:React.PointerEvent<HTMLElement>)=>{if(fireOwner.current.end(e.pointerId)){fireDrag.current.end(e.pointerId);engineRef.current?.setTouchFire(false);}};
+  const handleFireDrag=(e:React.PointerEvent<HTMLElement>)=>{
+    if(layoutEditMode){moveLayoutDrag(e);return;}
+    if(!fireOwner.current.owns(e.pointerId))return;
+    const delta=fireDrag.current.move(e.pointerId,e.clientX,e.clientY);
+    // A separate look finger has camera priority; still consume movement so
+    // returning to a held action never jumps the camera by a queued delta.
+    if(!delta||lookOriginRef.current)return;
+    const adjusted=calibratedTouchLook(delta.dx,delta.dy,settings);
+    engineRef.current?.setTouchLook(adjusted.dx,adjusted.dy);
+  };
 
   const controlStyle = (key: HudControlKey): React.CSSProperties => {
     const saved=displayedLayout[key] || { dx:0,dy:0,scale:1 };
@@ -260,9 +272,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     !isInsideSafeZone(hud.playerPos.x, hud.playerPos.z, hud.safeZone);
 
   const inDropPhase = hud.phase === 'plane' || hud.phase === 'freefall' || hud.phase === 'parachuting';
+  const active=hud.slots[hud.activeSlot],scope=virtualScope(active?.category,active?.attachments.scope);
+  const scopeVisible=scope!=='open'&&hud.phase==='active'&&hud.isAiming&&!hud.inVehicle&&!hud.isKnocked&&hud.hp>0&&!isPaused&&!backpackOpen&&!mapOpen&&!layoutEditMode;
 
   return (
     <div ref={hudRoot} className={'combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden'+(showTouchControls?' touch-hud':'')+(layoutEditMode?' hud-editing':'')}>
+      {scopeVisible&&<VirtualScopeView mode={scope}/>}
       {/* Touch Camera Look Zone (Right half behind buttons) */}
       {showTouchControls && !layoutEditMode && !backpackOpen && !mapOpen && !isPaused && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting') && (
         <div
@@ -461,6 +476,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <div className="mt-1 h-[3px] overflow-hidden bg-slate-700 rounded"><div className="h-full bg-cyan-300 transition-[width] duration-100" style={{width:Math.max(0,Math.min(100,hud.phase==='plane'?hud.planeProgress*100:100*hud.altitude/Math.max(1,hud.planePath?.altitude??68)))+'%'}}/></div>
           </div>}
           {hud.mode==='training'&&hud.phase==='active'&&<div className={mapOpen||backpackOpen||layoutEditMode||isPaused?'hidden':''}><PracticeGuide data={observedPractice(hud.trainingPractice,practiceMapOpened,practiceBagOpened)} touch={showTouchControls} bindings={settings.bindings}/></div>}
+          {hud.mode==='training'&&hud.phase==='active'&&!isPaused&&!layoutEditMode&&!mapOpen&&!backpackOpen&&!hud.inVehicle&&active?.category!=='melee'&&!hud.isAiming&&<PracticeScopeSelector selected={scope} onSelect={mode=>engineRef.current?.selectPracticeScope(mode)}/>}
           {settings.telemetry && !isPaused && <GraphicsDiagnostics sample={hud.diagnostics}/>}
           {settings.matchCaptions&&<MatchCaptionRail {...captions} visuallyHidden={isPaused||mapOpen||backpackOpen||layoutEditMode||hud.phase==='match_end'}/>}
           {hud.bannerText && hud.phase!=='round_end' && !backpackOpen && !layoutEditMode && (
@@ -532,7 +548,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       </div>
 
       {/* CENTER CROSSHAIR & FLOATING DAMAGE POPUPS */}
-      {hud.phase === 'active' && !isPaused && !backpackOpen && !layoutEditMode && (
+      {hud.phase === 'active' && !isPaused && !backpackOpen && !layoutEditMode && !scopeVisible && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className={`relative flex items-center justify-center transition-all ${hud.isAiming ? 'w-5 h-5' : 'w-8 h-8'}`}>
             <span className="w-1.5 h-1.5 bg-amber-400 rounded-full" />
@@ -1002,7 +1018,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               layoutEditMode && selectedControl === 'scope' ? 'border-amber-400 text-amber-300' : 'border-cyan-400 text-cyan-300'
             }`}
           >
-            <span className="fx-action-icon"><Crosshair aria-hidden="true"/><small>SCOPE</small></span>
+            <span className="fx-action-icon"><Crosshair aria-hidden="true"/><small>{scope==='open'?'SCOPE':virtualScopeLabel(scope)}</small></span>
           </button>
 
           <button
@@ -1058,9 +1074,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             data-hud-control="fire" data-hud-selected={layoutEditMode&&selectedControl==='fire'?'true':undefined} style={controlStyle('fire')}
             onPointerDown={(e) => {
               if (layoutEditMode) startLayoutDrag('fire', e);
-              else if(fireOwner.current.begin(e.pointerId)){capture(e.currentTarget,e.pointerId);engineRef.current?.setTouchFire(true);}
+              else if(fireOwner.current.begin(e.pointerId)){capture(e.currentTarget,e.pointerId);fireDrag.current.begin(e.pointerId,e.clientX,e.clientY);engineRef.current?.setTouchFire(true);}
             }}
-            onPointerMove={moveLayoutDrag}
+            onPointerMove={handleFireDrag}
             onPointerUp={(e)=>{if(layoutEditMode)endLayoutDrag(e);else handleFireEnd(e);}}
             onLostPointerCapture={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleFireEnd(e);}}
             onPointerCancel={(e)=>{if(layoutEditMode)endLayoutDrag(e,false);else handleFireEnd(e);}}

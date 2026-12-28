@@ -49,3 +49,16 @@ export function subscribeTouchViewport(notify:()=>void,target:Pick<Window,'addEv
  target.addEventListener('resize',notify);target.addEventListener('orientationchange',notify);
  return ()=>{target.removeEventListener('resize',notify);target.removeEventListener('orientationchange',notify);};
 }
+
+/** Pointer-local deltas for the virtual camera, including a held game action.
+ * Never read another finger's position or accumulate a suppressed gesture. */
+export class PointerDrag {
+ private origin:{id:number;x:number;y:number}|null=null;
+ begin(id:number,x:number,y:number){if(!Number.isFinite(x)||!Number.isFinite(y))return false;this.origin={id,x,y};return true;}
+ move(id:number,x:number,y:number){
+  const o=this.origin;if(!o||o.id!==id||!Number.isFinite(x)||!Number.isFinite(y))return null;
+  const delta={dx:x-o.x,dy:y-o.y};this.origin={id,x,y};return delta;
+ }
+ end(id:number){if(this.origin?.id===id)this.origin=null;}
+ reset(){this.origin=null;}
+}
