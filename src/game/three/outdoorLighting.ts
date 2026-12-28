@@ -65,7 +65,10 @@ export function setupOutdoorEnvironment(scene:THREE.Scene,map:MapId,preset:Graph
  }};
 }
 export function createOutdoorLights(scene:THREE.Scene,map:MapId){
- const p=skyPalette(map),hemi=new THREE.HemisphereLight(p.hemi,p.ground,.95),sun=new THREE.DirectionalLight(p.sun,p.intensity);
+ // A slightly lower diffuse fill on coastal maps reveals actual architectural
+ // and photo-rock relief under the existing directional key, without changing
+ // fog, sun direction, shadow camera or rendering pipeline.
+ const p=skyPalette(map),coastal=['emerald_island','ember_coast','suryagarh','coastal_village'].includes(map),hemi=new THREE.HemisphereLight(p.hemi,p.ground,coastal?.78:.95),sun=new THREE.DirectionalLight(p.sun,p.intensity);
  sun.position.copy(SUN_OFFSET);scene.add(hemi,sun,sun.target);return {hemi,sun};
 }
 export function updateOutdoorWeather(scene:THREE.Scene,sun:THREE.DirectionalLight,map:MapId,time:number){

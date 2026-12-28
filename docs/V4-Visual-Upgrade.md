@@ -114,3 +114,11 @@ The existing HUD's actual weapon-slot and ammo panel and health/EP/armor panel a
 Ninth-pass integrated regression: 268/268 tests and TypeScript lint passed.
 
 For internal visual QA, actual tower instance transforms/colors were exported and CPU-rendered at 470×620 using neutral lights and simplified authored material colors; window bands, framing, louvers and concrete relief were visibly present. This is a geometry-only art inspection, not the game framebuffer or its full photo-PBR appearance.
+
+## Tenth pass — visibly stronger coastal scenery
+
+The player reported that previous subtle changes were hard to see. The existing CC0 photo-scanned rock face is now decimated to a 3,546-triangle PBR asset (retaining color, normal and roughness textures and attribution). Medium/High/Ultra use 8/14/18 larger, varied offshore cliff pieces, instead of 2/4 small scans. Even the maximum 63,828 scan triangles is below the earlier 118,264-triangle High scan batch. They are actual textured geometry beyond the old island/shoreline boundary, not copied imagery, non-playable scenery, and hidden during high flight; software/Low retains the existing budget silhouette. The packers deliver the smaller derived asset; the original 29,566-triangle source remains in Git for reproducibility.
+
+Up to twelve additional tropical palms flank the existing central boulevard wherever clear of old roads and solid footprints. They reuse the existing near/far LOD and its original high-detail cap. Coastal hemisphere fill is restrained slightly to show PBR relief under the unchanged directional light (fog, camera, collision, visibility radius, game rules and shadow pipeline unchanged). These are considerably more visible changes than markings alone, but not a measured native AAA fidelity or FPS claim. Tests check exact CC0 provenance, embedded PBR material, triangle budget, deterministic cliff placements beyond the playable boundary, and actual world vegetation/LOD geometry.
+
+Tenth-pass integrated verification: 271/271 tests and TypeScript lint passed. 3,546-triangle derivative is 302 KB before attribution metadata (source was 29,566 triangles / about 882 KB); packed offline file decreases by roughly 0.8 MB despite the additional scene work. This is packaging/geometry evidence, not an FPS measurement.

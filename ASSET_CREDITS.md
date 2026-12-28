@@ -25,7 +25,7 @@ CC0 assets from Poly Haven (https://polyhaven.com/license), resized/repacked loc
 - Cobblestone Floor 13 (https://polyhaven.com/a/cobblestone_floor_13)
 - Concrete (https://polyhaven.com/a/concrete)
 - Rock Face 02 photogrammetry model (https://polyhaven.com/a/rock_face_02), Dario Barresi and Rico Cilliers.
-Original API file MD5s verified before encoding. Packed 512px albedo, 256px normal and roughness atlases; 29,566-triangle GLB scan with 512px maps and shared instancing. Existing collision remains original; scanned cliff scenery is outside the playable boundary.
+Original API file MD5s verified before encoding. Packed 512px albedo, 256px normal and roughness atlases; 29,566-triangle original GLB scan retained in source; deployed 3,546-triangle CC0 decimated derivative with the original embedded color, normal and roughness/metal textures (scripts/build-rock-lod.py), shared instancing. Existing collision remains original; scanned cliff scenery is outside the playable boundary.
 - Island Tree 03 leaf diffuse and opacity maps (https://polyhaven.com/a/island_tree_03), Rico Cilliers and Rob Tuytel. The game uses a compact original cluster composite of the CC0 photographed leaves on instanced crossed 3D cards, not the multi-million-triangle full tree model.
 
 ## V3 operator pilot

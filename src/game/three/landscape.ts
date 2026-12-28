@@ -179,6 +179,21 @@ function facade(b: Details, o: ObstacleBox) {
   }
 }
 
+/** Prominent original tropical landscaping near central streets. Placement
+ * is outside the two main road footprints and clear of existing solid objects.
+ * It retains the existing visual-only palm convention. */
+export function boulevardPalms(obstacles:readonly ObstacleBox[]){
+ const spots:{x:number;z:number;scale:number}[]=[];
+ for(const side of [-1,1])for(const [i,z] of [14,23,35,46,57,69].entries()){
+   for(const offset of [8.7,11.1,14.8]){
+     const x=side*offset;
+     if(obstacles.some(o=>x>o.minX-2.1&&x<o.maxX+2.1&&z>o.minZ-2.1&&z<o.maxZ+2.1))continue;
+     spots.push({x,z,scale:.85+.23*(.5+.5*Math.sin(i*1.7+side))});break;
+   }
+ }
+ return spots;
+}
+
 export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapId, contact: THREE.Texture, rockTexture?:THREE.Texture) {
   const b = new Details(), rand = rng(823), island = map === 'emerald_island' || (map === 'ember_coast'||map==='suryagarh');
   const shadowMat = new THREE.MeshBasicMaterial({ map: contact, transparent: true, opacity: .93, depthWrite: false });
@@ -195,6 +210,8 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
   shadows.computeBoundingSphere();group.add(shadows);
 
   if (island) {
+    const boulevard=boulevardPalms(obstacles);for(const p of boulevard)addPalmTree(group,p.x,0,p.z,p.scale);
+    group.userData.boulevardPalmCount=boulevard.length;
     for (let t = -110; t < 111; t += 6) {
       if (Math.abs(t) < 6) continue;
       b.box(t, .014, 0, 2.9, .008, .132, 0xf4db89);

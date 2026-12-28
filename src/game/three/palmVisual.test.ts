@@ -44,7 +44,7 @@ test('actual worlds retain all palms and use bounded spatial batches on flight a
   const w=buildCombatWorld(map,tex);
   const palms=w.group.getObjectByName('palm-detail-batches')!;assert.ok(palms);
   const count=palms.userData.palmCount;
-  if(expected)assert.equal(count,expected);else assert.ok(count>=35&&count<=55);
+  if(expected)assert.equal(count,expected);else {assert.ok(count>=35&&count<=67);assert.ok(w.group.userData.boulevardPalmCount>=6&&w.group.userData.boulevardPalmCount<=12);}
   const stats=()=>{let draw=0,tris=0,instances=0;palms.traverse(o=>{if(o instanceof THREE.InstancedMesh&&o.visible){draw++;tris+=o.count*triangles(o.geometry);instances+=o.count;}});return{draw,tris,instances};};
   const aerial=stats();assert.equal(aerial.instances,2*count);
   assert.ok(aerial.tris<(2080+882)*count*.30);

@@ -14,7 +14,7 @@ import {buildWeaponMesh} from './weaponBuilder';
 import { Space, groundAt, areAllies, route, squadSize, intercept } from '../physics/space';
 import { disposeTree } from '../animation/skin';
 import { addSky } from './landscape';
-import {scannedCoast} from './scannedScenery';
+import {scannedCoast,coastScanBudget} from './scannedScenery';
 import {loadFacadeWindows} from './facadeScenery';
 import * as THREE from 'three';
 import {
@@ -507,11 +507,15 @@ export class CombatEngine {
       if(this.disposed)return;
       prepareWoodlandDetail(this.world.group,config.graphicsPreset,this.isSoftwareGl);
       if(config.graphicsPreset!=='low'){
-        const scan=scannedCoast(this.world.arenaRadius,config.graphicsPreset==='medium'?2:4);
-        void scan.then(mesh=>{
-          if(this.disposed){disposeTree(mesh);return;}
-          mesh.visible=!this.detailState.hideDetail;this.world.group.add(mesh);
-        }).catch(()=>{});
+        const coastal=['emerald_island','ember_coast','suryagarh','coastal_village'].includes(config.mapId);
+        if(coastal&&!this.isSoftwareGl){
+          const scan=scannedCoast(this.world.arenaRadius,coastScanBudget(config.graphicsPreset));
+          void scan.then(mesh=>{
+            if(this.disposed){disposeTree(mesh);return;}
+            mesh.visible=!this.detailState.hideDetail;this.world.group.add(mesh);
+            this.renderer.domElement.dataset.scannedCoastDetail=String(mesh.userData.cliffCount);
+          }).catch(()=>{});
+        }
         void loadFacadeWindows(this.world.obstacles).then(group=>{
           if(!group)return;
           if(this.disposed){disposeTree(group);return;}

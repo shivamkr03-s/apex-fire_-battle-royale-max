@@ -22,7 +22,8 @@ test('actual compressed CC0 HDR is finite high-dynamic-range and its sun matches
 test('every map gets map-specific outdoor fallback, same direct sun, fog and no photo request for low/software',async()=>{
  for(const map of maps){
   const scene=new THREE.Scene();addSky(scene,map);let requested=0;
-  const {sun}=createOutdoorLights(scene,map);
+  const {sun,hemi}=createOutdoorLights(scene,map);
+  assert.equal(hemi.intensity,['emerald_island','ember_coast','suryagarh','coastal_village'].includes(map)?.78:.95);
   const env=setupOutdoorEnvironment(scene,map,'low',false,async()=>{requested++;return new THREE.DataTexture();});
   assert.equal(await env.ready,false);assert.equal(requested,0);
   assert.equal(scene.environment?.mapping,THREE.EquirectangularReflectionMapping);
