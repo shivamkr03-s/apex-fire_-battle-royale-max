@@ -66,6 +66,16 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
     const world = buildCombatWorld(id, textures);
     if(['suryagarh','ember_coast','emerald_island'].includes(id)){const pavement=world.group.getObjectByName('central-weathered-service-pavement');assert.equal(pavement?.children.length,2);assert.ok(pavement!.userData.forecourtTileCount>100);}
     else assert.equal(world.group.getObjectByName('central-weathered-service-pavement'),undefined);
+    const contact=world.group.getObjectByName('coastal-architectural-contact');
+    if(['suryagarh','ember_coast','emerald_island'].includes(id)){
+      assert.ok(contact?.userData.footprintCount>30,id+' coastal castle/building contacts must be present');
+      assert.ok(contact!.children.length<=50);
+      assert.equal(contact!.userData.airHidden,true);
+      const tris=contact!.children.reduce((n,o)=>n+(o as THREE.Mesh).geometry.index!.count/3,0);
+      assert.equal(tris,contact!.userData.footprintCount*16);assert.ok(tris<18000);
+      console.info(id+' architectural ground contact: '+contact!.userData.footprintCount+' strips, '+tris+' triangles, '+contact!.children.length+' spatial batches');
+    }else assert.equal(contact,undefined);
+
     if(id==='suryagarh'||id==='ember_coast'){const full=world.group.children.find(o=>o.userData.flightTerrainFull) as THREE.Mesh;const low=world.group.children.find(o=>o.userData.flightTerrainLow) as THREE.Mesh;assert.ok(full.visible&&!low.visible);assert.ok(low.geometry.index!.count<full.geometry.index!.count*.2);}
     if(id==='suryagarh'||id==='ember_coast'){
       const near=world.group.getObjectByName('woodland-near-detail');

@@ -3,6 +3,7 @@ import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast'
 import {applyTerrainSurface} from './terrainSurface';
 import {createCoastalWater} from './coastalWater';
 import {centralPavement} from './centralPavement';
+import {buildArchitecturalContact} from './architecturalContact';
 import {buildIslandRoadNetwork,islandRoadSegments} from './roadNetwork';
 import {attachLandmarkVisual} from './landmarkVisual';
 import { addPalmTree, dressMap, tile } from './landscape';
@@ -439,6 +440,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       { x: 0, z: 74, kind: 'ammo', rarity: 'common', label: 'Ammo Pack x60' },
     ];
   dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
+  const coastObstacleStart=obstacles.length;
   let cache=0;
   const rifles=['m4a1_draco','mp40_chromasonic','awm_duke','m1014_scorpio','groza_pop'];
   addCoast(group,obstacles,extended,(x,z,gun)=>{
@@ -449,6 +451,9 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
     map:tex.photo.concrete.map,normalMap:tex.photo.concrete.normalMap,roughnessMap:tex.photo.concrete.roughnessMap,
     normalScale:new THREE.Vector2(.45,.45),roughness:1
   }):undefined,tex.foliage,tarmacMat,woodMat);
+  // dressMap runs before the coastal districts are generated, so its old
+  // contact shadows never include the actual new coastal architecture.
+  group.add(buildArchitecturalContact(obstacles.slice(coastObstacleStart),extended?(x,z)=>elevation(x,z,sun):()=>0));
   if(extended) (sun?sunSites:coastSites).forEach(([,x,z],i)=>{
     if (!sun && (i===3 || i===7)) return;
     const type=i%2?'jeep':'moto';

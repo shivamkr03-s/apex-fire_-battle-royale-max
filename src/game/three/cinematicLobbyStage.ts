@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {buildAtriumContact} from './architecturalContact';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {GraphicsPreset} from '../catalog';
 import type {ProceduralTexturePack} from './materials';
@@ -9,6 +10,10 @@ import type {ProceduralTexturePack} from './materials';
 export function useCinematicLobbyStage(preset:GraphicsPreset,software:boolean){
   return preset!=='low'&&!software;
 }
+// The first V4 device image showed diffuse foreground fill and washed-out
+// distant architecture. Keep one warm key and cool rear rim, reduce the
+// front-fill/hemisphere contribution, and retain the exact same light count.
+export const ATRIUM_LIGHT={hemi:.58,key:2.65,rim:1.4,fill:.48,environment:.48,fog:0x6b8192,fogDensity:.026} as const;
 export const ATRIUM_ARCH={x:0,y:1.38,z:-5.4,inner:1.94,outer:2.49};
 const toRad=Math.PI/180;
 
@@ -85,7 +90,7 @@ export function buildCinematicLobbyStage(scene:THREE.Scene,tex:ProceduralTexture
   const high=preset==='high'||preset==='ultra';
   const stage=new THREE.Group();stage.name='meridian-atrium';scene.add(stage);
   scene.background=new THREE.Color(0x8499aa);
-  scene.fog=new THREE.FogExp2(0x879eae,.034);
+  scene.fog=new THREE.FogExp2(ATRIUM_LIGHT.fog,ATRIUM_LIGHT.fogDensity);
   const stone=new Batch(1.65), paving=new Batch(2.45), metal=new Batch(), black=new Batch();
   const skyline=new Batch(), farSkyline=new Batch(), lamps=new Batch();
   // A massive, uninterrupted, wet-look photographically textured floor.
@@ -213,10 +218,12 @@ export function buildCinematicLobbyStage(scene:THREE.Scene,tex:ProceduralTexture
   farSkyline.finish(stage,'atrium-far-3d-city',standard(.91,.06),false);
   lamps.finish(stage,'atrium-restrained-light-inlays',new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true}),false);
 
+  stage.add(buildAtriumContact());
+
   // Real three-dimensional sky dome; vertex-coloured atmospheric gradient.
   const skyGeo=new THREE.SphereGeometry(84,24,12);
   const skyColors=new Float32Array(skyGeo.attributes.position.count*3),p=skyGeo.attributes.position;
-  const horizon=new THREE.Color(0xa9bec9),zenith=new THREE.Color(0x405f7a),lower=new THREE.Color(0x718a99);
+  const horizon=new THREE.Color(0x8da6b8),zenith=new THREE.Color(0x354f69),lower=new THREE.Color(0x647d8c);
   for(let i=0;i<p.count;i++){
     const y=p.getY(i)/84;
     const c=y>=0?horizon.clone().lerp(zenith,Math.sqrt(Math.min(1,y))):horizon.clone().lerp(lower,Math.min(1,-2*y));

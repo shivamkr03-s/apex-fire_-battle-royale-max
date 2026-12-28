@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {ATRIUM_ARCH,buildCinematicLobbyStage,useCinematicLobbyStage} from './cinematicLobbyStage';
+import {ATRIUM_ARCH,ATRIUM_LIGHT,buildCinematicLobbyStage,useCinematicLobbyStage} from './cinematicLobbyStage';
 import type {ProceduralTexturePack} from './materials';
 import {texturePlan,needsTerrainTextures} from '../rendering/texturePlan';
 import {disposeTree} from '../animation/skin';
@@ -27,11 +27,11 @@ test('V4 cinematic atrium only on native Medium/High/Ultra: low/software retain 
     assert.deepEqual(texturePlan('stage',c),['tarmac','concrete']);
   assert.equal(needsTerrainTextures('stage'),false);
 });
-test('geometry is original 3D architecture in eight bounded batches, with real photo PBR atlas surfaces',()=>{
+test('geometry is original 3D architecture in nine bounded batches, with real photo PBR atlas surfaces',()=>{
   const tex=mockPack(),scene=new THREE.Scene(),medium=buildCinematicLobbyStage(scene,tex,'medium'),high=buildCinematicLobbyStage(scene,tex,'high');
-  assert.equal(meshes(medium).length,8);assert.equal(meshes(high).length,8);
-  assert.equal(triangles(medium),14558);
-  assert.equal(triangles(high),20686);
+  assert.equal(meshes(medium).length,9);assert.equal(meshes(high).length,9);
+  assert.equal(triangles(medium),14814);
+  assert.equal(triangles(high),20942);
   const floor=high.getObjectByName('atrium-wet-photographic-floor') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
   const arch=high.getObjectByName('atrium-beveled-stone-and-portico') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
   assert.equal(floor.material.map,tex.photo!.tarmac.map);assert.equal(floor.material.normalMap,tex.photo!.tarmac.normalMap);
@@ -41,6 +41,8 @@ test('geometry is original 3D architecture in eight bounded batches, with real p
   assert.ok(floor.material.roughness<arch.material.roughness);
   assert.equal(floor.receiveShadow,true);assert.equal(arch.castShadow,false);
   assert.ok(scene.fog instanceof THREE.FogExp2);
+  assert.equal(scene.fog.density,ATRIUM_LIGHT.fogDensity);
+  assert.ok(ATRIUM_LIGHT.key>4*ATRIUM_LIGHT.fill&&ATRIUM_LIGHT.rim>ATRIUM_LIGHT.fill);
   const near=high.getObjectByName('atrium-near-3d-city') as THREE.Mesh;
   const far=high.getObjectByName('atrium-far-3d-city') as THREE.Mesh;
   assert.ok(near.geometry.boundingBox!.min.z>far.geometry.boundingBox!.max.z);

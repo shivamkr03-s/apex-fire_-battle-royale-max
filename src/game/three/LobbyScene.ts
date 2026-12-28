@@ -1,7 +1,7 @@
 import {buildDropPlane} from './vehicleBuilder';
 import {Details} from './landscape';
 import {buildLobbyScenery} from './lobbyScenery';
-import {buildCinematicLobbyStage,useCinematicLobbyStage} from './cinematicLobbyStage';
+import {buildCinematicLobbyStage,useCinematicLobbyStage,ATRIUM_LIGHT} from './cinematicLobbyStage';
 import { loadOperator } from './operator';
 import {detachFieldOperator} from './fieldOperator';
 import { disposeTree } from '../animation/skin';
@@ -112,10 +112,10 @@ export class LobbyScene {
 
     // Neutral warm studio key and cool atmospheric fill on the atrium;
     // preserve the original sunset lights in the legacy low/software scene.
-    const hemi = new THREE.HemisphereLight(cinematic?0xc5e2f7:0xafdcfa, cinematic?0x586873:0x526473, cinematic ? .96 : .86);
+    const hemi = new THREE.HemisphereLight(cinematic?0xc5e2f7:0xafdcfa, cinematic?0x586873:0x526473, cinematic ? ATRIUM_LIGHT.hemi : .86);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(cinematic?0xffe6d0:0xffc58a, cinematic?2.50:3.7);
+    const sun = new THREE.DirectionalLight(cinematic?0xffe6d0:0xffc58a, cinematic?ATRIUM_LIGHT.key:3.7);
     sun.position.set(5, 6, cinematic?4:-4);
     if (!isSoftwareGl && initial.graphicsPreset !== 'low') {
       sun.castShadow = true;
@@ -132,15 +132,15 @@ export class LobbyScene {
     }
     this.scene.add(sun);
 
-    const rimLight = new THREE.DirectionalLight(cinematic?0xa4cfff:0xffe4cb, cinematic?1.40:1.8);
+    const rimLight = new THREE.DirectionalLight(cinematic?0xa4cfff:0xffe4cb, cinematic?ATRIUM_LIGHT.rim:1.8);
     rimLight.position.set(-5, 4, cinematic?-6:6);
     this.scene.add(rimLight);
     this.glow.position.set(-1.45, 1.86, -.65);
     this.scene.add(this.glow);
-    const kicker = new THREE.DirectionalLight(cinematic?0xe4f1ff:0x77ccff, cinematic?1.30:2.2);
+    const kicker = new THREE.DirectionalLight(cinematic?0xe4f1ff:0x77ccff, cinematic?ATRIUM_LIGHT.fill:2.2);
     kicker.position.set(-3, 2, cinematic?2:-2);
     this.scene.add(kicker);
-    this.scene.environmentIntensity = cinematic ? .61 : .78;
+    this.scene.environmentIntensity = cinematic ? ATRIUM_LIGHT.environment : .78;
 
     if(cinematic)buildCinematicLobbyStage(this.scene,this.tex,initial.graphicsPreset);
     else {
