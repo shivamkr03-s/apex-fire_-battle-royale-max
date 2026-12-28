@@ -1,4 +1,5 @@
 import type { ControlScheme, GameModeId, GraphicsPreset, MapId } from './catalog';
+import type {BarrierSkinId} from './barrierCollection';
 
 export interface MissionItem {
   id: string;
@@ -67,6 +68,7 @@ export interface PlayerProfileState {
   equippedOutfitId: string;
   equippedWeaponId: string;
   equippedPetId: string;
+  equippedBarrierSkinId?:BarrierSkinId;
   equippedEmotes: string[];
   showcaseOutfits: string[];
   evoLevels: Record<string, number>;

@@ -16,6 +16,6 @@ export const TitleSplash: React.FC<{ onStart: () => void; details: ReturnType<ty
       <button type="button" data-start="true" onClick={onStart} className="launch-enter">Enter lobby <ArrowRight size={26}/></button>
       <p className="launch-note">Choose operators, customize your collection and deploy into a local bot match.</p>
     </main>
-    <footer><span className="launch-key-hint"><kbd>Enter</kbd> or <kbd>Space</kbd> to start</span><span>Oasis Outpost · {details.quality} preset selected</span></footer>
+    <footer><span className="launch-key-hint"><kbd>Enter</kbd> or <kbd>Space</kbd> to start</span><span>V4 Visual Preview · {details.quality} preset selected</span></footer>
   </div>
 );

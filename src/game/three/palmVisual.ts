@@ -56,7 +56,10 @@ export class PalmDetail{
  private readonly transforms:{trunk:THREE.Matrix4;crown:THREE.Matrix4}[];
  constructor(readonly trees:readonly Palm[]){
   this.group.name='palm-detail-batches';this.group.userData.palmCount=trees.length;
-  const trunkMat=new THREE.MeshStandardMaterial({vertexColors:true}),crownMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.89});
+  // Real laptop daylight audit found washed-out pale leaves from the prior
+  // white base multiplier under HDR outdoor illumination. Material-only
+  // olive/ochre albedo retains the original vertex variation and every LOD.
+  const trunkMat=new THREE.MeshStandardMaterial({vertexColors:true,color:0xb79b7d,roughness:.96,envMapIntensity:.65}),crownMat=new THREE.MeshStandardMaterial({vertexColors:true,color:0x9bb77a,side:THREE.DoubleSide,roughness:.89,envMapIntensity:.58});
   const lowTrunk=palmTrunkGeometry(false),lowCrown=palmCrownGeometry(false),highTrunk=palmTrunkGeometry(true),highCrown=palmCrownGeometry(true);
   const create=(detail:boolean,capacity:number):Pair=>{
    const trunk=new THREE.InstancedMesh(detail?highTrunk:lowTrunk,trunkMat,capacity),crown=new THREE.InstancedMesh(detail?highCrown:lowCrown,crownMat,capacity);

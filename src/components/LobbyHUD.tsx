@@ -1,6 +1,6 @@
 import {currentArenaEndpoint} from '../game/networking/endpoint';
 import React, { useState } from 'react';
-import { ChevronsRight, Crosshair, Gem, Coins, Settings, Package, Trophy, Store, SlidersHorizontal, Users, Smile, Radio, Plus, X, ChevronRight, Medal } from 'lucide-react';
+import { ChevronsRight, Crosshair, Gem, Coins, Settings, Package, Trophy, Store, SlidersHorizontal, Users, Smile, Radio, Plus, X, ChevronRight, Medal, Shield } from 'lucide-react';
 import {
   CHARACTERS, EMOTES,
   GAME_MODES,
@@ -18,6 +18,7 @@ export type ActiveLobbyModal =
   | null
   | 'vault'
   | 'armory'
+  | 'barriers'
   | 'store'
   | 'profile'
   | 'modes'
@@ -63,7 +64,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
   const roster=localParty(selectedMode,brSquadMode,squadMembers);
   const missions = missionBoard(profile).ready;
   const menu = [
-    ['vault', 'Operators', Package], ['armory','Armory', Crosshair],
+    ['vault', 'Operators', Package], ['armory','Armory', Crosshair], ['barriers','Flux Walls',Shield],
     ['missions','Missions', Trophy], ['store','Exchange', Store],
   ] as const;
   return <div className="basecamp">
@@ -74,7 +75,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
         <div className="level-line"><div style={{width:profile.xp/profile.xpToNext*100+'%'}}/></div></div>
       </button>
       <div className="lobby-brand" aria-label="Apex Fire Coastal Command">
-        <span className="lobby-brand-kicker">APEX FIRE / V2</span>
+        <span className="lobby-brand-kicker">APEX FIRE / V4</span>
         <strong>COASTAL COMMAND</strong>
         <span className="lobby-brand-sub">OPERATOR SHOWCASE • LOCAL BOT MATCHES</span>
       </div>
@@ -84,7 +85,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
         <button onClick={()=>onOpenModal('settings')} aria-label="Open Settings"><Settings size={21}/></button>
       </div>
     </header>
-    <nav><span className="menu-kicker">COMMAND CENTER</span>{menu.map(([id,name,Icon])=><button key={id} onClick={()=>onOpenModal(id)}>
+    <nav><span className="menu-kicker">COMMAND CENTER</span>{menu.map(([id,name,Icon])=><button key={id} aria-label={name} onClick={()=>onOpenModal(id)}>
       <Icon size={21} strokeWidth={1.8}/>{name}{id==='missions' && missions>0 && <b>{missions}</b>}
     </button>)}
       <button onClick={()=>setEmoteWheelOpen(!emoteWheelOpen)}><Smile size={21}/>Emotes</button>
@@ -102,9 +103,9 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
     </div>
     <footer>
       <button className="operator" onClick={()=>onOpenModal('vault')}>
-        <small>{['field_operator','coast_ranger'].includes(profile.equippedOutfitId)?'REALISTIC RIG':'OPERATOR / '+hero.role}</small>
+        <small>{['field_operator','coast_ranger','arctic_specter'].includes(profile.equippedOutfitId)?'REALISTIC RIG':'OPERATOR / '+hero.role}</small>
         <strong>{hero.name.split('"')[1] ?? hero.name}</strong>
-        <span>{['field_operator','coast_ranger'].includes(profile.equippedOutfitId)?hero.skillName:'Try Field Operator in Operators'}</span>
+        <span>{['field_operator','coast_ranger','arctic_specter'].includes(profile.equippedOutfitId)?hero.skillName:'Try Field Operator in Operators'}</span>
       </button>
       <div className="deploy"><div className="deploy-label"><span className="ready-dot"/> ROUTE SELECTED <span>LOCAL</span></div>
         {selectedMode.startsWith('br_') && <div className="teams">

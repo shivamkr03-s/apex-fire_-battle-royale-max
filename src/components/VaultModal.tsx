@@ -60,7 +60,7 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
     scene.current?.updateDisplay(display);
   },[display.characterId,display.outfitId,display.petId,display.weaponId,display.evoLevel,display.graphicsPreset,display.resolutionScale]);
   const matches=(...fields:(string|undefined)[])=>fields.filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase());
-  const outfits=OUTFIT_BUNDLES.filter(b=>matches(b.name,b.rarity,b.collectionTag)).sort((a,b)=>Number(b.id==='field_operator')-Number(a.id==='field_operator'));
+  const outfits=OUTFIT_BUNDLES.filter(b=>matches(b.name,b.rarity,b.collectionTag)).sort((a,b)=>(b.id==='arctic_specter'?2:Number(b.id==='field_operator'))-(a.id==='arctic_specter'?2:Number(a.id==='field_operator')));
   const heroes=CHARACTERS.filter(h=>matches(h.name,h.role,h.skillName,h.skillType));
   const pets=PETS.filter(p=>matches(p.name,p.species.replace('_',' ')));
   const emotes=EMOTES.filter(e=>matches(e.name,e.rarity,e.animType));
@@ -93,7 +93,10 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
   const card=(key:string,name:string,patch:CosmeticPatch,isEquipped:boolean,details:React.ReactNode,portraitId?:string)=>{
     const activePreview=preview?.name===name||preview?.name===name+' · Field uniform';
     const portrait=portraitId?operatorPortrait(portraitId):null;
+    const specter=patch.outfitId==='arctic_specter';
     return <article key={key} className={'vault-card'+(isEquipped?' is-equipped':'')+(activePreview?' is-previewed':'')}>
+      {specter&&<button type="button" className="vault-specter-art" aria-label={'Inspect '+name+' outfit'} onClick={()=>inspect(patch,name)}>
+        <img src="/arctic-specter-preview.jpg" alt="" loading="lazy"/><span>NEW · ORIGINAL ARMOR</span></button>}
       {portrait&&<button type="button" className="vault-portrait" aria-label={'Inspect field uniform of '+name} onClick={()=>inspect({...patch,outfitId:'field_operator'},name+' · Field uniform')} style={{backgroundImage:'url('+portrait.url+')',backgroundPosition:portrait.position}}>
         <span className="vault-portrait-label">FIELD UNIFORM</span>{isEquipped&&<span className="vault-portrait-badge"><Check size={13}/> Equipped</span>}
       </button>}

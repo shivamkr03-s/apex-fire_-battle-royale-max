@@ -17,6 +17,7 @@ export function armoryLevels(item:WeaponDef,owned:number|undefined,preview:numbe
   return {current,inspected,max,previewOnly:inspected!==current};
 }
 export function cosmeticFinishLabel(item:WeaponDef){
+  if(item.id==='scythe_grim')return 'Astral amethyst exhibition finish · preview only';
   if(item.isEvo)return 'Luminous collector finish';
   if(item.rarity==='artifact')return 'Collector alloy finish';
   if(item.rarity==='mythic')return 'Satin alloy finish';

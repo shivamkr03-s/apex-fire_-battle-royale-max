@@ -14,7 +14,7 @@ export function launchDetails(mode:GameModeId,map:MapId,squad:BrSquadMode,settin
 }
 
 export function LaunchIdentity(){
-  return <div className="launch-identity"><svg viewBox="0 0 42 38" width="42" height="38" fill="currentColor" aria-hidden="true"><path d="M0 36 21 0l21 36H30L21 19l-5 9h6l4 8Z"/></svg><div><strong>Ember Coast</strong><small>Coastal command / V2</small></div></div>;
+  return <div className="launch-identity"><svg viewBox="0 0 42 38" width="42" height="38" fill="currentColor" aria-hidden="true"><path d="M0 36 21 0l21 36H30L21 19l-5 9h6l4 8Z"/></svg><div><strong>Apex Fire</strong><small>Visual Preview / V4</small></div></div>;
 }
 
 export function SessionBrief({details}:{details:ReturnType<typeof launchDetails>}){

@@ -23,6 +23,7 @@ import { MatchLoading, launchDetails } from './components/LaunchPresentation';
 import { LobbyHUD, type ActiveLobbyModal } from './components/LobbyHUD';
 import { VaultModal } from './components/VaultModal';
 import { ArmoryModal } from './components/ArmoryModal';
+import {BarrierShowcaseModal} from './components/BarrierShowcaseModal';
 import { StoreModal } from './components/StoreModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ModeSelectModal } from './components/ModeSelectModal';
@@ -34,6 +35,7 @@ import './components/PracticeGuide.css';
 import './components/ArenaConnection.css';
 import './components/StoreBoard.css';
 import './components/LaunchPresentation.css';
+import './components/BarrierShowcaseModal.css';
 
 type AppScreenState = 'title' | 'lobby' | 'playing' | 'paused' | 'gameover';
 
@@ -195,7 +197,7 @@ export default function App() {
 
   useEffect(() => {
     lobbySceneRef.current?.setTitle(screen === 'title');
-    lobbySceneRef.current?.setSuspended(activeModal === 'vault' || activeModal === 'modes' || activeModal === 'armory');
+    lobbySceneRef.current?.setSuspended(activeModal === 'vault' || activeModal === 'modes' || activeModal === 'armory' || activeModal === 'barriers');
   }, [screen,activeModal,settings.graphicsPreset,settings.resolutionScale]);
 
   // Update Lobby 3D hero/outfit/weapon/squad without recreating WebGL context
@@ -247,6 +249,7 @@ export default function App() {
       characterId: profile.equippedCharacterId,
       outfitId: profile.equippedOutfitId,
       primaryWeaponId: profile.equippedWeaponId,
+      barrierSkinId: profile.equippedBarrierSkinId,
       evoLevel: profile.evoLevels[profile.equippedWeaponId] ?? 7,
       graphicsPreset: settings.graphicsPreset,
       sensitivity: settings.sensitivity,
@@ -367,6 +370,16 @@ export default function App() {
               onClose={() => setActiveModal(null)}
               onEquipWeapon={(weaponId) => handleEquip({ weaponId })}
               onUpgradeEvo={handleUpgradeEvo}
+            />
+          )}
+
+          {activeModal === 'barriers' && (
+            <BarrierShowcaseModal
+              equippedId={profile.equippedBarrierSkinId}
+              graphicsPreset={settings.graphicsPreset}
+              resolutionScale={settings.resolutionScale}
+              onClose={()=>setActiveModal(null)}
+              onEquip={id=>{soundEngine.playEquip();updateProfile(prev=>({...prev,equippedBarrierSkinId:id}));}}
             />
           )}
 

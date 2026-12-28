@@ -1,4 +1,5 @@
 import { CHARACTERS,EMOTES,PETS,WEAPONS,OUTFIT_BUNDLES } from './catalog';
+import {normalizeBarrierSkin} from './barrierCollection';
 import { calculateMatchRewards,upgradeEvoWeapon } from './rules';
 import type {PlayerProfileState,MissionItem} from './types';
 export function createDefaultProfile(): PlayerProfileState {
@@ -20,6 +21,7 @@ export function createDefaultProfile(): PlayerProfileState {
     equippedOutfitId: 'field_operator',
     equippedWeaponId: 'm4a1_draco',
     equippedPetId: PETS[0].id,
+    equippedBarrierSkinId: 'standard',
     equippedEmotes: EMOTES.slice(0, 6).map((e) => e.id),
     showcaseOutfits: [
       'nightmare_crimson',
@@ -70,6 +72,7 @@ export function normalizeProfile(input:unknown,now=Date.now()):PlayerProfileStat
   for(const k of ['uid','name','guild','language'] as const)p[k]=txt(s[k],d[k],k==='name'?24:40);
   const ids=(arr:{id:string}[])=>arr.map(v=>v.id);
   p.equippedCharacterId=known(s.equippedCharacterId,ids(CHARACTERS),d.equippedCharacterId);p.equippedOutfitId=known(s.equippedOutfitId,ids(OUTFIT_BUNDLES),d.equippedOutfitId);p.equippedWeaponId=known(s.equippedWeaponId,ids(WEAPONS),d.equippedWeaponId);p.equippedPetId=known(s.equippedPetId,ids(PETS),d.equippedPetId);
+  p.equippedBarrierSkinId=normalizeBarrierSkin(s.equippedBarrierSkinId);
   const filter=(raw:unknown,list:string[],fallback:string[])=>Array.isArray(raw)?[...new Set(raw.filter((v):v is string=>typeof v==='string'&&list.includes(v)))].slice(0,24):fallback;
   p.equippedEmotes=filter(s.equippedEmotes,ids(EMOTES),d.equippedEmotes);p.showcaseOutfits=filter(s.showcaseOutfits,ids(OUTFIT_BUNDLES),d.showcaseOutfits);
   for(const k of Object.keys(p.stats) as (keyof typeof p.stats)[])p.stats[k]=nonnegative(stats[k],0);

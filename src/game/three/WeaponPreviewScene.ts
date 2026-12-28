@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type {GraphicsPreset,WeaponDef} from '../catalog';
 import {afterDraw,createConfiguredRenderer,releaseConfiguredRenderer,setupStudioEnvironment} from './materials';
 import {buildWeaponMesh} from './weaponBuilder';
+import {embellishObsidianExhibition,hasObsidianExhibition} from './obsidianExhibition';
 import {createShowroomFinish,ownShowroomGeometry,fitShowroomProp,showroomCameraDistance} from './armoryPresentation';
 
 export class WeaponPreviewScene{
@@ -25,11 +26,14 @@ export class WeaponPreviewScene{
   private timerHandle:number|null=null;
   private lastTime=performance.now();
   private displayed='';
+  private detailArt:boolean;
+  private ornamentPulse?:THREE.MeshStandardMaterial;
 
   constructor(container:HTMLElement,weapon:WeaponDef,evoLevel:number,preset:GraphicsPreset='high',resolutionScale=0){
     this.container=container;
     const {renderer,isSoftwareGl}=createConfiguredRenderer(container,preset,resolutionScale);
     this.renderer=renderer;this.isSoftwareGl=isSoftwareGl;
+    this.detailArt=!isSoftwareGl&&preset!=='low';
     if(preset!=='low')this.finish=createShowroomFinish();
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x07131d);
     const w=container.clientWidth||640,h=container.clientHeight||420;
@@ -101,7 +105,9 @@ export class WeaponPreviewScene{
     ownShowroomGeometry(next,weapon.rarity,this.finish);
     if(!fitShowroomProp(next)){disposeTree(next);return;}
     disposeTree(this.weaponHolder);this.weaponHolder.clear();
-    this.weaponHolder.add(next);this.displayed=id;
+    const art=hasObsidianExhibition(weapon)?embellishObsidianExhibition(next,this.detailArt):undefined;
+    this.ornamentPulse=art?.pulse;
+    this.weaponHolder.add(art?.root??next);this.displayed=id;
     this.auraRing.material.color.set(weapon.glowColor);
     this.accentLight.color.set(weapon.glowColor);
   }
@@ -135,6 +141,7 @@ export class WeaponPreviewScene{
     this.lastTime=now;
     if(this.autoRotate&&!this.pointers.size)this.yaw+=.28*dt;
     this.weaponHolder.rotation.set(this.pitch,this.yaw,0,'YXZ');
+    if(this.ornamentPulse)this.ornamentPulse.emissiveIntensity=(this.autoRotate&&this.detailArt)?(.48+.11*Math.sin(now*.0013)):.48;
     this.renderer.render(this.scene,this.camera);
     this.timerHandle=this.isSoftwareGl?afterDraw(this.renderer,this.loop):requestAnimationFrame(this.loop);
   };

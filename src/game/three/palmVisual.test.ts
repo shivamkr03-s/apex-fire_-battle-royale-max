@@ -55,3 +55,11 @@ test('actual worlds retain all palms and use bounded spatial batches on flight a
   updatePalmDetail(w.group,0,0,'high',true,false);assert.deepEqual(stats(),aerial);
  }
 });
+test('native daylight palm material corrects pale foliage without changing vertex geometry or LOD',()=>{
+ const p=new PalmDetail([{x:0,y:0,z:0,scale:1}]);
+ const c=p.high.crown.material as THREE.MeshStandardMaterial,t=p.high.trunk.material as THREE.MeshStandardMaterial;
+ assert.equal(c.color.getHex(),0x9bb77a);assert.equal(t.color.getHex(),0xb79b7d);
+ assert.equal(c.envMapIntensity,.58);assert.equal(t.envMapIntensity,.65);
+ assert.equal(p.low[0].crown.material,c);assert.equal(p.low[0].trunk.material,t);
+ assert.ok(c.vertexColors&&t.vertexColors);assert.equal(triangles(p.high.crown.geometry),2080);
+});

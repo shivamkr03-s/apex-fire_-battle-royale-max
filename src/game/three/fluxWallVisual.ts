@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {normalizeBarrierSkin} from '../barrierCollection';
+import {buildFluxCosmeticSculpture} from './fluxCosmeticSculpture';
 
 // Original fictional deployable shield cosmetic, bounded by the existing game AABB.
 // No collision, combat stats, or other simulation rules live here.
-export function buildFluxWallVisual(team:'A'|'B'):THREE.Group{
-  const root=new THREE.Group();root.name='flux-shield-panelled';
+export function buildFluxWallVisual(team:'A'|'B',skinId:unknown='standard',detail=true):THREE.Group{
+  const selected=normalizeBarrierSkin(skinId);
+  if(selected!=='standard')return buildFluxCosmeticSculpture(selected,team,detail);
+  const root=new THREE.Group();root.name='flux-shield-panelled';root.userData.fluxSkinId='standard';
   const frame:THREE.BufferGeometry[]=[],shell:THREE.BufferGeometry[]=[],light:THREE.BufferGeometry[]=[];
   function bevelShape(w:number,h:number,depth:number,corner:number){
     const x=w/2,y=h/2,c=Math.min(corner,x*.5,y*.5),s=new THREE.Shape();

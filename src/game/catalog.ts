@@ -339,6 +339,16 @@ export const OUTFIT_BUNDLES: OutfitBundle[] = [
       shoes:{primary:'#2c302a',accent:'#1b1c18'},
     }
   },
+  {
+    id:'arctic_specter',name:'Arctic Specter · Full Armor',rarity:'mythic',collectionTag:'V4 Original Sealed Suit',
+    colors:{
+      head:{style:'cap',primary:'#617583',accent:'#acbfc6'},
+      mask:{style:'visor',primary:'#142630',accent:'#508b92'},
+      top:{style:'armor',primary:'#657986',secondary:'#303b44',accent:'#a8b9bf'},
+      bottom:{style:'cargo',primary:'#323e49',accent:'#526773'},
+      shoes:{primary:'#22292f',accent:'#3e4c55'},auraColor:'#508b92'
+    }
+  },
 ];
 
 export const WEAPONS: WeaponDef[] = [

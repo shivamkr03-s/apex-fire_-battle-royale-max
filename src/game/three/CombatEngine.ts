@@ -69,6 +69,8 @@ import { buildDropPlane, type VehicleInstance } from './vehicleBuilder';
 import { animateParachuteVisual, resetParachuteVisual } from './parachuteVisual';
 import {attachFieldOperator,detachFieldOperator,fieldVariantFor,selectNearbyOperators} from './fieldOperator';
 import {buildFluxWallVisual} from './fluxWallVisual';
+import {animateFluxCosmetic} from './fluxCosmeticSculpture';
+import type {BarrierSkinId} from '../barrierCollection';
 import {aerialDetail,applyAerialDetail,DropCameraRig,type AerialDetail} from './dropPresentation';
 import {animateCoastalWater} from './coastalWater';
 
@@ -230,6 +232,7 @@ export interface CombatHudSnapshot {
 }
 
 export interface CombatEngineConfig {
+  barrierSkinId?:BarrierSkinId;
   mode: GameModeId;
   mapId: MapId;
   brSquadMode?: BrSquadMode;
@@ -1317,7 +1320,8 @@ export class CombatEngine {
     if(blocked){if(c.isPlayer)this.showBanner('Clear space needed for cover',1);return}
     c.glooWalls--;
     if(c.isPlayer)this.glooUsedCount++;
-    const glooParent=buildFluxWallVisual(c.team);
+    // Cosmetic-only choice for the local player. All existing cover rules remain unchanged.
+    const glooParent=buildFluxWallVisual(c.team,c.isPlayer?this.config.barrierSkinId:undefined,this.config.graphicsPreset!=='low'&&!this.isSoftwareGl);
     glooParent.position.set(wx,0,wz);
     glooParent.rotation.y=c.yaw;
 
@@ -1952,6 +1956,7 @@ export class CombatEngine {
       updateWoodlandDetail(this.world.group,this.player.position.x,this.player.position.z,this.config.graphicsPreset,this.detailState.hideDetail,this.isSoftwareGl);
       this.tex.water.offset.set(this.stepTime*.017,this.stepTime*.029);
       for(const part of this.world.animatedParts)if(part.kind==='water')animateCoastalWater(part.obj,this.stepTime);
+      if(this.config.graphicsPreset!=='low'&&!this.isSoftwareGl)for(const wall of this.glooGroup.children)animateFluxCosmetic(wall,this.stepTime);
       if (this.sun.castShadow) {
         const {x,z} = this.player.position;
         const cx = Math.round(x/8)*8, cz = Math.round(z/8)*8;

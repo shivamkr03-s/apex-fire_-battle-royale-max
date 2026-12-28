@@ -2,6 +2,7 @@ import {buildLootVisual} from './lootVisual';
 import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
 import {applyTerrainSurface} from './terrainSurface';
 import {createCoastalWater} from './coastalWater';
+import {centralPavement} from './centralPavement';
 import {buildIslandRoadNetwork,islandRoadSegments} from './roadNetwork';
 import {attachLandmarkVisual} from './landmarkVisual';
 import { addPalmTree, dressMap, tile } from './landscape';
@@ -315,6 +316,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   // Same real in-game road footprints, now full-length photographed asphalt
   // and continuous world-space UVs/paint with cut-open junctions.
   group.add(buildIslandRoadNetwork(islandRoadSegments(extended,sun,sun?sunSites:coastSites),tarmacMat));
+  group.add(centralPavement(tex));
 
   // 1. Central Military Compound, Watchtower & Vaultable Perimeter Walls
   addBoxObstacle(group, obstacles, 'mil_hq', -16, 0, -16, 13, 6.2, 11, stoneMat, true);
