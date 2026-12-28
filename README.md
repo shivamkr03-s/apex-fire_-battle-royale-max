@@ -1,6 +1,6 @@
 # Apex Fire
 
-**Open `release/Apex-Fire-V2.html` in Chrome or Edge to play offline.** Select Enter lobby, choose Solo, Duo or Squad, then press Start. The file includes the game, models and textures. No installation or network connection is needed for bot matches. For online arena rooms, follow the server steps below.
+**Play the current public V3 Ultra web release at [apex-fire-v2.vercel.app](https://apex-fire-v2.vercel.app/).** For the latest standalone offline game, use the current HTML supplied in the owner's chat/Library, or build it from this branch with `npm ci && npm run portable`. The historical HTML committed in `release/` is an earlier snapshot, not the current release. Open the freshly generated file in a WebGL 2 browser, enter the lobby, choose Solo, Duo or Squad and start. Local bot matches need no backend. The public static deployment does not provide live online arena rooms; see the separate server instructions below. Check Settings → release information for the actual payload build identifier and published source commit.
 
 # Play on Windows
 
@@ -69,4 +69,4 @@ Apex Fire is a development build. The 50-participant modes run locally. Network 
 
 ## Additional files
 
-See `ASSET_CREDITS.md` for the asset list and `PERFORMANCE.md` for the checks performed on this build.
+See `ASSET_CREDITS.md` for licenses, `docs/V3-Quality-Evidence.md` for verified overnight changes, `docs/MasterPromptCoverage.md` for completion/limitations and release/rollback steps, and `PERFORMANCE.md` for historical V2 checks. Actual current device GPU/frame-time validation remains open.

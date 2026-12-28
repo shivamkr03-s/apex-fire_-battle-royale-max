@@ -1,3 +1,4 @@
+import {releaseStamp} from './build-stamp.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -13,10 +14,11 @@ let code=read(js).toString();const manifest={};for(const a of assets){assert.ok(
 const models=Object.fromEntries(['studio','field'].map(q=>[q,emit('phantom-'+q+'.glb',read('assets/characters/phantom-'+q+'.glb'))]));
 const jsOut=emit('apex-client.js',Buffer.from(code)),cssOut=emit('apex-client.css',read(css));
 let arena='';if(process.env.APEX_PUBLIC_ARENA_URL){const u=new URL(process.env.APEX_PUBLIC_ARENA_URL);assert.equal(u.protocol,'wss:');assert.equal(u.pathname,'/arena');assert.ok(!u.username&&!u.password&&!u.hash&&!u.search);arena='window.__apexArenaUrl='+JSON.stringify(u.href)+';';}
-const config='<script>window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';'+arena+'</script>';
+const stamp=releaseStamp({js,css,assets});
+const config='<script>window.__apexBuildInfo='+JSON.stringify(stamp)+';window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';'+arena+'</script>';
 const index=page.replace('<script type="module"',config+'<script type="module"').replace('/'+js,jsOut).replace('/'+css,cssOut);
 assert.ok(Buffer.byteLength(index)<3000);assert.ok(!index.includes('data:model/'));
-fs.writeFileSync(path.join(root,'index.html'),index);fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({entry:jsOut,css:cssOut,models,assets:manifest},null,2));
+fs.writeFileSync(path.join(root,'index.html'),index);fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({build:stamp,entry:jsOut,css:cssOut,models,assets:manifest},null,2));
 fs.copyFileSync('public/assets/characters/field-operator-MIT.txt',path.join(root,'web-assets','field-operator-MIT.txt'));
 console.log('Split web index',Buffer.byteLength(index),'bytes; client',Buffer.byteLength(code),'bytes; assets loaded independently.');
 // Keep deployment headers reproducible from the source release, not manual edits.

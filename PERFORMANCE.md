@@ -1,4 +1,6 @@
-# V2 verification
+# Historical V2 verification
+
+For overnight V3 results and their specific test scope, see [V3 quality evidence](docs/V3-Quality-Evidence.md). The historical measurements below are not a current physical-device GPU benchmark.
 
 Windows, Node 26.15.0. TypeScript passed. All 23 tests passed. The production server served all seven dist files byte-for-byte and the health endpoint returned 200 in a same-process HTTP test. The portable packer verified two embedded binary model lengths and inline code and texture references. The offline build measured 17,219,029 bytes. Vite flagged a large main bundle. The project deliberately keeps the client together for offline packaging.
 

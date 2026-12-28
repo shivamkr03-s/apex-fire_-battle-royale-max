@@ -23,6 +23,7 @@ import {MatchResults} from './MatchResults';
 import {PreparationClock,RoundScore,RoundIntermission} from './RoundPresentation';
 import {PracticeGuide,ControlsHelp} from './PracticeGuide';
 import {GraphicsDiagnostics} from './GraphicsDiagnostics';
+import {useMatchCaptions,MatchCaptionRail,RecentMatchCaptions} from './MatchCaptions';
 import {observedPractice} from '../game/trainingPractice';
 import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
 
@@ -68,6 +69,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const showTouchControls =
     settings.controlScheme === 'touch' || (settings.controlScheme === 'auto' && isTouchDevice);
 
+  const captions=useMatchCaptions(hud,settings.matchCaptions??false);
   const [mapOpen, setMapOpen] = useState(false);
   const label = (code:string)=>keyLabel(settings.bindings,code);
   const [backpackOpen, setBackpackOpen] = useState(false);
@@ -417,6 +419,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           </div>}
           {hud.mode==='training'&&hud.phase==='active'&&<div className={mapOpen||backpackOpen||layoutEditMode||isPaused?'hidden':''}><PracticeGuide data={observedPractice(hud.trainingPractice,practiceMapOpened,practiceBagOpened)} touch={showTouchControls} bindings={settings.bindings}/></div>}
           {settings.telemetry && !isPaused && <GraphicsDiagnostics sample={hud.diagnostics}/>}
+          {settings.matchCaptions&&<MatchCaptionRail {...captions} visuallyHidden={isPaused||mapOpen||backpackOpen||layoutEditMode||hud.phase==='match_end'}/>}
           {hud.bannerText && hud.phase!=='round_end' && !backpackOpen && !layoutEditMode && (
             <div className="mt-1 px-3 sm:px-5 py-1 sm:py-1.5 bg-amber-500 text-slate-950 font-display font-bold text-[11px] sm:text-sm tracking-wider sm:tracking-widest uppercase border border-amber-200 shadow-lg text-center max-w-[230px] sm:max-w-none">
               {hud.bannerText}
@@ -1027,6 +1030,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <div className="font-display font-bold text-2xl text-amber-400 tracking-wider">MATCH PAUSED</div>
             <ControlsHelp touch={showTouchControls} bindings={settings.bindings}/>
             {settings.telemetry&&<GraphicsDiagnostics sample={hud.diagnostics} detail paused/>}
+            {settings.matchCaptions&&<RecentMatchCaptions history={captions.history}/>}
             {!showTouchControls&&<p className="text-xs text-slate-300">
               {label('Space')} Jump · {label('KeyR')} Reload · {label('Tab')} Bag · {label('KeyM')} Map · {label('Digit4')} Heal · {label('KeyQ')} Cover · {label('KeyE')} Skill · {label('KeyF')} Interact · {label('KeyX')} Shoulder
             </p>}

@@ -1,3 +1,4 @@
+import {releaseStamp} from './build-stamp.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -14,7 +15,8 @@ for(const file of files){const key='/'+file;assert.ok(code.includes(key),'Missin
   // Original path is allowed only as an asset-map key, not an external URL.
   assert.ok(code.includes('window.__apexAssetUrls['+JSON.stringify(key)+']'),key);
 }
-const config='window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';window.__apexAssetUrls='+JSON.stringify(assetUrls)+';';
+const stamp=releaseStamp({js,css,assets:files});
+const config='window.__apexBuildInfo='+JSON.stringify(stamp)+';window.__apexOffline=true;window.__apexModels='+JSON.stringify(models)+';window.__apexAssetUrls='+JSON.stringify(assetUrls)+';';
 const result = page.replace(/<link rel="stylesheet"[^>]*>/,()=>'<style>'+read('dist/'+css)+'</style>')
   .replace(/<script type="module"[^>]*><\/script>/,()=>'<script type="module">'+config+code.replace(/<\/script/gi,'<\\/script')+'</script>');
 assert.ok(!/(?:src|href)="\/assets\//.test(result));

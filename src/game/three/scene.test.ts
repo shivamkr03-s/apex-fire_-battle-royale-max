@@ -107,6 +107,12 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
       assert.ok(airfield);assert.ok(airfield.getObjectByName('airstrip-photo-asphalt'));
       assert.ok(airfield.getObjectByName('airstrip-paint'));assert.ok(airfield.getObjectByName('airstrip-wear'));
       assert.equal(world.obstacles.filter(o=>o.id===air).length,0);
+      const harborName=id==='suryagarh'?'Container Harbor':'Iron Harbor';
+      const harbor=world.group.getObjectByName(harborName+' container quay');
+      assert.ok(harbor);assert.ok(harbor.getObjectByName('harbor-corrugated-fallback'));
+      assert.ok(harbor.getObjectByName('harbor-paved-quay'));assert.ok(harbor.getObjectByName('harbor-yard-markings'));
+      assert.equal(harbor.userData.harborContainerCount,10);assert.equal(harbor.userData.harborStackCount,7);
+      for(let k=-3;k<=3;k++)assert.equal(world.obstacles.filter(o=>o.id===harborName+k&&o.maxY===2.8+(k%2===0?2.8:0)&&o.maxX-o.minX===4&&o.maxZ-o.minZ===9).length,1);
       const city=id==='suryagarh'?'Suryagarh City':'Ashfall City';
       const district=world.group.getObjectByName(city+' streetscape');
       assert.ok(district,id+' actual city district group');
@@ -131,6 +137,7 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
       }
     }
     if(id==='suryagarh'){
+      const signs=world.group.getObjectByName('suryagarh-district-signage')!;assert.equal(signs.userData.signCount,25);assert.equal(signs.children.length,4);
       assert.equal(world.arenaRadius,1247);
       assert.ok(world.vehicles.length>=25);
       assert.ok(world.obstacles.filter(o=>o.door).length>=100);

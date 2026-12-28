@@ -107,6 +107,7 @@ export interface SettingsState {
   fieldOfView?:number;
   shake?:number;
   telemetry?:boolean;
+  matchCaptions?:boolean;
   opacity?:number;
   bindings?:Record<string,string>;
   frameLimit?:number;

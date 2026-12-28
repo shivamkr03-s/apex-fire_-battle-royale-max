@@ -1,3 +1,4 @@
+import {addDistrictSignage} from './districtSignage';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ObstacleBox } from './worldBuilder';
@@ -16,6 +17,7 @@ import {addSolarDistrict} from './solarDistrict';
 import {addAirstripDistrict} from './airstripDistrict';
 import {addCampusDistrict} from './campusDistrict';
 import {addFarmDistrict,addOrchardDistrict} from './farmDistrict';
+import {addHarborDistrict} from './harborDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -145,16 +147,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
       }
       if(sun){
         const sign=new THREE.Group();sign.name=name;group.add(sign);
-        if(typeof document!=='undefined'){
-          const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;
-          const ctx=canvas.getContext('2d')!;
-          ctx.fillStyle='#143e38';ctx.fillRect(0,0,512,112);ctx.strokeStyle='#efdfb1';ctx.lineWidth=5;ctx.strokeRect(4,4,504,104);
-          ctx.fillStyle='#f9f4da';ctx.textAlign='center';ctx.font='bold 37px sans-serif';ctx.fillText(name,256,48,480);
-          ctx.font='32px sans-serif';ctx.fillText('सूर्यगढ़  •  '+String(i+1).padStart(2,'0'),256,91);
-          const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-          const board=new THREE.Mesh(new THREE.BoxGeometry(6,1.31,.12),new THREE.MeshStandardMaterial({map}));
-          board.position.set(cx,3.24,cz-7);sign.add(board);
-        }
+        sign.userData.districtSignIndex=i;
         for(const s of [-1,1])b.box(cx+s*2.7,1.45,cz-7,.1,2.9,.1,trim);
         place(cx,cz-10,true);
       }
@@ -183,6 +176,8 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
           for(let y=2;y<h;y+=3) for(let s of [-1,1]) b.box(x,y,z+s*5.51,12,1.4,.1,0x293f4a);
           b.box(x,h+.27,z,14.5,.61,11.6,trim);
         }
+      } else if(i===(sun?9:1)){
+        addHarborDistrict(group,obstacles,name,cx,cz,roadMaterial);
       } else if (i===(sun?5:2)) {
         addAirstripDistrict(group,name,cx,cz,roadMaterial);
       } else if ((sun?[6,12]:[4,9,14]).includes(i)) {
@@ -193,6 +188,7 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         for(let k=-3;k<4;k++) wall(name+k,cx+k*7,0,cz+38,4,2.8+(k%2===0 ? 2.8:0),9,k%2?rust:trim);
       }
     });
+    if(sun)addDistrictSignage(group,sunSites);
     // Seeded stands of trees across the slopes. Cluster instancing keeps bounds local.
     const trunk=new THREE.CylinderGeometry(.17,.32,5,6);
     // Dense photographic leaf clusters on intersecting cards.

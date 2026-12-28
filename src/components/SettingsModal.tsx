@@ -1,3 +1,4 @@
+import {BuildIdentity} from './BuildIdentity';
 import React, {useState} from 'react';
 import { actions, keyLabel, rebind } from '../game/controls';
 import { Sliders, Volume2, X } from 'lucide-react';
@@ -152,6 +153,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
             <input type="checkbox" checked={settings.telemetry??false} onChange={e=>onChange({...settings,telemetry:e.target.checked})}/>
             Show measured render cadence and device diagnostics during local matches (details in pause menu)
           </label>
+          <label className="flex items-start gap-2 text-xs cursor-pointer match-caption-setting">
+            <input type="checkbox" checked={settings.matchCaptions??false} onChange={e=>onChange({...settings,matchCaptions:e.target.checked})}/>
+            <span><strong>Local match event captions</strong><small>Text and screen-reader announcements for visible match stages, condition and interaction changes. Recent events appear in the pause menu; this is not audio detection.</small></span>
+          </label>
           <details className="text-xs bg-slate-900 p-3">
             <summary className="cursor-pointer font-bold">LOCAL MATCH KEYBOARD CONTROLS</summary>
             <p className="text-slate-300 my-2">{invalid ? 'Choose a letter, digit, Tab, left Shift or Space. P and browser shortcuts are reserved.' : 'Click an action and press a key. Conflicting controls swap. Escape cancels.'}</p>
@@ -193,6 +198,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
             </button>
           </div>
         </div>
+        <BuildIdentity/>
       </div>
     </section>
   );
