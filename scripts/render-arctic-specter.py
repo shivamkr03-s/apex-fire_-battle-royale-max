@@ -6,7 +6,7 @@ from mathutils import Vector
 from pathlib import Path
 source,out=map(Path,sys.argv[sys.argv.index("--")+1:]);out.mkdir(parents=True,exist_ok=True);bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False);bpy.ops.import_scene.gltf(filepath=str(source))
 bpy.context.view_layer.update()
-meshes=[o for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('SpecterArmor') or o.name.startswith('sm022'))];
+meshes=[o for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith(('SpecterArmor','VanguardArmor')) or o.name.startswith('sm022'))];
 for o in bpy.context.scene.objects:
  if o.type=='MESH' and o not in meshes:o.hide_render=True
 dep=bpy.context.evaluated_depsgraph_get();points=[]

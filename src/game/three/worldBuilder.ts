@@ -177,7 +177,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       addBoxObstacle(group, obstacles, `wall_${wx}_${wz}`, wx, 0, wz, ww, 2.2, wd, stoneMat, true);
     }
 
-    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
+    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone,tex.coastalPhoto?.palmBark);
     return {
       group,
       obstacles,
@@ -228,7 +228,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       addBoxObstacle(group, obstacles, `skywall_${wx}_${wz}`, wx, 0, wz, ww, 2.8, wd, stoneMat, true);
     }
 
-    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
+    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone,tex.coastalPhoto?.palmBark);
     return {
       group,
       obstacles,
@@ -270,7 +270,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       addBoxObstacle(group, obstacles, `yardwall_${wx}_${wz}`, wx, 0, wz, ww, 3.2, wd, stoneMat, true);
     }
 
-    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
+    dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone,tex.coastalPhoto?.palmBark);
     return {
       group,
       obstacles,
@@ -442,7 +442,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       { x: 26, z: 66, kind: 'medkit', rarity: 'rare', label: 'Medkit' },
       { x: 0, z: 74, kind: 'ammo', rarity: 'common', label: 'Ammo Pack x60' },
     ];
-  dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone);
+  dressMap(group, obstacles, mapId, tex.contactShadow,tex.sandstone,tex.coastalPhoto?.palmBark);
   const coastObstacleStart=obstacles.length;
   let cache=0;
   const rifles=['m4a1_draco','mp40_chromasonic','awm_duke','m1014_scorpio','groza_pop'];
@@ -453,7 +453,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   },sun,tex.photo?new THREE.MeshStandardMaterial({
     map:tex.photo.concrete.map,normalMap:tex.photo.concrete.normalMap,roughnessMap:tex.photo.concrete.roughnessMap,
     normalScale:new THREE.Vector2(.45,.45),roughness:1
-  }):undefined,tex.foliage,tarmacMat,woodMat);
+  }):undefined,tex.foliage,tarmacMat,woodMat,tex.coastalPhoto);
   // dressMap runs before the coastal districts are generated, so its old
   // contact shadows never include the actual new coastal architecture.
   group.add(buildArchitecturalContact(obstacles.slice(coastObstacleStart),extended?(x,z)=>elevation(x,z,sun):()=>0));

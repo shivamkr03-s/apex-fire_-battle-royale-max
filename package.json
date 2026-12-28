@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "test": "tsx --test src/game/*.test.ts src/game/three/*.test.ts src/game/rendering/*.test.mjs",
+    "test": "node scripts/run-tests.mjs",
     "lint": "tsc --noEmit",
     "portable": "vite build && node scripts/portable.mjs",
     "bake": "tsx scripts/bake.ts",

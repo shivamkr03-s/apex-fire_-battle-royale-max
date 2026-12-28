@@ -227,7 +227,38 @@ def create_geometry(world):
             else:bolt(b,xx,yy,lambda x,y:shin_z(x,y)+.028,role=EDGE,r=.006)
         panel(b,[(cx-.008,.369),(cx+.012,.382),(cx+.02,.312),(cx+.008,.229),(cx-.01,.24)],lambda x,y:shin_z(x,y)+.032,DARK,thick=.007)
 
-def atlas():
+def create_ember_overlays(world):
+    """Distinct original sculpted Ember Vanguard fittings, attached to the same
+    visual bones. No physical gear simulation or hitbox changes."""
+    # Matte segmented backplate with angular bronze spine, offset panels,
+    # broad upper shoulder seams and a central ceramic medallion.
+    def back(x,y):return -.211+.047*max(0,y-1.30)+.025*min(abs(x)/.18,1)
+    for side in [-1,1]:
+        panel('Bip01 Spine2',[(side*.025,1.387),(side*.132,1.435),(side*.158,1.384),(side*.112,1.265),(side*.05,1.226),(side*.018,1.28)],back,ACCENT,side=-1,thick=.020,bevel=.16,crown=.012)
+        panel('Bip01 Spine2',[(side*.041,1.374),(side*.118,1.409),(side*.141,1.377),(side*.108,1.31),(side*.058,1.285)],lambda x,y:back(x,y)-.018,DARK,side=-1,thick=.012,bevel=.12,crown=.006)
+        for y in [1.32,1.282,1.244]:
+            panel('Bip01 Spine2',[(side*.054,y),(side*.093,y+.018),(side*.115,y+.016),(side*.102,y-.006),(side*.061,y-.011)],lambda x,y:back(x,y)-.031,STEEL,side=-1,thick=.009,crown=.003)
+    for y,w in [(1.368,.048),(1.303,.04),(1.24,.034)]:
+        panel('Bip01 Spine2',[(-w,y+.024),(0,y+.037),(w,y+.024),(w*.72,y-.02),(0,y-.036),(-w*.72,y-.02)],lambda x,y:back(x,y)-.037,CERAMIC,side=-1,thick=.022,bevel=.2,crown=.009)
+    # Extra raised collar insignia and sternum fillet; visually distinct V silhouette.
+    def front(x,y):return .238+.009*(1-min(abs(x)/.13,1))-.055*max(0,y-1.3)
+    for s in [-1,1]:
+        panel('Bip01 Spine2',[(s*.028,1.374),(s*.106,1.407),(s*.128,1.386),(s*.085,1.342),(s*.037,1.309)],front,ACCENT,thick=.013,bevel=.17,crown=.006)
+        panel('Bip01 Spine2',[(s*.026,1.322),(s*.075,1.35),(s*.087,1.33),(s*.045,1.285),(s*.025,1.272)],lambda x,y:front(x,y)-.005,STEEL,thick=.008,bevel=.15,crown=.002)
+    panel('Bip01 Spine2',[(-.024,1.356),(0,1.372),(.024,1.356),(.018,1.316),(0,1.303),(-.018,1.316)],lambda x,y:.263,CERAMIC,thick=.011,bevel=.20,crown=.004)
+    # New crown profile and cheek trim. Not copied from another game.
+    def crown_z(x,y):return .026+.17*math.sqrt(max(.08,1-(x/.145)**2))-.50*max(y-1.735,0)
+    panel('Bip01 Head',[(-.04,1.795),(-.026,1.824),(0,1.835),(.026,1.824),(.04,1.795),(.02,1.757),(0,1.75),(-.02,1.757)],lambda x,y:crown_z(x,y)+.015,ACCENT,thick=.018,bevel=.17,crown=.004)
+    for s in [-1,1]:
+        panel('Bip01 Head',[(s*.082,1.68),(s*.129,1.705),(s*.13,1.672),(s*.103,1.634),(s*.071,1.623)],lambda x,y:.035+.164*math.sqrt(max(.06,1-(x/.15)**2))-.31*max(1.68-y,0),STEEL,thick=.012,crown=.003)
+    # Articulated outer shoulder lamellae. Leave elbow and wrist clear.
+    for s,name in [(1,'L'),(-1,'R')]:
+        b='Bip01 '+name+' UpperArm';c=world[b][1][:3,3]
+        d=world['Bip01 '+name+' Forearm'][1][:3,3]-c
+        curved_arc(b,c,d,.74,ACCENT,[(.004,.144),(.037,.153),(.065,.153),(.089,.137)],(-1.03,.94),14,.008)
+        curved_arc(b,c,d,.74,STEEL,[(.091,.135),(.117,.125),(.143,.108)],(-1.07,1.01),12,.005)
+
+def atlas(variant='arctic'):
     """Original procedural texture material samples. PBR maps are generated
     from authored region roles, not inferred proprietary art."""
     rng=np.random.default_rng(1723)
@@ -238,6 +269,13 @@ def atlas():
         ((35,43,49),.85,0,.60),((20,38,48),.25,.24,.10),
         ((80,139,146),.5,.14,.24),((95,106,113),.41,.68,.27),
         ((62,79,91),.59,.18,.3),((37,44,50),.82,0,.48)]
+    if variant=='ember':
+        settings=[
+          ((111,31,22),.52,.19,.28),((28,30,34),.46,.44,.32),
+          ((34,32,34),.88,0,.60),((30,19,14),.19,.30,.10),
+          ((209,94,28),.47,.32,.24),((166,139,94),.37,.74,.30),
+          ((40,43,49),.57,.20,.30),((41,35,31),.84,0,.48)]
+
     for role,(color,rough,metal,hscale) in enumerate(settings):
         grain=rng.normal(0,1,(n,n));macro=np.asarray(Image.fromarray(rng.integers(0,255,(16,16),dtype=np.uint8)).resize((n,n),Image.Resampling.BICUBIC),float)/255-.5
         # narrow weathered scratches, incidental finish variation rather than
@@ -263,7 +301,7 @@ def atlas():
         rgb[a:a+n,b:b+n]=np.clip(np.array(color)+variation[:,:,None],0,255).astype(np.uint8)
         orm[a:a+n,b:b+n]=np.stack([np.full((n,n),250),np.uint8(rr*255),np.full((n,n),round(metal*255))],-1)
         normal[a:a+n,b:b+n]=np.uint8(np.clip((norm*.5+.5)*255,0,255))
-        if role==ACCENT:emission[a:a+n,b:b+n]=[15,54,60]
+        if role==ACCENT:emission[a:a+n,b:b+n]=[60,22,4] if variant=='ember' else [15,54,60]
     result={}
     for name,arr in [('Color',rgb),('ORM',orm),('Normal',normal),('Emission',emission)]:
         stream=io.BytesIO();Image.fromarray(arr).save(stream,format='WEBP',lossless=(name!='Color'),quality=90,method=5);result[name]=stream.getvalue()
@@ -279,10 +317,14 @@ def glb_write(doc,payload):
     raw=json.dumps(doc,separators=(',',':')).encode();raw+=b' '*(-len(raw)%4)
     return struct.pack('<IIIII',0x46546c67,2,28+len(raw)+len(payload),len(raw),0x4e4f534a)+raw+struct.pack('<II',len(payload),0x004e4942)+payload
 
-def build(source,dest):
+def build(source,dest,variant='arctic'):
+    A.groups.clear()
     original=source.read_bytes();doc,payload=glb_read(original);assert doc['asset']['extras']['license']=='MIT'
     worlds=transforms(doc)
     create_geometry(worlds)
+    if variant=='ember':create_ember_overlays(worlds)
+    title='Ember Vanguard' if variant=='ember' else 'Arctic Specter'
+    prefix='VanguardArmor' if variant=='ember' else 'SpecterArmor'
     original_materials=len(doc['materials'])
     def view(raw,target=None):
         payload.extend(b'\x00'*(-len(payload)%4));offset=len(payload);payload.extend(raw);i=len(doc['bufferViews'])
@@ -290,13 +332,13 @@ def build(source,dest):
         if target:d['target']=target
         doc['bufferViews'].append(d);return i
     tex={}
-    for name,raw in atlas().items():
-        i=len(doc['images']);doc['images'].append({'name':'Arctic Specter '+name+'.webp','mimeType':'image/webp','bufferView':view(raw)})
-        idx=len(doc['textures']);doc['textures'].append({'name':'Specter '+name,'sampler':0,'extensions':{'EXT_texture_webp':{'source':i}}});tex[name]=idx
-    doc['materials'].append({'name':'Arctic Specter composite armor (original)','pbrMetallicRoughness':{'baseColorTexture':{'index':tex['Color']},'metallicRoughnessTexture':{'index':tex['ORM']},'metallicFactor':1,'roughnessFactor':1},'normalTexture':{'index':tex['Normal'],'scale':.8},'occlusionTexture':{'index':tex['ORM'],'strength':.6},'emissiveTexture':{'index':tex['Emission']},'emissiveFactor':[.3,.45,.5]})
+    for name,raw in atlas(variant).items():
+        i=len(doc['images']);doc['images'].append({'name':title+' '+name+'.webp','mimeType':'image/webp','bufferView':view(raw)})
+        idx=len(doc['textures']);doc['textures'].append({'name':('Vanguard ' if variant=='ember' else 'Specter ')+name,'sampler':0,'extensions':{'EXT_texture_webp':{'source':i}}});tex[name]=idx
+    doc['materials'].append({'name':title+' composite armor (original)','pbrMetallicRoughness':{'baseColorTexture':{'index':tex['Color']},'metallicRoughnessTexture':{'index':tex['ORM']},'metallicFactor':1,'roughnessFactor':1},'normalTexture':{'index':tex['Normal'],'scale':.8},'occlusionTexture':{'index':tex['ORM'],'strength':.6},'emissiveTexture':{'index':tex['Emission']},'emissiveFactor':([.5,.34,.18] if variant=='ember' else [.3,.45,.5])})
     # Darken only the existing licensed body textile so the original plate
     # layer reads clearly; the source face/normal/material images remain exact.
-    doc['materials'][0]['pbrMetallicRoughness']['baseColorFactor']=[.21,.29,.36,1]
+    doc['materials'][0]['pbrMetallicRoughness']['baseColorFactor']=([.15,.14,.14,1] if variant=='ember' else [.21,.29,.36,1])
     def accessor(arr,typ,comp,target):
         n=len(doc['accessors'])
         e={'bufferView':view(arr.tobytes(),target),'componentType':comp,'count':len(arr),'type':typ}
@@ -315,16 +357,16 @@ def build(source,dest):
         assert np.isfinite(v).all() and np.isfinite(normals).all() and len(v)<65536
         idx=accessor(faces.reshape(-1).astype('<u2'),'SCALAR',5123,34963)
         attrs={key:accessor(arr,typ,5126,34962) for key,arr,typ in [('POSITION',v,'VEC3'),('NORMAL',normals.astype('<f4'),'VEC3'),('TEXCOORD_0',np.array(uv,dtype='<f4'),'VEC2')]}
-        name='SpecterArmor '+bone.removeprefix('Bip01 ')
+        name=prefix+' '+bone.removeprefix('Bip01 ')
         mesh=len(doc['meshes']);doc['meshes'].append({'name':name,'primitives':[{'attributes':attrs,'indices':idx,'material':original_materials}]})
-        nod=len(doc['nodes']);doc['nodes'].append({'name':name,'mesh':mesh,'extras':{'arcticSpecter':True,'attachment':bone}})
+        nod=len(doc['nodes']);doc['nodes'].append({'name':name,'mesh':mesh,'extras':{('emberVanguard' if variant=='ember' else 'arcticSpecter'):True,'attachment':bone}})
         doc['nodes'][parent].setdefault('children',[]).append(nod)
         tris+=len(faces)
         print(name,'vertices',len(v),'tris',len(faces))
-    doc['asset']['extras']['apexArcticSpecter']={'originalKit':'Arctic Specter, an original armor design on the MIT Rocketbox Scout rig','armorTriangles':tris,'armorGroups':len(A.groups)}
+    doc['asset']['extras']['apexEmberVanguard' if variant=='ember' else 'apexArcticSpecter']={'originalKit':title+', an original armor design on the MIT Rocketbox Scout rig','armorTriangles':tris,'armorGroups':len(A.groups)}
     result=glb_write(doc,payload)
     assert tris<14000 and len(result)<2_400_000,(tris,len(result))
     dest.write_bytes(result);print(dest,len(result),'armor triangles',tris,'groups',len(A.groups))
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,default=SOURCE);p.add_argument('--output',type=Path,default=DEST);args=p.parse_args();build(args.source,args.output)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,default=SOURCE);p.add_argument('--output',type=Path);p.add_argument('--variant',choices=['arctic','ember'],default='arctic');args=p.parse_args();build(args.source,args.output or (Path('public/assets/characters/ember-vanguard.glb') if args.variant=='ember' else DEST),args.variant)
 if __name__=='__main__':main()

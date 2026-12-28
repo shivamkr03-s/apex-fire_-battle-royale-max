@@ -19,7 +19,8 @@ import {addCampusDistrict} from './campusDistrict';
 import {addFarmDistrict,addOrchardDistrict} from './farmDistrict';
 import {addHarborDistrict} from './harborDistrict';
 import {addRetainingDistrict} from './retainingDistrict';
-import {CoastalCottageExterior,usesWeatheredCottage} from './coastalCottageExterior';
+import type {ProceduralTexturePack} from './materials';
+import {CoastalCottageExterior,usesWeatheredCottage,cottagePlasterStyle} from './coastalCottageExterior';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -75,7 +76,7 @@ export function elevation(x:number,z:number,sun=false) {
 }
 
 export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:boolean,
-  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture,roadMaterial?:THREE.MeshStandardMaterial,woodMaterial?:THREE.MeshStandardMaterial) {
+  place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture,roadMaterial?:THREE.MeshStandardMaterial,woodMaterial?:THREE.MeshStandardMaterial,coastalPhoto?:ProceduralTexturePack['coastalPhoto']) {
   const b=new Details(),walls=new Details();
   const interiors=new CottageInteriorBatch(woodMaterial);
   const exteriors=new CoastalCottageExterior();
@@ -89,10 +90,11 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
     // These targeted house walls reuse exactly the old solid bounds. Only
     // their visible mesh is replaced by metre-UV weathered masonry.
     const weathered=usesWeatheredCottage(id);
+    const plasterStyle=cottagePlasterStyle(id,x,z);
     const shell=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number,roof=false)=>{
       if(!weathered){wall(id,x,base,z,w,h,d,tint);return;}
       const o={id,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:base,maxY:base+h};
-      obstacles.push(o);exteriors.addSurface(o,tint,roof);
+      obstacles.push(o);exteriors.addSurface(o,tint,roof,plasterStyle);
     };
     // Open passage front to back, two window bays and a roof accessible from outside.
     for(const s of [-1,1]) {
@@ -257,6 +259,6 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   }
   b.build(group,undefined,220);
   walls.build(group,concreteMaterial,220);
-  exteriors.finish(group,concreteMaterial,industrialSteel??=createIndustrialSteel());
+  exteriors.finish(group,concreteMaterial,industrialSteel??=createIndustrialSteel(),coastalPhoto);
   interiors.finish(group);
 }

@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Details,tile} from './landscape';
 import type {ObstacleBox} from './worldBuilder';
+import type {PhotoSurface} from './materials';
 
 const coastSites=['Iron Harbor','Container Harbor','Bluewater Resort','Coastal Fishing Village','Lakeside Resort','Residential Township'];
 /** Focused art budget: six starter cottages plus the explicitly coastal districts.
  * Other distant repeat houses retain their old geometry and material. */
 export const usesWeatheredCottage=(id:string)=>id.startsWith('cottage')||coastSites.some(site=>id.startsWith(site));
-type Chunk={masonry:THREE.BufferGeometry[];roof:THREE.BufferGeometry[]};
+type PlasterStyle='white'|'blue';
+type Chunk={masonry:Record<PlasterStyle,THREE.BufferGeometry[]>;roof:THREE.BufferGeometry[]};
+export const cottagePlasterStyle=(id:string,x:number,z:number):PlasterStyle=>id.startsWith('cottage')?(x>0?'blue':'white'):(Math.round(Math.abs(x+z)/13)%3===1?'blue':'white');
 const physicalMasonryTile=1.65,physicalRoofTile=2.7;
 
 function setColors(g:THREE.BufferGeometry,tint:THREE.Color,base:number,metal=false){
@@ -24,14 +27,16 @@ function setColors(g:THREE.BufferGeometry,tint:THREE.Color,base:number,metal=fal
   g.setAttribute('color',new THREE.BufferAttribute(a,3));
 }
 
-function makeMasonry(o:ObstacleBox,tint:number,heightTop=o.maxY){
+function makeMasonry(o:ObstacleBox,tint:number,heightTop=o.maxY,style:PlasterStyle='white'){
   const x=(o.minX+o.maxX)/2,z=(o.minZ+o.maxZ)/2,minY=o.minY??0;
   const w=o.maxX-o.minX,d=o.maxZ-o.minZ,h=heightTop-minY;
   // Enough vertices for waterline shading without increasing the physical
   // wall envelope. UVs map metres rather than stretching a tile over a wall.
-  const g=tile(new THREE.BoxGeometry(w,h,d,w>3?3:1,h>1?3:1,d>3?3:1),physicalMasonryTile);
+  const g=tile(new THREE.BoxGeometry(w,h,d,w>3?3:1,h>1?3:1,d>3?3:1),style==='blue'?2:physicalMasonryTile);
   g.translate(x,minY+h/2,z);
-  const color=new THREE.Color(tint).lerp(new THREE.Color(0xb1b5b2),.49);
+  // Photograph already contains its natural plaster color and wear. Keep
+  // the modulation light enough to avoid crushing the photographed detail.
+  const color=new THREE.Color(tint).lerp(new THREE.Color(0xf7f4e9),style==='blue'?.88:.72);
   setColors(g,color,0);return g;
 }
 
@@ -62,13 +67,13 @@ export class CoastalCottageExterior {
   private readonly chunks=new Map<string,Chunk>();
   private readonly trim=new Details();
   private houses=0;
-  addSurface(o:ObstacleBox,tint:number,roof=false){
+  addSurface(o:ObstacleBox,tint:number,roof=false,style:PlasterStyle='white'){
     const key=Math.floor((o.minX+o.maxX)/2/180)+':'+Math.floor((o.minZ+o.maxZ)/2/180);
-    const a=this.chunks.get(key)??{masonry:[],roof:[]};
+    const a=this.chunks.get(key)??{masonry:{white:[],blue:[]},roof:[]};
     this.chunks.set(key,a);
     if(roof){
-      a.masonry.push(makeMasonry(o,tint,o.maxY-.022));a.roof.push(makeRoof(o,tint));
-    }else a.masonry.push(makeMasonry(o,tint));
+      a.masonry[style].push(makeMasonry(o,tint,o.maxY-.022,style));a.roof.push(makeRoof(o,tint));
+    }else a.masonry[style].push(makeMasonry(o,tint,o.maxY,style));
   }
   addOpeningRelief(x:number,z:number){
     this.houses++;
@@ -87,21 +92,27 @@ export class CoastalCottageExterior {
       this.trim.box(x,2.445,front,1.87,.078,.018,light);
     }
   }
-  finish(group:THREE.Group,concrete:THREE.MeshStandardMaterial|undefined,steel:THREE.MeshStandardMaterial){
+  finish(group:THREE.Group,concrete:THREE.MeshStandardMaterial|undefined,steel:THREE.MeshStandardMaterial,photos?:{whitePlaster:PhotoSurface;bluePlaster:PhotoSurface}){
     if(!this.houses)return;
     const shell=new THREE.Group();shell.name='coastal-weathered-cottage-shells';shell.userData.cottageCount=this.houses;
     const roofs=new THREE.Group();roofs.name='coastal-corrugated-roof-panels';roofs.userData.cottageCount=this.houses;
     const trim=new THREE.Group();trim.name='coastal-cottage-opening-relief';trim.userData.airHidden=true;
-    const masonry=concrete?.clone()??new THREE.MeshStandardMaterial({roughness:.91});
-    masonry.vertexColors=true;
+    const plaster=(photo?:PhotoSurface)=>{
+      const m=concrete?.clone()??new THREE.MeshStandardMaterial({roughness:.91});
+      if(photo){m.map=photo.map;m.normalMap=photo.normalMap;m.roughnessMap=photo.roughnessMap;m.normalScale.set(.66,.66);m.roughness=1;}
+      m.vertexColors=true;return m;
+    };
+    const masonry={white:plaster(photos?.whitePlaster),blue:plaster(photos?.bluePlaster)};
+    shell.userData.photographicPlaster=!!photos;
     const build=(geos:THREE.BufferGeometry[],material:THREE.MeshStandardMaterial,parent:THREE.Group)=>{
       if(!geos.length)return;
       const geometry=mergeGeometries(geos)!;geos.forEach(g=>g.dispose());geometry.computeBoundingSphere();
       const m=new THREE.Mesh(geometry,material);m.castShadow=m.receiveShadow=true;parent.add(m);
     };
     for(const {masonry:walls,roof} of this.chunks.values()){
-      build(walls,masonry,shell);build(roof,steel,roofs);
+      build(walls.white,masonry.white,shell);build(walls.blue,masonry.blue,shell);build(roof,steel,roofs);
     }
+    for(const m of Object.values(masonry))if(!shell.children.some(n=>n instanceof THREE.Mesh&&n.material===m))m.dispose();
     this.trim.build(trim,new THREE.MeshStandardMaterial({roughness:.69,metalness:.24}),180);
     group.add(shell,roofs,trim);
   }

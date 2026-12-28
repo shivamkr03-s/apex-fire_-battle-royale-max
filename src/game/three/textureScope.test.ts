@@ -16,11 +16,13 @@ test('actual lobby/world texture packs reuse immutable CPU tiles, not GPU textur
    assert.equal(lobby.photo!.tarmac.map.image.width,512);assert.equal(lobby.photo!.sandstone.map.image.width,256);
    const tarmac=lobby.photo!.tarmac.map;const image=tarmac.image;lobby.dispose();requests.length=draws.length=0;
    const world=createTexturePack(renderer);await world.ready;
-   assert.deepEqual(requests,['/ph-foliage-cluster.png','/ph-diff.jpg','/ph-normal.jpg','/ph-rough.jpg']);
-   assert.equal(draws.length,12);assert.equal(waterWrites,1);
+   assert.deepEqual(requests,['/ph-foliage-cluster.png','/ph-diff.jpg','/ph-normal.jpg','/ph-rough.jpg','/coastal-surfaces-diff.jpg','/coastal-surfaces-normal.jpg','/coastal-surfaces-rough.jpg']);
+   assert.equal(draws.length,21);assert.equal(waterWrites,1);
+   assert.equal(world.coastalPhoto!.bluePlaster.map.image.width,512);
+   assert.equal(world.coastalPhoto!.palmBark.normalMap.image.width,256);
    assert.notEqual(world.photo!.tarmac.map,tarmac);assert.equal(world.photo!.tarmac.map.image,image);
-   assert.equal(photoTileCache(document).retainedTiles,16);
-   assert.equal(photoTileCache(document).retainedBytes,8912896);
+   assert.equal(photoTileCache(document).retainedTiles,25);
+   assert.equal(photoTileCache(document).retainedBytes,13631488);
    assert.ok(photoTileCache(document).retainedBytes<=PHOTO_TILE_BUDGET);
    world.dispose();requests.length=draws.length=0;
    const repeat=createTexturePack(renderer);await repeat.ready;

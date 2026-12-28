@@ -1,5 +1,5 @@
 import {isInsideSafeZone} from './rules';
-import type {CombatHudSnapshot} from './three/CombatEngine';
+import type {CombatHudSnapshot} from './combat/contracts';
 
 export type CaptionKind='stage'|'condition'|'interaction';
 export type MatchCaption={id:number;kind:CaptionKind;text:string};

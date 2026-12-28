@@ -35,7 +35,8 @@ import {TouchCalibration} from './TouchCalibration';
 import {VehicleTouchPad} from './VehicleTouchPad';
 import {useMatchCaptions,MatchCaptionRail,RecentMatchCaptions} from './MatchCaptions';
 import {observedPractice} from '../game/trainingPractice';
-import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
+import type {CombatEngine} from '../game/three/CombatEngine';
+import type {CombatHudSnapshot} from '../game/combat/contracts';
 
 interface CombatHUDProps {
   hud: CombatHudSnapshot;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type {GraphicsPreset} from '../catalog';
+import type {PhotoSurface} from './materials';
 
 type Palm={x:number;y:number;z:number;scale:number};
 const pending=new WeakMap<THREE.Object3D,Palm[]>();
@@ -39,12 +40,13 @@ export function palmCrownGeometry(detail:boolean){
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
 }
-export function palmTrunkGeometry(detail:boolean){
+export function palmTrunkGeometry(detail:boolean,photographic=false){
  const g=new THREE.CylinderGeometry(.127,.245,6.6,9,detail?48:10),p=g.attributes.position,colors:number[]=[];
  for(let i=0;i<p.count;i++){
   const h=p.getY(i)+3.3,v=.56+.34*Math.sin(h*22.84);
-  colors.push(.29*v,.18*v,.091*v);p.setX(i,p.getX(i)+.014*h*h);
+  if(photographic){const shade=.75+.22*v;colors.push(shade,shade*.97,shade*.91);}else colors.push(.29*v,.18*v,.091*v);p.setX(i,p.getX(i)+.014*h*h);
  }
+ if(photographic){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1.3,uv.getY(i)*6.6);}
  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
 }
 type Pair={trunk:THREE.InstancedMesh;crown:THREE.InstancedMesh};
@@ -54,13 +56,13 @@ export class PalmDetail{
  private readonly cellFor:number[]=[];
  private lastX=Infinity;private lastZ=Infinity;private lastKey='';
  private readonly transforms:{trunk:THREE.Matrix4;crown:THREE.Matrix4}[];
- constructor(readonly trees:readonly Palm[]){
+ constructor(readonly trees:readonly Palm[],photo?:PhotoSurface){
   this.group.name='palm-detail-batches';this.group.userData.palmCount=trees.length;
   // Real laptop daylight audit found washed-out pale leaves from the prior
   // white base multiplier under HDR outdoor illumination. Material-only
   // olive/ochre albedo retains the original vertex variation and every LOD.
-  const trunkMat=new THREE.MeshStandardMaterial({vertexColors:true,color:0xb79b7d,roughness:.96,envMapIntensity:.65}),crownMat=new THREE.MeshStandardMaterial({vertexColors:true,color:0x9bb77a,side:THREE.DoubleSide,roughness:.89,envMapIntensity:.58});
-  const lowTrunk=palmTrunkGeometry(false),lowCrown=palmCrownGeometry(false),highTrunk=palmTrunkGeometry(true),highCrown=palmCrownGeometry(true);
+  const trunkMat=new THREE.MeshStandardMaterial({vertexColors:true,color:photo?0xffffff:0xb79b7d,roughness:photo?1:.96,envMapIntensity:.65,map:photo?.map??null,normalMap:photo?.normalMap??null,roughnessMap:photo?.roughnessMap??null,normalScale:new THREE.Vector2(.65,.65)}),crownMat=new THREE.MeshStandardMaterial({vertexColors:true,color:0x9bb77a,side:THREE.DoubleSide,roughness:.89,envMapIntensity:.58});
+  const lowTrunk=palmTrunkGeometry(false,!!photo),lowCrown=palmCrownGeometry(false),highTrunk=palmTrunkGeometry(true,!!photo),highCrown=palmCrownGeometry(true);
   const create=(detail:boolean,capacity:number):Pair=>{
    const trunk=new THREE.InstancedMesh(detail?highTrunk:lowTrunk,trunkMat,capacity),crown=new THREE.InstancedMesh(detail?highCrown:lowCrown,crownMat,capacity);
    trunk.name=detail?'palm-near-trunk':'palm-far-trunk';crown.name=detail?'palm-near-crown':'palm-far-crown';
@@ -105,9 +107,9 @@ export class PalmDetail{
 export function addPalmTree(group:THREE.Group,x:number,y:number,z:number,scale=1){
  const entries=pending.get(group)??[];entries.push({x,y,z,scale});pending.set(group,entries);
 }
-export function finishPalmTrees(group:THREE.Group){
+export function finishPalmTrees(group:THREE.Group,photo?:PhotoSurface){
  const trees=pending.get(group);if(!trees?.length)return;
- pending.delete(group);const detail=new PalmDetail(trees);active.set(group,detail);group.add(detail.group);
+ pending.delete(group);const detail=new PalmDetail(trees,photo);active.set(group,detail);group.add(detail.group);
 }
 export function updatePalmDetail(group:THREE.Object3D,x:number,z:number,preset:GraphicsPreset,airborne:boolean,software:boolean){
  active.get(group)?.update(x,z,preset,airborne,software);

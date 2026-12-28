@@ -1,0 +1,67 @@
+/** Local match actor state, separate from UI snapshots and world rendering. */
+import type * as THREE from 'three';
+import type {HumanRig} from '../three/characterBuilder';
+import type {WeaponDef} from '../catalog/types';
+import type {EquippedAttachments} from '../rules/types';
+import type {TeamSide,AiPolicy,DropState} from './contracts';
+
+export interface Combatant {
+  id: string;
+  name: string;
+  team: TeamSide;
+  isPlayer: boolean;
+  policy: AiPolicy;
+  characterId: string;
+  outfitId: string;
+  rig: HumanRig;
+  parachute?: THREE.Group;
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+  hp: number;
+  maxHp: number;
+  ep: number;
+  armor: number;
+  maxArmor: number;
+  helmetLevel: number;
+  vestLevel: number;
+  glooWalls: number;
+  medkits: number;
+  bandages: number;
+  alive: boolean;
+  knocked: boolean;
+  knockedTimer: number;
+  respawnAt?: number;
+  kills: number;
+  damageDealt: number;
+  activeSlot: 0 | 1 | 2;
+  slots: [WeaponDef, WeaponDef, WeaponDef];
+  slotAttachments: [EquippedAttachments, EquippedAttachments, EquippedAttachments];
+  ammo: [number, number, number];
+  reserve: [number, number, number];
+  fireCooldown: number;
+  reloadTimer: number;
+  fireKick: number;
+  skillCooldown: number;
+  skillActiveTimer: number;
+  isCrouching: boolean;
+  isAiming: boolean;
+  isGrounded: boolean;
+  dropState: DropState;
+  isParachuting: boolean;
+  aiJumpProgress: number;
+  vehicleId: string | null;
+  aiThinkTimer: number;
+  target?: Combatant;
+  reaction?: number;
+  lastHeard?: THREE.Vector3;
+  healing?: number;
+  lastFoot?: number;
+  aiTargetPos: THREE.Vector3;
+  vaultTimer: number;
+  vaultDuration: number;
+  vaultStart: THREE.Vector3;
+  vaultEnd: THREE.Vector3;
+}
+

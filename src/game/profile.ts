@@ -44,7 +44,7 @@ export function createDefaultProfile(): PlayerProfileState {
 }
 
 
-const key='apex_fire_offline_v2';
+export const PROFILE_STORAGE_KEY='apex_fire_offline_v2';
 const DAY=86_400_000;
 const obj=(x:unknown):Record<string,unknown>=>x&&typeof x==='object'&&!Array.isArray(x)?x as Record<string,unknown>:{};
 const nonnegative=(x:unknown,fallback:number,max=1e9)=>typeof x==='number'&&Number.isFinite(x)?Math.max(0,Math.min(max,Math.trunc(x))):fallback;
@@ -97,14 +97,14 @@ export function normalizeProfile(input:unknown,now=Date.now()):PlayerProfileStat
 }
 export function readProfile(){
   try{
-    const saved=localStorage.getItem(key);
-    if(saved){const profile=normalizeProfile(JSON.parse(saved));try{localStorage.setItem(key,JSON.stringify(profile));}catch{}return profile;}
+    const saved=localStorage.getItem(PROFILE_STORAGE_KEY);
+    if(saved){const profile=normalizeProfile(JSON.parse(saved));try{localStorage.setItem(PROFILE_STORAGE_KEY,JSON.stringify(profile));}catch{}return profile;}
   }catch{}
   return refreshDailyMissions(createDefaultProfile());
 }
 export function persist(p:PlayerProfileState){
   const normalized=normalizeProfile(p);
-  try{localStorage.setItem(key,JSON.stringify(normalized));}catch{console.warn('Profile storage unavailable');}
+  try{localStorage.setItem(PROFILE_STORAGE_KEY,JSON.stringify(normalized));}catch{console.warn('Profile storage unavailable');}
   return normalized;
 }
 export function record(profile:PlayerProfileState,{mode,map,won,kills,damage,headshots,glooWalls,survivalSec=60,matchId}:{

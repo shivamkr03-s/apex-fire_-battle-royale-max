@@ -2,10 +2,11 @@ import {FrameDiagnosticsWindow,softwareRendererHint,legacyTelemetry,type RenderD
 import {setupOutdoorEnvironment,createOutdoorLights,updateOutdoorWeather,SUN_OFFSET,type OutdoorEnvironment} from './outdoorLighting';
 import {emptyPractice,type TrainingPracticeData} from '../trainingPractice';
 import {updateGrassDetail} from './grassVisual';
+import {ShadowCadence} from '../rendering/ShadowCadence';
 import {updatePalmDetail} from './palmVisual';
 import {updateLootDetail} from './lootVisual';
 import {updateVehicleVisuals,disposeVehicleVisuals} from './vehicleVisual';
-import {prepareWoodlandDetail,updateWoodlandDetail,disposeWoodlandDetail} from './forestVisual';
+import {updateWoodlandDetail,disposeWoodlandDetail} from './forestVisual';
 import {FramePacer} from '../rendering/framePacing';
 import {clampTouchAxis} from '../touchInput';
 import {virtualScope,virtualScopeAttachment,type VirtualScope} from '../virtualScope';
@@ -14,42 +15,19 @@ import {buildWeaponMesh} from './weaponBuilder';
 import { Space, groundAt, areAllies, route, squadSize, intercept } from '../physics/space';
 import { disposeTree } from '../animation/skin';
 import { addSky } from './landscape';
-import {scannedCoast,coastScanBudget} from './scannedScenery';
-import {loadFacadeWindows} from './facadeScenery';
-import {loadStreetscapeFerns,streetscapePlantBudget,type VergePlant} from './tropicalStreetscape';
+import {prepareWorldVisuals} from './worldVisualLifecycle';
 import * as THREE from 'three';
-import {
-  CHARACTERS,
-  OUTFIT_BUNDLES,
-  WEAPONS,
-  type GameModeId,
-  type GraphicsPreset,
-  type MapId,
-  type WeaponDef,
-} from '../catalog';
-import {
-  ATTACHMENTS,
-  addLootToBackpack,
-  applyHealingItem,
-  applyWeaponAttachmentStats,
-  calculateWeaponDamage,
-  canVaultObstacle,
-  consumeBackpackItem,
-  createBackpack,
-  createInitialSafeZone,
-  evaluateRoundOutcome,
-  generatePlanePath,
-  getPlanePositionAt,
-  isInsideSafeZone,
-  resolveCircleObstacleCollision,
-  stepSafeZone,
-  type AttachmentKind,
-  type BackpackState,
-  type EquippedAttachments,
-  type LootRarity,
-  type PlanePath,
-  type SafeZoneState,
-} from '../rules';
+import {CHARACTERS} from '../catalog/characters';
+import {OUTFIT_BUNDLES} from '../catalog/outfits';
+import {WEAPONS} from '../catalog/weapons';
+import type {GameModeId,GraphicsPreset,MapId,WeaponDef} from '../catalog/types';
+import {ATTACHMENTS} from '../rules/attachments';
+import {addLootToBackpack,applyHealingItem,consumeBackpackItem,createBackpack} from '../rules/inventory';
+import {applyWeaponAttachmentStats,calculateWeaponDamage} from '../rules/combat';
+import {canVaultObstacle,resolveCircleObstacleCollision} from '../rules/movement';
+import {createInitialSafeZone,generatePlanePath,getPlanePositionAt,isInsideSafeZone,stepSafeZone} from '../rules/battleRoyale';
+import {evaluateRoundOutcome} from '../rules/rounds';
+import type {AttachmentKind,BackpackState,EquippedAttachments,LootRarity,PlanePath,SafeZoneState} from '../rules/types';
 import type { BrSquadMode } from '../types';
 import { soundEngine } from '../audio';
 import {
@@ -77,187 +55,11 @@ import type {BarrierSkinId} from '../barrierCollection';
 import {aerialDetail,applyAerialDetail,DropCameraRig,type AerialDetail} from './dropPresentation';
 import {animateCoastalWater} from './coastalWater';
 
-export type TeamSide = 'A' | 'B';
-export type AiPolicy = 'rusher' | 'flanker' | 'cover' | 'sniper';
-export type DropState = 'in_plane' | 'freefall' | 'parachuting' | 'landed';
-
-export interface Combatant {
-  id: string;
-  name: string;
-  team: TeamSide;
-  isPlayer: boolean;
-  policy: AiPolicy;
-  characterId: string;
-  outfitId: string;
-  rig: HumanRig;
-  parachute?: THREE.Group;
-  position: THREE.Vector3;
-  velocity: THREE.Vector3;
-  yaw: number;
-  pitch: number;
-  hp: number;
-  maxHp: number;
-  ep: number;
-  armor: number;
-  maxArmor: number;
-  helmetLevel: number;
-  vestLevel: number;
-  glooWalls: number;
-  medkits: number;
-  bandages: number;
-  alive: boolean;
-  knocked: boolean;
-  knockedTimer: number;
-  respawnAt?: number;
-  kills: number;
-  damageDealt: number;
-  activeSlot: 0 | 1 | 2;
-  slots: [WeaponDef, WeaponDef, WeaponDef];
-  slotAttachments: [EquippedAttachments, EquippedAttachments, EquippedAttachments];
-  ammo: [number, number, number];
-  reserve: [number, number, number];
-  fireCooldown: number;
-  reloadTimer: number;
-  fireKick: number;
-  skillCooldown: number;
-  skillActiveTimer: number;
-  isCrouching: boolean;
-  isAiming: boolean;
-  isGrounded: boolean;
-  dropState: DropState;
-  isParachuting: boolean;
-  aiJumpProgress: number;
-  vehicleId: string | null;
-  aiThinkTimer: number;
-  target?: Combatant;
-  reaction?: number;
-  lastHeard?: THREE.Vector3;
-  healing?: number;
-  lastFoot?: number;
-  aiTargetPos: THREE.Vector3;
-  vaultTimer: number;
-  vaultDuration: number;
-  vaultStart: THREE.Vector3;
-  vaultEnd: THREE.Vector3;
-}
-
-export interface DamagePopup {
-  id: number;
-  value: number;
-  isHeadshot: boolean;
-  screenX: number;
-  screenY: number;
-  ttl: number;
-}
-
-export interface KillFeedEntry {
-  id: number;
-  killer: string;
-  victim: string;
-  weaponName: string;
-  isHeadshot: boolean;
-  killerTeam: TeamSide;
-}
-
-export interface CombatHudSnapshot {
-  mode: GameModeId;
-  mapId: MapId;
-  brSquadMode: BrSquadMode;
-  phase: 'plane' | 'freefall' | 'parachuting' | 'buy' | 'active' | 'round_end' | 'match_end';
-  round: number;
-  scoreA: number;
-  scoreB: number;
-  roundTimer: number;
-  /** Countdown for preparation/intermission; roundTimer remains active-round time. */
-  phaseRemaining?: number;
-  /** Local-only training observations; absent in other game modes. */
-  trainingPractice?: TrainingPracticeData;
-  aliveCount: number;
-  totalCount: number;
-  hp: number;
-  maxHp: number;
-  ep: number;
-  armor: number;
-  maxArmor: number;
-  vestLevel: number;
-  helmetLevel: number;
-  glooWalls: number;
-  medkits: number;
-  bandages: number;
-  csMoney: number;
-  kills: number;
-  damageDealt: number;
-  activeSlot: 0 | 1 | 2;
-  slots: Array<{
-    id: string;
-    name: string;
-    skinName: string;
-    mag: number;
-    maxMag: number;
-    reserve: number;
-    category: string;
-    attachments: EquippedAttachments;
-  }>;
-  backpack: BackpackState;
-  nearbyLoot: { id: string; label: string; rarity: LootRarity } | null;
-  healChannel: { kind: 'bandage' | 'medkit'; progress: number } | null;
-  altitude: number;
-  descentSpeed: number;
-  planePath: PlanePath | null;
-  planeProgress: number;
-  autoFire: boolean;
-  isReloading: boolean;
-  isAiming: boolean;
-  isKnocked: boolean;
-  inVehicle: boolean;
-  vehicleSpeed: number;
-  vehicleHealth: number;
-  nearbyVehicle: boolean;
-  door?: string;
-  fuel: number;
-  reloadProgress: number;
-  damageBearing?: number;
-  telemetry: string;
-  /** Measured render intervals; absent before enough actual rendered frames. */
-  diagnostics?: RenderDiagnostics;
-  nearbyReviveName: string | null;
-  skillName: string;
-  skillCooldown: number;
-  skillActive: boolean;
-  safeZone: SafeZoneState;
-  playerPos: { x: number; z: number; yaw: number };
-  teammates: Array<{ id: string; name: string; hp: number; maxHp: number; knocked: boolean; alive: boolean; x: number; z: number }>;
-  enemiesMinimap: Array<{ x: number; z: number }>;
-  damagePopups: DamagePopup[];
-  killFeed: KillFeedEntry[];
-  bannerText: string | null;
-  winnerTeam: TeamSide | null;
-}
-
-export interface CombatEngineConfig {
-  barrierSkinId?:BarrierSkinId;
-  mode: GameModeId;
-  mapId: MapId;
-  brSquadMode?: BrSquadMode;
-  autoFire?: boolean;
-  playerName: string;
-  characterId: string;
-  outfitId: string;
-  primaryWeaponId: string;
-  evoLevel: number;
-  graphicsPreset: GraphicsPreset;
-  sensitivity: number;
-  sfxVolume: number;
-  allies?: import('../catalog').FriendEntry[];
-  difficulty?: number;
-  fieldOfView?: number;
-  shake?: number;
-  bindings?: Record<string,string>;
-  frameLimit?: number;
-  resolutionScale?:number;
-  onHudUpdate: (snap: CombatHudSnapshot) => void;
-  onMatchFinished: (result: { won: boolean; kills: number; headshots:number; damage: number; mode: GameModeId; mapId: MapId }) => void;
-}
+import type {TeamSide,AiPolicy,DropState,DamagePopup,KillFeedEntry,CombatHudSnapshot,CombatEngineConfig} from '../combat/contracts';
+import type {Combatant} from '../combat/actorState';
+// Preserve the original public type imports for external tests and callers.
+export type {TeamSide,AiPolicy,DropState,DamagePopup,KillFeedEntry,CombatHudSnapshot,CombatEngineConfig} from '../combat/contracts';
+export type {Combatant} from '../combat/actorState';
 
 interface Tracer {
   mesh: THREE.Mesh;
@@ -317,6 +119,7 @@ export class CombatEngine {
   private diagnosticsWindow=new FrameDiagnosticsWindow();
   private lastDiagnosticsAt=0;private diagnostics?:RenderDiagnostics;
   private maxRatio = 1;
+  private shadowCadence=new ShadowCadence();
   private qualityState = initialQualityState();
   private aerialVisuals=false;
   private nextLootDetailUpdate=0;
@@ -468,6 +271,8 @@ export class CombatEngine {
     const {sun}=createOutdoorLights(this.scene,config.mapId);this.sun=sun;
     if (!isSoftwareGl && config.graphicsPreset !== 'low') {
       sun.castShadow = true;
+      renderer.shadowMap.autoUpdate=false;
+      renderer.shadowMap.needsUpdate=true;
       const resolution = ['high','ultra'].includes(config.graphicsPreset) ? 2048 : 1024;
       sun.shadow.mapSize.set(resolution, resolution);
       sun.shadow.normalBias = .026;
@@ -506,35 +311,10 @@ export class CombatEngine {
       await Promise.race([Promise.all([this.tex.ready??Promise.resolve(),this.dropPlane?.ready??Promise.resolve(false),this.outdoor.ready]),new Promise<void>(r=>setTimeout(r,2200))]);
       if(this.dropPlane)void this.dropPlane.ready.then(loaded=>{if(loaded&&!this.disposed)this.renderer.domElement.dataset.transportVisual='cc0-pbr';});
       if(this.disposed)return;
-      prepareWoodlandDetail(this.world.group,config.graphicsPreset,this.isSoftwareGl);
-      if(config.graphicsPreset!=='low'){
-        const coastal=['emerald_island','ember_coast','suryagarh','coastal_village'].includes(config.mapId);
-        if(coastal&&!this.isSoftwareGl){
-          const scan=scannedCoast(this.world.arenaRadius,coastScanBudget(config.graphicsPreset));
-          void scan.then(mesh=>{
-            if(this.disposed){disposeTree(mesh);return;}
-            mesh.visible=!this.detailState.hideDetail;this.world.group.add(mesh);
-            this.renderer.domElement.dataset.scannedCoastDetail=String(mesh.userData.cliffCount);
-          }).catch(()=>{});
-        }
-        const streetscape=this.world.group.getObjectByName('tropical-pedestrian-streetscape');
-        const fernBudget=streetscapePlantBudget(config.graphicsPreset,this.isSoftwareGl);
-        if(streetscape&&fernBudget){
-          const plants=streetscape.userData.fernPlacements as VergePlant[];
-          void loadStreetscapeFerns(plants,fernBudget).then(batch=>{
-            if(!batch)return;
-            if(this.disposed){disposeTree(batch);return;}
-            batch.visible=!this.detailState.hideDetail;
-            streetscape.add(batch);
-            this.renderer.domElement.dataset.streetscapeFerns=String(batch.userData.fernCount);
-          }).catch(()=>{});
-        }
-        void loadFacadeWindows(this.world.obstacles).then(group=>{
-          if(!group)return;
-          if(this.disposed){disposeTree(group);return;}
-          group.visible=!this.detailState.hideDetail;this.world.group.add(group);this.renderer.domElement.dataset.facadeWindows=String(group.userData.windowCount);
-        }).catch(()=>{});
-      }
+      void prepareWorldVisuals({
+        world:this.world,tex:this.tex,mapId:config.mapId,preset:config.graphicsPreset,software:this.isSoftwareGl,
+        disposed:()=>this.disposed,hideDetail:()=>this.detailState.hideDetail,dataset:this.renderer.domElement.dataset,
+      });
       try{await Promise.race([this.renderer.compileAsync(this.scene,this.camera),new Promise<void>(r=>setTimeout(r,2200))]);}catch{}
       if(this.disposed)return;
       this.renderer.render(this.scene,this.camera);
@@ -558,7 +338,8 @@ export class CombatEngine {
     applyAerialDetail(this.world.group,next,before);
     if(next.coarseTerrain!==before.coarseTerrain)this.renderer.domElement.dataset.terrainLod=next.coarseTerrain?'flight':'full';
     if(next.hideDetail!==before.hideDetail){
-      this.renderer.shadowMap.autoUpdate=!next.hideDetail;
+      this.shadowCadence.reset();
+      this.renderer.shadowMap.autoUpdate=false;
       this.renderer.shadowMap.needsUpdate=!next.hideDetail;
       this.renderer.domElement.dataset.aerialDetail=next.hideDetail?'reduced':'full';
     }
@@ -1951,7 +1732,7 @@ export class CombatEngine {
 
   private resetFrameClock(){
     this.lastTime=this.lastSample=performance.now();this.sampleFrames=0;this.accumulator=0;
-    this.framePacer.reset();this.qualityState=initialQualityState();
+    this.framePacer.reset();this.qualityState=initialQualityState();this.shadowCadence.reset();
     this.diagnosticsWindow.reset();this.lastDiagnosticsAt=0;this.telemetry='';this.diagnostics=undefined;
   }
   private cancelFrame(){
@@ -2016,9 +1797,13 @@ export class CombatEngine {
         const cx = Math.round(x/8)*8, cz = Math.round(z/8)*8;
         this.sun.position.set(cx+SUN_OFFSET.x,SUN_OFFSET.y,cz+SUN_OFFSET.z);
         this.sun.target.position.set(cx,0,cz);
+        if(this.shadowCadence.due(now,this.config.graphicsPreset,this.detailState.hideDetail,cx,cz))this.renderer.shadowMap.needsUpdate=true;
       }
     }
 
+    const model=this.player.rig.root.children.find(n=>n.name==='field-operator-visual');
+    const visibleVariant=model?.userData.variant??'fallback';
+    if(this.renderer.domElement.dataset.operatorVisual!==visibleVariant)this.renderer.domElement.dataset.operatorVisual=visibleVariant;
     this.renderer.render(this.scene, this.camera);
     // Record only actual submitted-render intervals after the render call, not simulated frames or skipped/capped ticks.
     this.recordRenderDiagnostics(performance.now());

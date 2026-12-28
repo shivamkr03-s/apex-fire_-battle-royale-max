@@ -1,0 +1,47 @@
+{
+  "white_plaster_rough_01-diff": {
+    "size": 628421,
+    "md5": "c0964b0628920619f0364f19f2d9973d",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_01/white_plaster_rough_01_diff_1k.jpg"
+  },
+  "blue_plaster_weathered-diff": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_plaster_weathered/blue_plaster_weathered_diff_1k.jpg",
+    "md5": "ab6b96054e7d17f7b8be6703cc63b404",
+    "size": 710236
+  },
+  "palm_tree_bark-diff": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_tree_bark/palm_tree_bark_diff_1k.jpg",
+    "size": 1974940,
+    "md5": "d9c9ffbc6c32e51f81696416c0fc661e"
+  },
+  "white_plaster_rough_01-normal": {
+    "size": 384190,
+    "md5": "a45f7354cab5014e5167e63ddbf9c571",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_01/white_plaster_rough_01_nor_gl_1k.jpg"
+  },
+  "blue_plaster_weathered-normal": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_plaster_weathered/blue_plaster_weathered_nor_gl_1k.jpg",
+    "md5": "ff205e40651a0f72617bd554e498ba3b",
+    "size": 676587
+  },
+  "palm_tree_bark-normal": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_tree_bark/palm_tree_bark_nor_gl_1k.jpg",
+    "size": 1514646,
+    "md5": "c98b2f2f05b5178b68e74c3272a4fe77"
+  },
+  "white_plaster_rough_01-rough": {
+    "size": 594450,
+    "md5": "6a4f00696f958e42ad7bf3b1d48794d5",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_01/white_plaster_rough_01_rough_1k.jpg"
+  },
+  "blue_plaster_weathered-rough": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_plaster_weathered/blue_plaster_weathered_rough_1k.jpg",
+    "md5": "274bede903cf16d20752633169f6fcb3",
+    "size": 272132
+  },
+  "palm_tree_bark-rough": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_tree_bark/palm_tree_bark_rough_1k.jpg",
+    "size": 1350564,
+    "md5": "d413cc8189861ae878078c199f70a3ea"
+  }
+}

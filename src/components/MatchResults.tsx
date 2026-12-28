@@ -1,7 +1,7 @@
 import React from 'react';
 import {ArrowRight,Award,Clock,Home,RotateCcw,ShieldCheck,Sparkles,Trophy} from 'lucide-react';
 import {MAPS_INFO} from '../game/catalog';
-import type {CombatHudSnapshot} from '../game/three/CombatEngine';
+import type {CombatHudSnapshot} from '../game/combat/contracts';
 import type {MatchRecord,PlayerProfileState} from '../game/types';
 import {countFormat,formatMatchTime,matchRankChange,modeLabel,modeKey,signedFormat} from '../game/careerPresentation';
 import {CareerRankCard,CareerXp,LocalCareerNotice} from './CareerPresentation';

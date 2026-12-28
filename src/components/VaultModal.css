@@ -48,3 +48,13 @@
 @media(max-height:500px) and (orientation:landscape){.vault-shell{grid-template-columns:minmax(0,49%) minmax(0,51%);grid-template-rows:1fr;grid-template-areas:"collection stage"}.vault-character-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.vault-panel{border-right:1px solid #34505a}.vault-header{padding:5px 9px}.vault-header h2{font-size:18px}.vault-stage{border-bottom:0}.vault-operator-detail{display:none}.vault-stage-bottom{padding:10px 8px 7px}}
 
 .vault-specter-art{position:relative;display:block;width:100%;height:210px;flex:none;overflow:hidden;background:#081019;border-bottom:1px solid #45616d;cursor:pointer}.vault-specter-art img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}.vault-specter-art span{position:absolute;left:7px;bottom:7px;background:#183844e6;color:#b9fcff;padding:4px 6px;font:750 9px/1.1 system-ui;letter-spacing:.08em}.vault-specter-art:hover{filter:brightness(1.1)}@media(max-width:760px){.vault-specter-art{height:145px}}
+/* Keep the same live WebGL stage and selected costume while inspecting full-size. */
+.vault-stage-tools{display:flex;gap:7px;align-items:center;pointer-events:auto}
+.vault-expand{display:flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:5px 8px;border:1px solid #56818a;color:#d2fbfa;background:#0b2631e8;font-size:10px;font-weight:800;cursor:pointer}
+.vault-expand:hover{background:#1b4a54;border-color:#93e6e4}
+.vault-shell.is-showcase-focused{max-width:none;max-height:none;grid-template-columns:1fr;grid-template-rows:1fr;grid-template-areas:"stage"}
+.vault-shell.is-showcase-focused .vault-panel{display:none}
+.vault-shell.is-showcase-focused .vault-stage{border:0}
+.vault-shell.is-showcase-focused .vault-stage-bottom{left:50%;transform:translateX(-50%);right:auto;width:min(520px,100%);background:linear-gradient(transparent,#06121cea 35%,#06121cf5);border-radius:12px 12px 0 0}
+.vault-shell.is-showcase-focused .vault-stage-name{text-align:center;justify-items:center}
+@media(max-width:760px){.vault-stage-tools{gap:4px}.vault-expand{min-height:30px;padding:4px 6px}.vault-expand span{display:none}.vault-shell.is-showcase-focused .vault-stage-bottom{width:min(440px,100%)}}

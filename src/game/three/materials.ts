@@ -111,6 +111,7 @@ export function afterDraw(renderer: THREE.WebGLRenderer, cb: () => void): number
 export interface PhotoSurface { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; }
 export interface ProceduralTexturePack {
   photo?:Record<'sandstone'|'tarmac'|'grass'|'cobble'|'concrete',PhotoSurface>;
+  coastalPhoto?:Record<'whitePlaster'|'bluePlaster'|'palmBark',PhotoSurface>;
   ready?:Promise<void>;
   foliage?:THREE.CanvasTexture;
   sandstone: THREE.CanvasTexture;
@@ -244,6 +245,20 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain:Texture
       tex.image=canvas;tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;tex.needsUpdate=true;
     });
   };
+  const coastalKeys=['whitePlaster','bluePlaster','palmBark'] as const;
+  const coastalPhoto=needsTerrainTextures(terrain)?Object.fromEntries(coastalKeys.map((key,i)=>[key,{
+    map:makeCanvasTex(256,(ctx,size)=>{ctx.fillStyle=['#d0cec0','#668c9b','#9d8c79'][i];ctx.fillRect(0,0,size,size);},true,1,maxA),
+    normalMap:neutral(true),roughnessMap:neutral(false)
+  }])) as NonNullable<ProceduralTexturePack['coastalPhoto']>:undefined;
+  const loadCoastalAtlas=async(url:string,channel:'map'|'normalMap'|'roughnessMap',size:number)=>{
+    if(!coastalPhoto)return;
+    const tiles=await cache.acquire(url,coastalKeys.map((key,column)=>({id:key,size,column,row:0})));
+    if(disposed)return;
+    for(const [i,key] of coastalKeys.entries()){
+      if(!tiles[i])continue;
+      const t=coastalPhoto[key][channel];t.image=tiles[i]!;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;
+    }
+  };
   const foliage=makeCanvasTex(512,(ctx,size)=>{
     ctx.clearRect(0,0,size,size);ctx.fillStyle='#536a38';ctx.beginPath();ctx.ellipse(size/2,size/2,size*.43,size*.42,0,0,Math.PI*2);ctx.fill();
   },true,1,maxA);
@@ -257,6 +272,11 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain:Texture
     loadAtlas('/ph-diff.jpg','map',512),
     loadAtlas('/ph-normal.jpg','normalMap',256),
     loadAtlas('/ph-rough.jpg','roughnessMap',256),
+    ...(coastalPhoto?[
+      loadCoastalAtlas('/coastal-surfaces-diff.jpg','map',512),
+      loadCoastalAtlas('/coastal-surfaces-normal.jpg','normalMap',256),
+      loadCoastalAtlas('/coastal-surfaces-rough.jpg','roughnessMap',256)
+    ]:[]),
   ]).then(()=>{}):Promise.resolve();
 
   // Tileable capillary waves for grazing reflections on the ocean.
@@ -288,7 +308,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain:Texture
   const contactShadow = new THREE.CanvasTexture(c);
 
   return {
-    photo,ready,foliage,
+    photo,coastalPhoto,ready,foliage,
     sandstone,
     cobble,
     wood,
@@ -301,6 +321,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain:Texture
       disposed = true;
       concrete.dispose();foliage.dispose();
       for(const surface of Object.values(photo)){surface.normalMap.dispose();surface.roughnessMap.dispose();}
+      if(coastalPhoto)for(const surface of Object.values(coastalPhoto)){surface.map.dispose();surface.normalMap.dispose();surface.roughnessMap.dispose();}
       sandstone.dispose();
       cobble.dispose();
       wood.dispose();

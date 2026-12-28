@@ -3,12 +3,13 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import type {HumanRig} from './characterBuilder';
-export type FieldVariant='field'|'ranger'|'female'|'breacher'|'scout'|'commander'|'female-ranger'|'specter';
-const modelUrls:Record<FieldVariant,string>={field:'/assets/characters/field-operator.glb',ranger:'/assets/characters/coast-ranger.glb',female:'/assets/characters/female-operator.glb',breacher:'/assets/characters/breacher-operator.glb',scout:'/assets/characters/scout-operator.glb',commander:'/assets/characters/commander-operator.glb','female-ranger':'/assets/characters/female-ranger.glb',specter:'/assets/characters/arctic-specter.glb'};
+export type FieldVariant='field'|'ranger'|'female'|'breacher'|'scout'|'commander'|'female-ranger'|'specter'|'vanguard';
+const modelUrls:Record<FieldVariant,string>={field:'/assets/characters/field-operator.glb',ranger:'/assets/characters/coast-ranger.glb',female:'/assets/characters/female-operator.glb',breacher:'/assets/characters/breacher-operator.glb',scout:'/assets/characters/scout-operator.glb',commander:'/assets/characters/commander-operator.glb','female-ranger':'/assets/characters/female-ranger.glb',specter:'/assets/characters/arctic-specter.glb',vanguard:'/assets/characters/ember-vanguard.glb'};
 const pending=new Map<FieldVariant,Promise<THREE.Group|null>>();
 export function fieldVariantFor(heroId:string,outfitId:string):FieldVariant|null{
   // A sealed original full-body suit; cosmetics never change the selected hero's ability.
   if(outfitId==='arctic_specter')return 'specter';
+  if(outfitId==='ember_vanguard')return 'vanguard';
   if(outfitId!=='field_operator'&&outfitId!=='coast_ranger')return null;
   if(heroId==='kira')return outfitId==='coast_ranger'?'female-ranger':'female';
   if(outfitId==='coast_ranger')return 'ranger';

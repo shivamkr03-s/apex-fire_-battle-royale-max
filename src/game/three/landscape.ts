@@ -5,6 +5,7 @@ export {addPalmTree} from './palmVisual';
 import * as THREE from 'three';
 import type { MapId } from '../catalog';
 import type { ObstacleBox } from './worldBuilder';
+import type {PhotoSurface} from './materials';
 import {landmarkAsset} from './landmarkVisual';
 
 function rng(seed: number) {
@@ -194,7 +195,7 @@ export function boulevardPalms(obstacles:readonly ObstacleBox[]){
  return spots;
 }
 
-export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapId, contact: THREE.Texture, rockTexture?:THREE.Texture) {
+export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapId, contact: THREE.Texture, rockTexture?:THREE.Texture,palmPhoto?:PhotoSurface) {
   const b = new Details(), rand = rng(823), island = map === 'emerald_island' || (map === 'ember_coast'||map==='suryagarh');
   const shadowMat = new THREE.MeshBasicMaterial({ map: contact, transparent: true, opacity: .93, depthWrite: false });
   const shadowGeo=new THREE.PlaneGeometry(1,1);
@@ -254,7 +255,7 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
   }
   group.add(rock);
   b.build(group);
-  finishPalmTrees(group);
+  finishPalmTrees(group,palmPhoto);
 
   if (!island && map !== 'coastal_village') return;
   const blades: number[] = [], shades: number[] = [];

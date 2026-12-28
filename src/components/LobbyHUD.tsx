@@ -103,9 +103,9 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
     </div>
     <footer>
       <button className="operator" onClick={()=>onOpenModal('vault')}>
-        <small>{['field_operator','coast_ranger','arctic_specter'].includes(profile.equippedOutfitId)?'REALISTIC RIG':'OPERATOR / '+hero.role}</small>
+        <small>{['field_operator','coast_ranger','arctic_specter','ember_vanguard'].includes(profile.equippedOutfitId)?'REALISTIC RIG':'OPERATOR / '+hero.role}</small>
         <strong>{hero.name.split('"')[1] ?? hero.name}</strong>
-        <span>{['field_operator','coast_ranger','arctic_specter'].includes(profile.equippedOutfitId)?hero.skillName:'Try Field Operator in Operators'}</span>
+        <span>{['field_operator','coast_ranger','arctic_specter','ember_vanguard'].includes(profile.equippedOutfitId)?hero.skillName:'Try Field Operator in Operators'}</span>
       </button>
       <div className="deploy"><div className="deploy-label"><span className="ready-dot"/> ROUTE SELECTED <span>LOCAL</span></div>
         {selectedMode.startsWith('br_') && <div className="teams">

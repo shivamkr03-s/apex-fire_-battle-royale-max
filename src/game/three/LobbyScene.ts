@@ -32,6 +32,7 @@ export interface LobbyDisplayState {
 
 export class LobbyScene {
   private container: HTMLElement;
+  private resizeObserver?: ResizeObserver;
   private renderer: THREE.WebGLRenderer;
   private isSoftwareGl: boolean;
   private scene: THREE.Scene;
@@ -234,6 +235,7 @@ export class LobbyScene {
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
     window.addEventListener('resize', this.onResize);
+    if(typeof ResizeObserver!=='undefined'){this.resizeObserver=new ResizeObserver(()=>this.onResize());this.resizeObserver.observe(container);}
 
     this.loop();
   }
@@ -291,6 +293,7 @@ export class LobbyScene {
     if (this.disposed) return;
     const w = this.container.clientWidth || 1280;
     const h = this.container.clientHeight || 720;
+    if(Math.abs(this.camera.aspect-w/h)<1e-8&&this.renderer.domElement.clientWidth===w&&this.renderer.domElement.clientHeight===h){const size=this.renderer.getSize(new THREE.Vector2());if(size.x===w&&size.y===h)return;}
     this.camera.aspect = w / h;
     this.frameBackdrop();
     this.camera.updateProjectionMatrix();
@@ -438,6 +441,9 @@ export class LobbyScene {
     this.camera.lookAt(center, height+zoom*.43, 0);
     if (this.petMesh) this.petMesh.visible = title < .5 || !wide;
 
+    const model=this.heroRig?.root.children.find(n=>n.name==='field-operator-visual');
+    const visibleVariant=model?.userData.variant??'fallback';
+    if(this.renderer.domElement.dataset.operatorVisual!==visibleVariant)this.renderer.domElement.dataset.operatorVisual=visibleVariant;
     this.renderer.render(this.scene, this.camera);
 
     const epoch=this.loopEpoch;
@@ -460,6 +466,7 @@ export class LobbyScene {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel',this.onPointerUp);
     window.removeEventListener('resize', this.onResize);
+    this.resizeObserver?.disconnect();this.resizeObserver=undefined;
     this.renderer.domElement.removeEventListener('wheel',this.onZoom);
     if(this.heroRig)detachFieldOperator(this.heroRig);for(const rig of this.squadRigs)detachFieldOperator(rig);
     disposeTree(this.scene);

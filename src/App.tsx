@@ -1,5 +1,6 @@
-import { readProfile, persist, reward, record } from './game/profile';
+import { readProfile, persist, reward, record, PROFILE_STORAGE_KEY } from './game/profile';
 import {refreshProgressIfChanged} from './game/missionBoard';
+import {readLobbyRoute,persistLobbyRoute} from './game/lobby/route';
 import {DEFAULT_HUD_LAYOUT,SETTINGS_STORAGE_KEY,loadSavedSettings,sanitizeSettings} from './game/settings';
 import { NetworkPanel } from './components/NetworkPanel';
 import { loadOperator } from './game/three/operator';
@@ -16,7 +17,8 @@ import {
 } from './game/catalog';
 import { soundEngine } from './game/audio';
 import { LobbyScene } from './game/three/LobbyScene';
-import { CombatEngine, type CombatHudSnapshot } from './game/three/CombatEngine';
+import { CombatEngine } from './game/three/CombatEngine';
+import type {CombatHudSnapshot} from './game/combat/contracts';
 import type { BrSquadMode, PlayerProfileState, SettingsState } from './game/types';
 import { TitleSplash } from './components/TitleSplash';
 import { MatchLoading, launchDetails } from './components/LaunchPresentation';
@@ -49,16 +51,10 @@ export default function App() {
   const [profile, setProfile] = useState<PlayerProfileState>(readProfile);
   const [friends, setFriends] = useState<FriendEntry[]>(FRIENDS_SEED);
   const [squadMembers, setSquadMembers] = useState<FriendEntry[]>([]);
-  const [last]=useState(()=>{
-    try{
-      const [mode,map]=(localStorage.getItem('apex.route')||'').split('/') as [GameModeId,MapId];
-      if(GAME_MODES.some(m=>m.id===mode&&mode!=='custom')&&Object.hasOwn(MAPS_INFO,map)) return {mode,map};
-    }catch{}
-    return {mode:'br_ranked' as const,map:'suryagarh' as const};
-  });
+  const [last]=useState(readLobbyRoute);
   const [selectedMode,setSelectedMode]=useState<GameModeId>(last.mode);
   const [selectedMap,setSelectedMap]=useState<MapId>(last.map);
-  useEffect(()=>{try{localStorage.setItem('apex.route',selectedMode+'/'+selectedMap)}catch{}},[selectedMode,selectedMap]);
+  useEffect(()=>{persistLobbyRoute({mode:selectedMode,map:selectedMap})},[selectedMode,selectedMap]);
   const [brSquadMode, setBrSquadMode] = useState<BrSquadMode>('solo');
   const [activeModal, setActiveModal] = useState<ActiveLobbyModal>(null);
   const [settings, setSettings] = useState<SettingsState>(loadSavedSettings);
@@ -103,9 +99,9 @@ export default function App() {
 
   useEffect(()=>{
     let legacy=false;
-    try { legacy=location.protocol!=='file:' && !window.__apexOffline && !localStorage.getItem('apex_fire_offline_v2'); } catch { /* a private preview can run in memory */ }
+    try { legacy=location.protocol!=='file:' && !window.__apexOffline && !localStorage.getItem(PROFILE_STORAGE_KEY); } catch { /* a private preview can run in memory */ }
     if(legacy)fetch('/api/profile').then(r=>r.json()).then(d=>{
-      if(d?.profile?.uid && !localStorage.getItem('apex_fire_offline_v2')) setProfile(persist(d.profile));
+      if(d?.profile?.uid && !localStorage.getItem(PROFILE_STORAGE_KEY)) setProfile(persist(d.profile));
     }).catch(()=>{});
   },[]);
   // A visible lobby can prewarm the distinct combat model of the selected

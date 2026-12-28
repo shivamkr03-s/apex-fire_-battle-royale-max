@@ -86,3 +86,23 @@ test('real BR worlds use weathered starter and coastal shells without changing o
     assert.equal(world.obstacles.filter(o=>o.door&&o.id.startsWith('cottage')).length,6);
   }
 });
+
+test('central village uses distinct real white and blue plaster PBR instead of a dark common concrete tile',()=>{
+ const t=()=>new THREE.CanvasTexture({} as HTMLCanvasElement);
+ const white={map:t(),normalMap:t(),roughnessMap:t()},blue={map:t(),normalMap:t(),roughnessMap:t()},palm={map:t(),normalMap:t(),roughnessMap:t()};
+ const base=t(),tex:ProceduralTexturePack={sandstone:base,cobble:base,wood:base,grass:base,tarmac:base,contactShadow:base,bumpNoise:base,water:base,coastalPhoto:{whitePlaster:white,bluePlaster:blue,palmBark:palm},dispose:()=>{}};
+ const world=buildCombatWorld('emerald_island',tex);
+ const g=world.group.getObjectByName('coastal-weathered-cottage-shells')!;
+ assert.equal(g.userData.photographicPlaster,true);
+ const mats=new Set<THREE.Material>();g.traverse(o=>{if(o instanceof THREE.Mesh&&!Array.isArray(o.material))mats.add(o.material);});
+ for(const surface of [white,blue]){
+  const found=[...mats].find(m=>m instanceof THREE.MeshStandardMaterial&&m.map===surface.map) as THREE.MeshStandardMaterial;
+  assert.ok(found);assert.equal(found.normalMap,surface.normalMap);assert.equal(found.roughnessMap,surface.roughnessMap);
+ }
+ const palms=world.group.getObjectByName('palm-detail-batches')!;
+ const trunk=palms.getObjectByName('palm-near-trunk') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+ assert.equal(trunk.material.map,palm.map);assert.equal(trunk.material.normalMap,palm.normalMap);assert.equal(trunk.material.roughnessMap,palm.roughnessMap);
+ const uv=trunk.geometry.attributes.uv,color=trunk.geometry.attributes.color;
+ assert.ok(Math.max(...Array.from({length:uv.count},(_,i)=>uv.getY(i)))>=6.5);
+ assert.ok(color.getX(0)>.7);
+});

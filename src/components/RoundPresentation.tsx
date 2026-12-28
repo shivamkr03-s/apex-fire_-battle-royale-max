@@ -1,5 +1,5 @@
 import { ChevronRight, Clock3, Flag, Users } from 'lucide-react';
-import type { CombatHudSnapshot } from '../game/three/CombatEngine';
+import type { CombatHudSnapshot } from '../game/combat/contracts';
 import type { GameModeId,FriendEntry } from '../game/catalog';
 import type { BrSquadMode } from '../game/types';
 

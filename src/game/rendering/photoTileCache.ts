@@ -1,7 +1,9 @@
 // Immutable CPU-only photo tiles shared across lobby/world renderers in one
 // page. Every THREE.Texture remains scene-owned and independently disposable.
 // No player data, GPU allocations, or whole decoded atlases are retained.
-export const PHOTO_TILE_BUDGET=9*1024*1024;
+// Reserve 4.5 MiB for three additional photographed coastal surfaces, keeping
+// the complete match tile set reusable within one strict CPU-side budget.
+export const PHOTO_TILE_BUDGET=14*1024*1024;
 export type PhotoTileSpec={id:string;size:number;column?:number;row?:number};
 export class PhotoTileCache {
  private tiles=new Map<string,{canvas:HTMLCanvasElement;bytes:number}>();

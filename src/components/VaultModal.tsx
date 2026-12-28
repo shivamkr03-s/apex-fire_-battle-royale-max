@@ -1,14 +1,13 @@
 import {LobbyScene,type LobbyDisplayState} from '../game/three/LobbyScene';
 import React,{useEffect,useRef,useState} from 'react';
-import {Check,Eye,Play,RotateCcw,Search,Sparkles,Square,X} from 'lucide-react';
+import {Check,Eye,Play,RotateCcw,Search,Sparkles,Square,X,Maximize2,Minimize2} from 'lucide-react';
 import {CHARACTERS,EMOTES,OUTFIT_BUNDLES,PETS,WEAPONS,type EmoteDef,type GraphicsPreset} from '../game/catalog';
 import type {EmoteFrame} from '../game/animation/emotePlayback';
 import type {PlayerProfileState} from '../game/types';
 import {operatorPortrait} from '../game/portraitCatalog';
 import './VaultModal.css';
 
-type CosmeticPatch={characterId?:string;outfitId?:string;petId?:string;weaponId?:string};
-type Kit=Required<CosmeticPatch>;
+import {loadPresets,persistPresets,type CosmeticPatch,type LoadoutKit as Kit} from '../game/lobby/loadoutPresets';
 type Tab='outfits'|'characters'|'pets'|'emotes';
 type Preview={patch:CosmeticPatch;name:string};
 const TABS:ReadonlyArray<{id:Tab;label:string}>=[
@@ -22,28 +21,14 @@ interface VaultModalProps{
   onEquip:(patch:CosmeticPatch)=>void;
   onPlayEmote:(emote:EmoteDef)=>void;
 }
-function loadPresets():Record<string,Kit>{
-  try{
-    const stored=JSON.parse(localStorage.getItem('apex.presets')||'{}');
-    if(!stored||typeof stored!=='object')return {};
-    const kits:Record<string,Kit>={};
-    for(const slot of ['1','2','3']){
-      const kit=stored[slot];
-      if(kit&&CHARACTERS.some(x=>x.id===kit.characterId)&&OUTFIT_BUNDLES.some(x=>x.id===kit.outfitId)&&
-        PETS.some(x=>x.id===kit.petId)&&WEAPONS.some(x=>x.id===kit.weaponId)){
-        kits[slot]={characterId:kit.characterId,outfitId:kit.outfitId,petId:kit.petId,weaponId:kit.weaponId};
-      }
-    }
-    return kits;
-  }catch{return {};}
-}
-
 export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medium',resolutionScale,onClose,onEquip,onPlayEmote})=>{
   const [tab,setTab]=useState<Tab>('outfits');
   const [query,setQuery]=useState('');
   const [preview,setPreview]=useState<Preview|null>(null);
+  const [focusStage,setFocusStage]=useState(false);
+  const focusToggle=useRef<HTMLButtonElement>(null);
   const [frame,setFrame]=useState<EmoteFrame|null>(null);
-  const [presets,setPresets]=useState(loadPresets);
+  const [presets,setPresets]=useState(()=>loadPresets());
   const [notice,setNotice]=useState('');
   const mount=useRef<HTMLDivElement>(null),scene=useRef<LobbyScene|null>(null);
   const equipped:Kit={characterId:profile.equippedCharacterId,outfitId:profile.equippedOutfitId,weaponId:profile.equippedWeaponId,petId:profile.equippedPetId};
@@ -59,8 +44,14 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
   useEffect(()=>{
     scene.current?.updateDisplay(display);
   },[display.characterId,display.outfitId,display.petId,display.weaponId,display.evoLevel,display.graphicsPreset,display.resolutionScale]);
+  useEffect(()=>{
+    if(!focusStage)return;
+    const exit=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setFocusStage(false);focusToggle.current?.focus();}};
+    window.addEventListener('keydown',exit,true);return()=>window.removeEventListener('keydown',exit,true);
+  },[focusStage]);
   const matches=(...fields:(string|undefined)[])=>fields.filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase());
-  const outfits=OUTFIT_BUNDLES.filter(b=>matches(b.name,b.rarity,b.collectionTag)).sort((a,b)=>(b.id==='arctic_specter'?2:Number(b.id==='field_operator'))-(a.id==='arctic_specter'?2:Number(a.id==='field_operator')));
+  const outfitPriority=(id:string)=>id==='ember_vanguard'?3:id==='arctic_specter'?2:Number(id==='field_operator');
+  const outfits=OUTFIT_BUNDLES.filter(b=>matches(b.name,b.rarity,b.collectionTag)).sort((a,b)=>outfitPriority(b.id)-outfitPriority(a.id));
   const heroes=CHARACTERS.filter(h=>matches(h.name,h.role,h.skillName,h.skillType));
   const pets=PETS.filter(p=>matches(p.name,p.species.replace('_',' ')));
   const emotes=EMOTES.filter(e=>matches(e.name,e.rarity,e.animType));
@@ -79,8 +70,8 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
   function save(slot:string){
     const next={...presets,[slot]:equipped};
     setPresets(next);
-    try{localStorage.setItem('apex.presets',JSON.stringify(next));setNotice('Equipped loadout saved to Kit '+slot+'.');}
-    catch{setNotice('Kit saved for this session only. Storage unavailable.');}
+    if(persistPresets(next))setNotice('Equipped loadout saved to Kit '+slot+'.');
+    else setNotice('Kit saved for this session only. Storage unavailable.');
   }
   function play(emote:EmoteDef){
     scene.current?.triggerEmote(emote);
@@ -93,10 +84,10 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
   const card=(key:string,name:string,patch:CosmeticPatch,isEquipped:boolean,details:React.ReactNode,portraitId?:string)=>{
     const activePreview=preview?.name===name||preview?.name===name+' · Field uniform';
     const portrait=portraitId?operatorPortrait(portraitId):null;
-    const specter=patch.outfitId==='arctic_specter';
+    const armorArt=patch.outfitId==='ember_vanguard'?'/ember-vanguard-preview.jpg':patch.outfitId==='arctic_specter'?'/arctic-specter-preview.jpg':null;
     return <article key={key} className={'vault-card'+(isEquipped?' is-equipped':'')+(activePreview?' is-previewed':'')}>
-      {specter&&<button type="button" className="vault-specter-art" aria-label={'Inspect '+name+' outfit'} onClick={()=>inspect(patch,name)}>
-        <img src="/arctic-specter-preview.jpg" alt="" loading="lazy"/><span>NEW · ORIGINAL ARMOR</span></button>}
+      {armorArt&&<button type="button" className="vault-specter-art" aria-label={'Inspect '+name+' outfit'} onClick={()=>inspect(patch,name)}>
+        <img src={armorArt} alt="" loading="lazy"/><span>NEW · ORIGINAL ARMOR</span></button>}
       {portrait&&<button type="button" className="vault-portrait" aria-label={'Inspect field uniform of '+name} onClick={()=>inspect({...patch,outfitId:'field_operator'},name+' · Field uniform')} style={{backgroundImage:'url('+portrait.url+')',backgroundPosition:portrait.position}}>
         <span className="vault-portrait-label">FIELD UNIFORM</span>{isEquipped&&<span className="vault-portrait-badge"><Check size={13}/> Equipped</span>}
       </button>}
@@ -108,12 +99,17 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
       <button type="button" className="vault-preview-btn" aria-label={'Preview '+name} aria-pressed={activePreview} onClick={()=>inspect(patch,name)}><Eye size={15}/> <span>Preview</span></button>
     </article>;
   };
-  return <div className="vault-shell" role="dialog" aria-modal="true" aria-label="Vault and character collection">
+  return <div className={'vault-shell'+(focusStage?' is-showcase-focused':'')} role="dialog" aria-modal="true" aria-label="Vault and character collection">
     <section className="vault-stage" aria-label="Interactive 3D collection preview">
       <div ref={mount} className="vault-render"/>
       <div className="vault-stage-top">
         <span className="vault-live"><i/> {preview?'PREVIEW ONLY':'LIVE LOADOUT'}</span>
-        <span className="vault-view-hint">3D SHOWCASE</span>
+        <div className="vault-stage-tools">
+          <span className="vault-view-hint">3D SHOWCASE</span>
+          <button type="button" ref={focusToggle} className="vault-expand" aria-label={focusStage?'Exit full-screen showcase':'Expand 3D showcase'} aria-pressed={focusStage} onClick={()=>setFocusStage(v=>!v)}>
+            {focusStage?<Minimize2 size={16}/>:<Maximize2 size={16}/>}<span>{focusStage?'Exit':'Expand'}</span>
+          </button>
+        </div>
       </div>
       <div className="vault-stage-bottom">
         <div className="vault-stage-name">
