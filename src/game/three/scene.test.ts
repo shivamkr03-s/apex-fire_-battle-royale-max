@@ -158,6 +158,13 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
         assert.equal(campus.userData.wingCount,4);
         for(let i=0;i<4;i++)assert.equal(world.obstacles.filter(o=>o.id===name+i&&o.maxY===7&&o.maxX-o.minX===14&&o.maxZ-o.minZ===11).length,1);
       }
+      const farm=world.group.getObjectByName('Green Valley Farms cultivated field');
+      assert.ok(farm);assert.ok(farm.getObjectByName('farm-folded-crop-rosettes'));assert.equal(farm.userData.cropPatchCount,44);
+      assert.equal(world.obstacles.filter(o=>o.id==='Green Valley Farms').length,0);
+      const orchard=world.group.getObjectByName('Mango Orchard fruit orchard');
+      assert.ok(orchard);assert.ok(orchard.getObjectByName('orchard-bark-trunks'));assert.ok(orchard.getObjectByName('orchard-leaf-clusters'));
+      assert.ok(orchard.getObjectByName('orchard-mango-fruit'));assert.equal(orchard.userData.orchardTreeCount,44);
+      assert.equal(world.obstacles.filter(o=>o.id==='Mango Orchard').length,44);
       const fort=world.group.getObjectByName('Royal Fort architecture');
       assert.ok(fort?.getObjectByName('royal-fort-masonry'));
       assert.ok(fort?.getObjectByName('royal-fort-paving'));

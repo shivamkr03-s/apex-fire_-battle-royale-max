@@ -294,3 +294,16 @@ canvas{touch-action:none;}
 .graphics-diagnostics-detail p{font-size:11px;line-height:1.4;margin:0}.graphics-adapter{display:flex;gap:6px;align-items:flex-start;border-top:1px solid #8cc9d13e;padding-top:8px}.graphics-adapter small,.graphics-adapter strong{display:block;overflow-wrap:anywhere}.graphics-adapter small{font-size:9px;color:#a8d0dd}
 .graphics-diagnostics-detail>small{font-size:9px}
 @media(max-width:600px){.graphics-diagnostics{width:min(35vw,170px);padding:3px 4px}.graphics-diagnostics header svg{display:none}.graphics-metrics strong{font-size:11px}.graphics-metrics small{font-size:7px}.graphics-diagnostics-detail{width:100%;padding:8px}}
+
+/* Touch-only calibration, sharing the same radial response function as the game. */
+.touch-calibration{display:grid;gap:10px;border:1px solid #84c9d36b;border-radius:6px;background:#0c2330;padding:11px;color:#cde9ec;min-width:0}
+.touch-calibration legend{display:flex;align-items:center;gap:5px;padding:0 5px;font-size:10px;font-weight:800;letter-spacing:.1em;color:#9bdae1}
+.touch-calibration p,.touch-calibration small{font-size:10px;color:#aecbd4;line-height:1.4;margin:0}
+.touch-calibration label{display:grid;gap:5px}.touch-calibration label>span{display:flex;justify-content:space-between;gap:6px;font-size:12px}.touch-calibration label>span strong{color:#ffc479;font-variant-numeric:tabular-nums}
+.touch-calibration input[type=range]{width:100%;accent-color:#ffc479;min-height:24px}
+.touch-calibration-label{font-size:12px;display:block;margin-bottom:5px}.touch-response-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.touch-response-options button{display:grid;gap:2px;padding:6px 4px;min-height:44px;border:1px solid #87c8d13b;border-radius:3px;text-transform:capitalize;background:#132d3b;color:#c5e9ed;cursor:pointer;font-size:11px}
+.touch-response-options button[aria-pressed=true]{background:#82d4dc;color:#13313b;border-color:#b1f2f4}.touch-response-options button[aria-pressed=true] small{color:#214e5b}
+.touch-calibration-demo{padding:9px;border:1px solid #8cd5d53b;background:#071923;border-radius:4px;display:grid;gap:6px}.touch-calibration-demo [role=meter]{height:6px;background:#274451;overflow:hidden;border-radius:2px}.touch-calibration-demo [role=meter]>div{height:100%;background:#81e6d6}.touch-calibration-demo strong{color:#bdf7eb}
+.touch-calibration .touch-invert{display:flex;align-items:center;gap:8px;font-size:12px;min-height:30px}
+.touch-calibration .touch-reset{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;min-height:38px;border:1px solid #8acecf6b;border-radius:4px;background:#173442;color:#bae9ed;font-size:11px;font-weight:700;cursor:pointer}

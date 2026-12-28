@@ -1,3 +1,4 @@
+import {photoTileCache} from '../rendering/photoTileCache';
 import {texturePlan,needsTerrainTextures,type TextureScope} from '../rendering/texturePlan';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -231,35 +232,26 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain:Texture
   for(const map of albedo)map.repeat.set(1,1);
   const neutral=(normal:boolean)=>makeCanvasTex(256,(ctx,s)=>{ctx.fillStyle=normal?'#8080ff':'#dedede';ctx.fillRect(0,0,s,s);},false,1,maxA);
   const photo=Object.fromEntries(keys.map((key,i)=>[key,{map:albedo[i],normalMap:neutral(true),roughnessMap:neutral(false)}])) as NonNullable<ProceduralTexturePack['photo']>;
-  const loadAtlas=(url:string,channel:'map'|'normalMap'|'roughnessMap',size:number)=>new Promise<void>(resolve=>{
-    const image=new Image();
-    image.onload=()=>{
-      if(!disposed){
-        const cell=image.naturalWidth/3;
-        const selected=texturePlan(terrain,channel);
-        keys.forEach((key,i)=>{
-          if(!selected.includes(key))return;
-          const tex=photo[key][channel],canvas=tex.image as HTMLCanvasElement;
-          canvas.width=canvas.height=size;
-          canvas.getContext('2d')!.drawImage(image,(i%3)*cell,Math.floor(i/3)*cell,cell,cell,0,0,size,size);
-          tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
-          tex.needsUpdate=true;
-        });
-      }
-      resolve();
-    };
-    image.onerror=()=>resolve();
-    image.src=url;
-  });
+  const cache=photoTileCache(document);
+  const loadAtlas=async(url:string,channel:'map'|'normalMap'|'roughnessMap',size:number)=>{
+    const selected=texturePlan(terrain,channel);
+    const specs=selected.map(key=>{const i=keys.indexOf(key);return {id:key,size,column:i%3,row:Math.floor(i/3)};});
+    const tiles=await cache.acquire(url,specs);
+    if(disposed)return;
+    selected.forEach((key,i)=>{
+      const canvas=tiles[i];if(!canvas)return;
+      const tex=photo[key][channel];
+      tex.image=canvas;tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;tex.needsUpdate=true;
+    });
+  };
   const foliage=makeCanvasTex(512,(ctx,size)=>{
     ctx.clearRect(0,0,size,size);ctx.fillStyle='#536a38';ctx.beginPath();ctx.ellipse(size/2,size/2,size*.43,size*.42,0,0,Math.PI*2);ctx.fill();
   },true,1,maxA);
   foliage.wrapS=foliage.wrapT=THREE.ClampToEdgeWrapping;
-  const loadFoliage=()=>new Promise<void>(resolve=>{
-    const image=new Image();
-    image.onload=()=>{if(!disposed){const canvas=foliage.image as HTMLCanvasElement;const ctx=canvas.getContext('2d')!;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);foliage.needsUpdate=true;}resolve();};
-    image.onerror=()=>resolve();image.src='/ph-foliage-cluster.png';
-  });
+  const loadFoliage=async()=>{
+    const [canvas]=await cache.acquire('/ph-foliage-cluster.png',[{id:'foliage',size:512}]);
+    if(!disposed&&canvas){foliage.image=canvas;foliage.needsUpdate=true;}
+  };
   const ready=terrain?Promise.all([
     ...(needsTerrainTextures(terrain)?[loadFoliage()]:[]),
     loadAtlas('/ph-diff.jpg','map',512),

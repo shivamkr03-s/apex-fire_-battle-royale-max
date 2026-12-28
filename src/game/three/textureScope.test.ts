@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import type {WebGLRenderer} from 'three';
+import {photoTileCache,PHOTO_TILE_BUDGET} from '../rendering/photoTileCache';
 import {createTexturePack} from './materials';
-test('actual texture pack issues three lobby atlas requests and four crops, versus all terrain channels and foliage',async()=>{
+test('actual lobby/world texture packs reuse immutable CPU tiles, not GPU textures or late mutations',async()=>{
  const oldDocument=globalThis.document,oldImage=globalThis.Image;const requests:string[]=[],draws:string[]=[];
  const no=()=>{};let waterWrites=0;
  const ctx={fillRect:no,clearRect:no,beginPath:no,moveTo:no,lineTo:no,stroke:no,ellipse:no,fill:no,createRadialGradient:()=>({addColorStop:no}),createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:()=>{waterWrites++},drawImage:(image:{url:string})=>draws.push(image.url)};
@@ -13,9 +14,31 @@ test('actual texture pack issues three lobby atlas requests and four crops, vers
    assert.deepEqual(requests,['/ph-diff.jpg','/ph-normal.jpg','/ph-rough.jpg']);
    assert.equal(draws.length,4);assert.equal(waterWrites,0);
    assert.equal(lobby.photo!.tarmac.map.image.width,512);assert.equal(lobby.photo!.sandstone.map.image.width,256);
-   lobby.dispose();requests.length=draws.length=0;
+   const tarmac=lobby.photo!.tarmac.map;const image=tarmac.image;lobby.dispose();requests.length=draws.length=0;
    const world=createTexturePack(renderer);await world.ready;
    assert.deepEqual(requests,['/ph-foliage-cluster.png','/ph-diff.jpg','/ph-normal.jpg','/ph-rough.jpg']);
-   assert.equal(draws.length,16);assert.equal(waterWrites,1);world.dispose();
+   assert.equal(draws.length,12);assert.equal(waterWrites,1);
+   assert.notEqual(world.photo!.tarmac.map,tarmac);assert.equal(world.photo!.tarmac.map.image,image);
+   assert.equal(photoTileCache(document).retainedTiles,16);
+   assert.equal(photoTileCache(document).retainedBytes,8912896);
+   assert.ok(photoTileCache(document).retainedBytes<=PHOTO_TILE_BUDGET);
+   world.dispose();requests.length=draws.length=0;
+   const repeat=createTexturePack(renderer);await repeat.ready;
+   assert.deepEqual(requests,[]);assert.deepEqual(draws,[]);assert.equal(repeat.photo!.tarmac.map.image,image);
+   repeat.dispose();
  }finally{Object.assign(globalThis,{document:oldDocument,Image:oldImage});}
+});
+
+test('disposed lobby texture pack cannot be changed by a late atlas image',async()=>{
+ const priorDoc=globalThis.document,priorImage=globalThis.Image;const pending: Array<{onload?:()=>void}>=[];
+ const no=()=>{};const ctx={fillRect:no,clearRect:no,beginPath:no,moveTo:no,lineTo:no,stroke:no,ellipse:no,fill:no,createRadialGradient:()=>({addColorStop:no}),drawImage:no};
+ class DelayedImage {naturalWidth=1536;naturalHeight=1024;onload?:()=>void;set src(_:string){pending.push(this);}}
+ Object.assign(globalThis,{document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})},Image:DelayedImage});
+ try{
+   const renderer={capabilities:{getMaxAnisotropy:()=>1}} as unknown as WebGLRenderer;
+   const lobby=createTexturePack(renderer,'lobby'),texture=lobby.photo!.tarmac.map,placeholder=texture.image;
+   lobby.dispose();assert.equal(pending.length,3);pending.forEach(i=>i.onload?.());await lobby.ready;
+   assert.equal(texture.image,placeholder);assert.equal(texture.image.width,256);
+   const next=createTexturePack(renderer,'lobby');await next.ready;assert.equal(pending.length,3);assert.equal(next.photo!.tarmac.map.image.width,512);next.dispose();
+ }finally{Object.assign(globalThis,{document:priorDoc,Image:priorImage});}
 });

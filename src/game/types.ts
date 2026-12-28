@@ -97,6 +97,10 @@ export interface SettingsState {
   graphicsPreset: GraphicsPreset;
   controlScheme: ControlScheme;
   sensitivity: number;
+  joystickDeadZone?:number;
+  joystickResponse?:'precision'|'linear'|'quick';
+  touchLookScale?:number;
+  invertTouchLookY?:boolean;
   sfxVolume: number;
   bgmVolume: number;
   difficulty?:number;

@@ -1,4 +1,4 @@
-import {TouchOwner,joystickVector,dragBounds,boundedDrag} from '../game/touchInput';
+import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag} from '../game/touchInput';
 import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
 import { keyLabel } from '../game/controls';
@@ -156,7 +156,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const handleJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if(layoutEditMode || !joyOriginRef.current || !joyOwner.current.owns(e.pointerId))return;
     const o=joyOriginRef.current;
-    const v=joystickVector(e.clientX-o.x,e.clientY-o.y,o.radius);
+    const v=calibratedJoystick(e.clientX-o.x,e.clientY-o.y,o.radius,settings);
     setJoyOffset({x:v.visualX/o.scale,y:v.visualY/o.scale});engineRef.current?.setTouchMove(v.x,v.y);
   };
 
@@ -233,7 +233,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             const dx = e.clientX - lookOriginRef.current.x;
             const dy = e.clientY - lookOriginRef.current.y;
             lookOriginRef.current = { x: e.clientX, y: e.clientY };
-            engineRef.current?.setTouchLook(dx, dy);
+            const adjusted=calibratedTouchLook(dx,dy,settings);
+            engineRef.current?.setTouchLook(adjusted.dx,adjusted.dy);
           }}
           onPointerUp={handleLookEnd}
         />

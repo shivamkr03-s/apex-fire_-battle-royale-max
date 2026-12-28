@@ -1,5 +1,5 @@
 import {setupOutdoorEnvironment,createOutdoorLights} from '../three/outdoorLighting';
-import {TouchOwner,joystickVector} from '../touchInput';
+import {TouchOwner,calibratedJoystick,calibratedTouchLook} from '../touchInput';
 import {detachFieldOperator} from '../three/fieldOperator';
 import * as T from 'three';
 import {buildCombatWorld} from '../three/worldBuilder';
@@ -89,8 +89,8 @@ export function startArena(el:HTMLElement, initial:Snapshot, id:string, settings
     const f=fingers.get(e.pointerId);
     if(f){
       if(f.move){
-        const v=joystickVector(f.x-e.clientX,f.y-e.clientY,Math.max(32,Math.min(55,canvas.clientWidth*.07)));control.forward=v.y;control.side=v.x;
-      }else{look((e.clientX-f.x)*2,(e.clientY-f.y)*2);f.x=e.clientX;f.y=e.clientY;}
+        const v=calibratedJoystick(f.x-e.clientX,f.y-e.clientY,Math.max(32,Math.min(55,canvas.clientWidth*.07)),settings);control.forward=v.y;control.side=v.x;
+      }else{const adjusted=calibratedTouchLook((e.clientX-f.x)*2,(e.clientY-f.y)*2,settings);look(adjusted.dx,adjusted.dy);f.x=e.clientX;f.y=e.clientY;}
     } else if(e.pointerType==='mouse' && (document.pointerLockElement===canvas || control.fire || control.aim))look(e.movementX,e.movementY);
   },opts);
   window.addEventListener('resize',()=>{

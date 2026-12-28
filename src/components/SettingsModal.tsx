@@ -3,6 +3,7 @@ import { actions, keyLabel, rebind } from '../game/controls';
 import { Sliders, Volume2, X } from 'lucide-react';
 import type { ControlScheme, GraphicsPreset } from '../game/catalog';
 import type { SettingsState } from '../game/types';
+import {TouchCalibration} from './TouchCalibration';
 
 interface SettingsModalProps {
   settings: SettingsState;
@@ -87,6 +88,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
             ))}
           </div>
         </div>
+
+        <TouchCalibration settings={settings} onChange={onChange}/>
 
         {/* Sliders */}
         <div className="flex flex-col gap-3">
