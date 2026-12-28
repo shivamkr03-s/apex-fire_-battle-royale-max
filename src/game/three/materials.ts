@@ -1,3 +1,4 @@
+import {texturePlan,needsTerrainTextures,type TextureScope} from '../rendering/texturePlan';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { GraphicsPreset } from '../catalog';
@@ -145,7 +146,7 @@ function makeCanvasTex(
   return tex;
 }
 
-export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true): ProceduralTexturePack {
+export function createTexturePack(renderer: THREE.WebGLRenderer, terrain:TextureScope = true): ProceduralTexturePack {
   const maxA = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 1);
 
   const sandstone = makeCanvasTex(256, (ctx, s) => {
@@ -235,7 +236,9 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
     image.onload=()=>{
       if(!disposed){
         const cell=image.naturalWidth/3;
+        const selected=texturePlan(terrain,channel);
         keys.forEach((key,i)=>{
+          if(!selected.includes(key))return;
           const tex=photo[key][channel],canvas=tex.image as HTMLCanvasElement;
           canvas.width=canvas.height=size;
           canvas.getContext('2d')!.drawImage(image,(i%3)*cell,Math.floor(i/3)*cell,cell,cell,0,0,size,size);
@@ -258,7 +261,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
     image.onerror=()=>resolve();image.src='/ph-foliage-cluster.png';
   });
   const ready=terrain?Promise.all([
-    loadFoliage(),
+    ...(needsTerrainTextures(terrain)?[loadFoliage()]:[]),
     loadAtlas('/ph-diff.jpg','map',512),
     loadAtlas('/ph-normal.jpg','normalMap',256),
     loadAtlas('/ph-rough.jpg','roughnessMap',256),
@@ -266,7 +269,7 @@ export function createTexturePack(renderer: THREE.WebGLRenderer, terrain = true)
 
   // Tileable capillary waves for grazing reflections on the ocean.
   const water = makeCanvasTex(256, (ctx, s) => {
-    if (!terrain) return;
+    if (!needsTerrainTextures(terrain)) return;
     const pixels = ctx.createImageData(s, s);
     for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
       const u = i / s * Math.PI * 2, v = j / s * Math.PI * 2;

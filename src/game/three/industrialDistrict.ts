@@ -18,7 +18,7 @@ export function createIndustrialSteel(){
   const loader=new THREE.TextureLoader(),owned:THREE.Texture[]=[];
   let disposed=false;
   mat.addEventListener('dispose',()=>{disposed=true;owned.forEach(t=>t.dispose());owned.length=0;});
-  void Promise.allSettled(['diff','normal','rough'].map(s=>loader.loadAsync('/industrial-steel-'+s+'.jpg').then(t=>{
+  void Promise.allSettled(['/industrial-steel-diff.jpg','/industrial-steel-normal.jpg','/industrial-steel-rough.jpg'].map(url=>loader.loadAsync(url).then(t=>{
     if(disposed){t.dispose();return null;}owned.push(t);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
   }))).then(results=>{
     if(disposed)return;

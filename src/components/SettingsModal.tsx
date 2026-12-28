@@ -147,7 +147,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
           </div>
           <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input type="checkbox" checked={settings.telemetry??false} onChange={e=>onChange({...settings,telemetry:e.target.checked})}/>
-            Show FPS and render statistics during local matches
+            Show measured render cadence and device diagnostics during local matches (details in pause menu)
           </label>
           <details className="text-xs bg-slate-900 p-3">
             <summary className="cursor-pointer font-bold">LOCAL MATCH KEYBOARD CONTROLS</summary>

@@ -22,6 +22,7 @@ import type { HudControlKey, HudLayoutConfig, MatchRecord, PlayerProfileState, S
 import {MatchResults} from './MatchResults';
 import {PreparationClock,RoundScore,RoundIntermission} from './RoundPresentation';
 import {PracticeGuide,ControlsHelp} from './PracticeGuide';
+import {GraphicsDiagnostics} from './GraphicsDiagnostics';
 import {observedPractice} from '../game/trainingPractice';
 import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
 
@@ -414,7 +415,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <div className="mt-1 h-[3px] overflow-hidden bg-slate-700 rounded"><div className="h-full bg-cyan-300 transition-[width] duration-100" style={{width:Math.max(0,Math.min(100,hud.phase==='plane'?hud.planeProgress*100:100*hud.altitude/Math.max(1,hud.planePath?.altitude??68)))+'%'}}/></div>
           </div>}
           {hud.mode==='training'&&hud.phase==='active'&&<div className={mapOpen||backpackOpen||layoutEditMode||isPaused?'hidden':''}><PracticeGuide data={observedPractice(hud.trainingPractice,practiceMapOpened,practiceBagOpened)} touch={showTouchControls} bindings={settings.bindings}/></div>}
-          {settings.telemetry && <output className="performance-data">{hud.telemetry}</output>}
+          {settings.telemetry && !isPaused && <GraphicsDiagnostics sample={hud.diagnostics}/>}
           {hud.bannerText && hud.phase!=='round_end' && !backpackOpen && !layoutEditMode && (
             <div className="mt-1 px-3 sm:px-5 py-1 sm:py-1.5 bg-amber-500 text-slate-950 font-display font-bold text-[11px] sm:text-sm tracking-wider sm:tracking-widest uppercase border border-amber-200 shadow-lg text-center max-w-[230px] sm:max-w-none">
               {hud.bannerText}
@@ -1024,6 +1025,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           <div className="w-full max-w-sm max-h-[95dvh] overflow-y-auto bg-slate-900 border border-amber-500/60 p-6 flex flex-col gap-3 text-center">
             <div className="font-display font-bold text-2xl text-amber-400 tracking-wider">MATCH PAUSED</div>
             <ControlsHelp touch={showTouchControls} bindings={settings.bindings}/>
+            {settings.telemetry&&<GraphicsDiagnostics sample={hud.diagnostics} detail paused/>}
             {!showTouchControls&&<p className="text-xs text-slate-300">
               {label('Space')} Jump · {label('KeyR')} Reload · {label('Tab')} Bag · {label('KeyM')} Map · {label('Digit4')} Heal · {label('KeyQ')} Cover · {label('KeyE')} Skill · {label('KeyF')} Interact · {label('KeyX')} Shoulder
             </p>}

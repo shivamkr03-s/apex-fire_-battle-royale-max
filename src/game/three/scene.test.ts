@@ -151,6 +151,13 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
         assert.ok(tower.getObjectByName('civic-opaque-crown-glazing'));
         assert.equal(world.obstacles.filter(o=>o.id===name).length,8);
       }
+      for(const name of ['Abandoned Hospital','University Campus']){
+        const campus=world.group.getObjectByName(name+' civic campus');
+        assert.ok(campus);assert.ok(campus.getObjectByName('campus-masonry-shell'));
+        assert.ok(campus.getObjectByName('campus-architectural-relief'));assert.ok(campus.getObjectByName('campus-closed-glazing'));
+        assert.equal(campus.userData.wingCount,4);
+        for(let i=0;i<4;i++)assert.equal(world.obstacles.filter(o=>o.id===name+i&&o.maxY===7&&o.maxX-o.minX===14&&o.maxZ-o.minZ===11).length,1);
+      }
       const fort=world.group.getObjectByName('Royal Fort architecture');
       assert.ok(fort?.getObjectByName('royal-fort-masonry'));
       assert.ok(fort?.getObjectByName('royal-fort-paving'));

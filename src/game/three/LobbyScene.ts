@@ -102,7 +102,7 @@ export class LobbyScene {
     this.frameBackdrop();
 
     this.envTex = setupStudioEnvironment(renderer, this.scene);
-    this.tex = createTexturePack(renderer, true);
+    this.tex = createTexturePack(renderer, 'lobby');
 
     // Golden sunset desert lighting
     const hemi = new THREE.HemisphereLight(0xafdcfa, 0x526473, .86);

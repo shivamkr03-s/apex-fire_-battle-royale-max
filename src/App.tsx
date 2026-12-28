@@ -3,7 +3,7 @@ import {refreshProgressIfChanged} from './game/missionBoard';
 import {DEFAULT_HUD_LAYOUT,SETTINGS_STORAGE_KEY,loadSavedSettings,sanitizeSettings} from './game/settings';
 import { NetworkPanel } from './components/NetworkPanel';
 import { loadOperator } from './game/three/operator';
-import {preloadFieldOperator,fieldVariantFor} from './game/three/fieldOperator';
+import {shouldWarmMatchAsset,awaitMatchAsset} from './game/rendering/matchWarmup';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   EMOTES,
@@ -81,6 +81,7 @@ export default function App() {
   const lobbySceneRef = useRef<LobbyScene | null>(null);
   const combatMountRef = useRef<HTMLDivElement | null>(null);
   const combatEngineRef = useRef<CombatEngine | null>(null);
+  const matchAssetRef=useRef<Promise<unknown>|undefined>(undefined);
 
   // Apply saved audio sliders even when an embedded/mobile session auto-starts.
   // The engine waits for a real pointer or keyboard gesture to unlock audio.
@@ -104,10 +105,22 @@ export default function App() {
     if(legacy)fetch('/api/profile').then(r=>r.json()).then(d=>{
       if(d?.profile?.uid && !localStorage.getItem('apex_fire_offline_v2')) setProfile(persist(d.profile));
     }).catch(()=>{});
-    if(profile.equippedCharacterId==='phantom'&&profile.equippedOutfitId==='golden_oni')void loadOperator('phantom','golden_oni',false);
-    const variant=fieldVariantFor(profile.equippedCharacterId,profile.equippedOutfitId);
-    if(variant)void preloadFieldOperator(variant);
   },[]);
+  // A visible lobby can prewarm the distinct combat model of the selected
+  // hero. Do not spend mobile bandwidth on a title-only visit, or on a
+  // speculative download when the browser reports data-saving mode.
+  const warmMatchHero=(readyToPlay=false)=>{
+    const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
+    if(shouldWarmMatchAsset({screen,hero:profile.equippedCharacterId,outfit:profile.equippedOutfitId,preset:settings.graphicsPreset,readyToPlay,saveData:connection?.saveData,visible:document.visibilityState==='visible'}))
+      return loadOperator(profile.equippedCharacterId,profile.equippedOutfitId,false);
+  };
+  useEffect(()=>{
+    if(screen!=='lobby')return;
+    const visible=()=>warmMatchHero();
+    const timer=window.setTimeout(visible,350);
+    document.addEventListener('visibilitychange',visible);
+    return ()=>{window.clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+  },[screen,profile.equippedCharacterId,profile.equippedOutfitId,settings.graphicsPreset]);
   const updateProfile=(change:(prev:PlayerProfileState)=>PlayerProfileState)=>setProfile(prev=>persist(change(prev)));
   // Refresh actual daily rollover/expiry in an idle lobby without rewriting storage every tick.
   useEffect(()=>{
@@ -212,9 +225,12 @@ export default function App() {
   // The effect callback alone marks preparation; the first HUD snapshot ends the loading screen.
   useEffect(()=>{
     if(!inMatch)return;
-    let nextFrame=0;
-    const firstFrame=requestAnimationFrame(()=>{nextFrame=requestAnimationFrame(()=>setPreparedMatch(matchNonce));});
-    return ()=>{cancelAnimationFrame(firstFrame);if(nextFrame)cancelAnimationFrame(nextFrame);};
+    let nextFrame=0,cancelled=false;
+    const firstFrame=requestAnimationFrame(()=>{nextFrame=requestAnimationFrame(()=>{
+      const job=matchAssetRef.current;
+      void awaitMatchAsset(job).then(()=>{if(!cancelled)setPreparedMatch(matchNonce);});
+    });});
+    return ()=>{cancelled=true;cancelAnimationFrame(firstFrame);if(nextFrame)cancelAnimationFrame(nextFrame);};
   },[inMatch,matchNonce]);
   useEffect(() => {
     if (!inMatch || preparedMatch!==matchNonce) return;
@@ -281,6 +297,7 @@ export default function App() {
   };
 
   const handleStartMatch = () => {
+    matchAssetRef.current=warmMatchHero(true);
     soundEngine.playUiClick();
     setActiveModal(null);
     setCombatHud(null);

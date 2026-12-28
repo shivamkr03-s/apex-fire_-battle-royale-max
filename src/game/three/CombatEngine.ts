@@ -1,3 +1,4 @@
+import {FrameDiagnosticsWindow,softwareRendererHint,legacyTelemetry,type RenderDiagnostics} from '../rendering/frameDiagnostics';
 import {setupOutdoorEnvironment,createOutdoorLights,updateOutdoorWeather,SUN_OFFSET,type OutdoorEnvironment} from './outdoorLighting';
 import {emptyPractice,type TrainingPracticeData} from '../trainingPractice';
 import {updateGrassDetail} from './grassVisual';
@@ -212,6 +213,8 @@ export interface CombatHudSnapshot {
   reloadProgress: number;
   damageBearing?: number;
   telemetry: string;
+  /** Measured render intervals; absent before enough actual rendered frames. */
+  diagnostics?: RenderDiagnostics;
   nearbyReviveName: string | null;
   skillName: string;
   skillCooldown: number;
@@ -305,6 +308,8 @@ export class CombatEngine {
   private lastSample = performance.now();
   private sampleFrames = 0;
   private telemetry = '';
+  private diagnosticsWindow=new FrameDiagnosticsWindow();
+  private lastDiagnosticsAt=0;private diagnostics?:RenderDiagnostics;
   private maxRatio = 1;
   private qualityState = initialQualityState();
   private aerialVisuals=false;
@@ -1890,6 +1895,7 @@ export class CombatEngine {
   private resetFrameClock(){
     this.lastTime=this.lastSample=performance.now();this.sampleFrames=0;this.accumulator=0;
     this.framePacer.reset();this.qualityState=initialQualityState();
+    this.diagnosticsWindow.reset();this.lastDiagnosticsAt=0;this.telemetry='';this.diagnostics=undefined;
   }
   private cancelFrame(){
     this.frameEpoch++;
@@ -1914,10 +1920,6 @@ export class CombatEngine {
     this.sampleFrames++;
     if(now-this.lastSample>=1000){
       const ms=(now-this.lastSample)/this.sampleFrames;
-      const {render,memory}=this.renderer.info;
-      const heap=(performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize;
-      this.telemetry=[Math.round(1000/ms)+' FPS',ms.toFixed(1)+' ms',render.calls+' draws',render.triangles+' tris',
-        this.combatants.filter(c=>c.alive).length+' actors',memory.textures+' textures',heap?Math.round(heap/1048576)+' MB':''].join('  ');
       const result=adaptRenderQuality(this.qualityState,this.renderer.getPixelRatio(),this.aerialVisuals?this.flightRatio():this.maxRatio,ms,this.config.frameLimit||60,!this.config.resolutionScale && this.config.graphicsPreset!=='ultra' && !this.paused && !this.overlay);
       this.qualityState=result.state;
       if(result.changed) this.renderer.setPixelRatio(result.ratio);
@@ -1959,6 +1961,8 @@ export class CombatEngine {
     }
 
     this.renderer.render(this.scene, this.camera);
+    // Record only actual submitted-render intervals after the render call, not simulated frames or skipped/capped ticks.
+    this.recordRenderDiagnostics(performance.now());
 
     this.hudEmitAccum += dt;
     if (this.hudEmitAccum >= 0.09) {
@@ -1970,6 +1974,24 @@ export class CombatEngine {
       const epoch=this.frameEpoch;this.timerKind='timeout';this.timerHandle=afterDraw(this.renderer,()=>{if(epoch===this.frameEpoch)this.loop();});
     }else this.scheduleFrame();
   };
+
+  private recordRenderDiagnostics(now:number){
+    this.diagnosticsWindow.record(now);
+    if(now-this.lastDiagnosticsAt<1000)return;
+    this.lastDiagnosticsAt=now;
+    const frames=this.diagnosticsWindow.sample(this.config.frameLimit??0);
+    if(!frames)return;
+    const {render,memory}=this.renderer.info,canvas=this.renderer.domElement;
+    const heap=(performance as Performance&{memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize;
+    const adapter=canvas.dataset.gpuAdapter??'WebGL adapter name unavailable';
+    const preset=this.config.graphicsPreset;
+    this.diagnostics={frames,adapter,softwareHint:softwareRendererHint(adapter),preset,frameLimit:this.config.frameLimit??0,
+      pixelRatio:this.renderer.getPixelRatio(),bufferWidth:canvas.width,bufferHeight:canvas.height,drawCalls:render.calls,triangles:render.triangles,
+      textures:memory.textures,actors:this.combatants.filter(c=>c.alive).length,
+      ...(typeof heap==='number'&&Number.isFinite(heap)?{jsHeapMb:Math.round(heap/1048576)}:{}),
+      automaticResolution:!this.config.resolutionScale&&preset!=='ultra'};
+    this.telemetry=legacyTelemetry(this.diagnostics);
+  }
 
   public advanceSimulation(frames: number) {
     if(this.renderer)throw  new Error('Use the frame loop for live games');
@@ -2775,7 +2797,7 @@ export class CombatEngine {
       door:door ? (door.opened?'Close door':'Open door') : undefined,
       reloadProgress: p.reloadTimer>0?1-p.reloadTimer/p.slots[p.activeSlot].reloadTime:0,
       damageBearing: this.lastHit && this.lastHit.until>this.stepTime ? p.yaw-this.lastHit.angle : undefined,
-      telemetry:this.telemetry,
+      telemetry:this.telemetry,diagnostics:this.diagnostics,
       fuel:Math.ceil(activeVeh?.fuel??100),
       nearbyVehicle: Boolean(nearVeh),
       nearbyReviveName: nearRev ? nearRev.name : null,

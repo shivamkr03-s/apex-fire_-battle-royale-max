@@ -14,6 +14,7 @@ import {addIndustrialDistrict,createIndustrialSteel} from './industrialDistrict'
 import {addCivicTowerDistrict} from './civicTowerDistrict';
 import {addSolarDistrict} from './solarDistrict';
 import {addAirstripDistrict} from './airstripDistrict';
+import {addCampusDistrict} from './campusDistrict';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -177,7 +178,9 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
         addCityDistrict(group,obstacles,name,cx,cz,tint,concreteMaterial,roadMaterial);
       }else if((sun&&[4,20].includes(i))||(!sun&&i===5)){
         addIndustrialDistrict(group,obstacles,name,cx,cz,industrialSteel??=createIndustrialSteel(),concreteMaterial);
-      }else if ((sun?[13,21,24]:[13]).includes(i)) {
+      }else if(sun&&[13,21].includes(i)){
+        addCampusDistrict(group,obstacles,name,cx,cz,concreteMaterial);
+      }else if ((sun?[24]:[13]).includes(i)) {
         for(let k=0;k<4;k++) {
           const h=i===0?13+k*3:7;
           const x=cx-36+k*22,z=cz+44;
