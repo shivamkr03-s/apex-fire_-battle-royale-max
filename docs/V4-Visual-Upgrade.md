@@ -104,3 +104,13 @@ Seventh-pass final integrated regression: 266/266 automated checks and TypeScrip
 ## Eighth pass — original map surface realism
 
 [Road surface art](V4-Road-Surface-Art.md) adds weathered asphalt, dusty shoulders, subtle tire-wear and repaired seams, faded pedestrian bars, damp concrete variation and flush kerb caps across the existing three island roads and central pavement. Two batch meshes per road/pavement are retained; no new texture downloads or gameplay footprint/collision changes. 266/266 integrated tests and TypeScript lint passed. The native GPU appearance and performance remain separate from the CPU/world geometry validation.
+
+## Ninth pass — coastal architecture and HUD panel customization
+
+New original coastal tower exterior on each of the three existing island maps: a weathered photo-PBR masonry finish, visible structural bands, service window relief, opaque tinted glazing, metallic frames and roof-level louvers. Three bounded instanced batches complement the original tower shell. The same solid obstacle remains, no new collision or walkable geometry, no external texture or new license. The generic facade is suppressed only for the updated tower. Actual generated world regressions check the exact prior tower bounds, batch counts, finite transforms and reused PBR maps. Native GPU appearance still needs device inspection.
+
+The existing HUD's actual weapon-slot and ammo panel and health/EP/armor panel are now independently movable, scalable and adjustable in opacity, with position fitting on portrait screens; this makes 15 editable controls and a strict v4 transfer format. Complete v3, v2 and v1 transfers migrate with the original values and only missing newer groups defaulted. Original weapon selection and health data remain unchanged, and health remains pointer-pass-through during play. The earlier stage-eight live laptop check at 844×390 confirmed the 4× and Pause centers now receive their own clicks, actual 4× camera lens, Run toggle and reset on pause, pause touch calibration, and the then-13-control editor; Run position changed +4px and was restored to 0px. The previous audio mute/viewport/profile settings were restored. Screenshot capture was unavailable; no actual shader/audio or map visual equivalence is claimed.
+
+Ninth-pass integrated regression: 268/268 tests and TypeScript lint passed.
+
+For internal visual QA, actual tower instance transforms/colors were exported and CPU-rendered at 470×620 using neutral lights and simplified authored material colors; window bands, framing, louvers and concrete relief were visibly present. This is a geometry-only art inspection, not the game framebuffer or its full photo-PBR appearance.

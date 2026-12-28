@@ -4,6 +4,7 @@ import {applyTerrainSurface} from './terrainSurface';
 import {createCoastalWater} from './coastalWater';
 import {createShoreProfile,createShoreBeach} from './shorelineArt';
 import {centralPavement} from './centralPavement';
+import {buildCoastalTowerArt} from './coastalTowerArt';
 import {buildArchitecturalContact} from './architecturalContact';
 import {buildIslandRoadNetwork,islandRoadSegments} from './roadNetwork';
 import {attachLandmarkVisual} from './landmarkVisual';
@@ -317,7 +318,13 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   // 1. Central Military Compound, Watchtower & Vaultable Perimeter Walls
   addBoxObstacle(group, obstacles, 'mil_hq', -16, 0, -16, 13, 6.2, 11, stoneMat, true);
   addBoxObstacle(group, obstacles, 'mil_hangar', 18, 0, -18, 15, 5.8, 12, metalBlueMat, true);
-  addBoxObstacle(group, obstacles, 'mil_tower', 0, 0, -34, 5, 11.5, 5, ochreMat, true);
+  // Existing solid tower footprint retained; render-only photo-PBR exterior.
+  const towerConcrete=tex.photo?.concrete;
+  const towerMat=new THREE.MeshStandardMaterial({map:towerConcrete?.map??tex.cobble,normalMap:towerConcrete?.normalMap??null,roughnessMap:towerConcrete?.roughnessMap??null,color:0x8a9591,roughness:towerConcrete?1:.84});
+  towerMat.normalScale.set(.48,.48);
+  const tower=addBoxObstacle(group, obstacles, 'mil_tower', 0, 0, -34, 5, 11.5, 5, towerMat, true);
+  tower.userData.coastalSignalArt=true;
+  group.add(buildCoastalTowerArt(obstacles[obstacles.length-1],tex));
   addBoxObstacle(group, obstacles, 'mil_low_1', -4, 0, -10, 5.5, 1.25, 0.75, stoneMat, true);
   addBoxObstacle(group, obstacles, 'mil_low_2', 6, 0, -10, 5.5, 1.25, 0.75, stoneMat, true);
 

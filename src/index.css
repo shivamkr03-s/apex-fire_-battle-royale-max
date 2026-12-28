@@ -407,3 +407,9 @@ canvas{touch-action:none;}
 .hud-run[aria-pressed=true]{background:#61470fce;box-shadow:0 0 0 2px #ffcf8270}
 @media(max-width:600px) and (min-height:500px){.touch-hud .hud-run{bottom:228px;left:10px}}
 @media(max-height:540px) and (orientation:landscape){.touch-hud .hud-run{bottom:155px;left:12px}}
+
+/* Wide customizable panels fit portrait even at maximum saved size; the
+ * preference remains intact and returns on wider screens. */
+@media(max-width:600px) and (min-height:500px){
+ .touch-hud .hud-slots,.touch-hud .hud-health{max-width:calc((100vw - 16px)/var(--hud-panel-scale,1));justify-self:center}
+}

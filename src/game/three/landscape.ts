@@ -186,7 +186,7 @@ export function dressMap(group: THREE.Group, obstacles: ObstacleBox[], map: MapI
   const shadows=new THREE.InstancedMesh(shadowGeo,shadowMat,obstacles.length);
   const tShadow=new THREE.Object3D();tShadow.rotation.x=-Math.PI/2;
   obstacles.forEach((o,i)=>{
-    if(o.mesh&&landmarkAsset(o.id)){const detail=new Details(),decor=new THREE.Group();facade(detail,o);detail.build(decor);group.add(decor);o.mesh.userData.landmarkFallback=decor;}else facade(b,o);
+    if(o.mesh&&landmarkAsset(o.id)){const detail=new Details(),decor=new THREE.Group();facade(detail,o);detail.build(decor);group.add(decor);o.mesh.userData.landmarkFallback=decor;}else if(!o.mesh?.userData.coastalSignalArt)facade(b,o);
     tShadow.position.set((o.maxX+o.minX)/2,.013,(o.maxZ+o.minZ)/2);
     tShadow.scale.set((o.maxX-o.minX)*1.6+1.7,(o.maxZ-o.minZ)*1.6+1.7,1);
     tShadow.updateMatrix();shadows.setMatrixAt(i,tShadow.matrix);

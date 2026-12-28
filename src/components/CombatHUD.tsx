@@ -242,8 +242,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     return {
       opacity: hudControlOpacity(saved,settings.opacity),
       touchAction: "none",
+      ...((key==='slots'||key==='vitals')?{'--hud-panel-scale':cfg.scale}:{}),
       transform: `translate(${cfg.dx}px, ${cfg.dy}px) scale(${cfg.scale})`,
-    };
+    } as React.CSSProperties;
   };
 
   const patchControl=(key:HudControlKey,patch:Partial<HudControlPos>)=>{
@@ -784,7 +785,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               <textarea aria-label="HUD layout transfer JSON" className="h-14 w-full bg-slate-900 border border-slate-600 p-1 font-mono text-[10px] text-white" maxLength={12000} value={hudTransfer} onChange={e=>setHudTransfer(e.target.value)} placeholder="Paste exported Apex HUD JSON"/>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={()=>{setHudTransfer(exportHudLayout(displayedLayout));setHudTransferMessage('Copy the JSON above to back up this layout');}} className="border border-slate-500 px-2 py-1">EXPORT SHOWN</button>
-                <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (complete v1, v2 or v3 required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
+                <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (complete v1, v2, v3 or v4 required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
               </div>
             </div>
           </details>
@@ -943,7 +944,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
 
         {/* Bottom-Center HP / EP / Armor Bars */}
-        <div className="hud-health order-1 basis-full sm:basis-auto sm:order-2 max-w-[270px] mx-auto w-full bg-slate-950/92 border border-slate-700 px-2 py-1 sm:py-1.5">
+        <div {...utilityLayout('vitals')} role="group" aria-label="Health and armor indicator" className={"hud-health order-1 basis-full sm:basis-auto sm:order-2 max-w-[270px] mx-auto w-full bg-slate-950/92 border border-slate-700 px-2 py-1 sm:py-1.5"+(layoutEditMode?" pointer-events-auto":" pointer-events-none")}>
           <div className="flex justify-between gap-2 text-[10px] sm:text-[11px] font-mono mb-1 tabular-nums whitespace-nowrap">
             <span className="text-amber-300">EP {hud.ep}</span>
             <span className="text-cyan-300">ARM {hud.armor}</span>
@@ -961,7 +962,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         </div>
 
         {/* Bottom-Right Weapon Slots & Ammo */}
-        <div className="hud-slots order-3 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
+        <div {...utilityLayout('slots')} role="group" aria-label="Weapon slots and ammo" className="hud-slots order-3 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
           {hud.slots.map((s, idx) => {
             const active = hud.activeSlot === idx;
             return (
