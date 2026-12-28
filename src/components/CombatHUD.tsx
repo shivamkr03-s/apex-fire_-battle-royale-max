@@ -12,6 +12,7 @@ import {
   Crosshair,
   Heart,
   Move,
+  Footprints,
   Pause,
   PlusSquare,
   Shield,
@@ -101,6 +102,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   },[engineRef,layoutEditMode]);
   useEffect(()=>{if(isPaused)setLayoutEditMode(false);},[isPaused]);
 
+  const [runEnabled,setRunEnabled]=useState(false);
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
   const [joyAnchor,setJoyAnchor]=useState({x:0,y:0});
   const movementStick=useRef(new MovementStick());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const fireDrag=useRef(new PointerDrag());const dragOwner=useRef(new TouchOwner());
@@ -109,7 +111,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const [displayOffsets,setDisplayOffsets]=useState<Partial<Record<HudControlKey,{dx:number;dy:number}>>>({});
   const [dragPreview,setDragPreview]=useState<{key:HudControlKey;dx:number;dy:number}|null>(null);
   const dragControlRef = useRef<{ key: HudControlKey; startX: number; startY: number; origDx: number; origDy: number; bounds:ReturnType<typeof dragBounds>; dx:number;dy:number } | null>(null);
-  const resetInputs=()=>{movementStick.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();lookOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+  const resetInputs=()=>{movementStick.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();lookOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});setRunEnabled(false);engineRef.current?.setTouchRun(false);engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
   useEffect(()=>{resetInputs();},[hud.inVehicle,splitDriving]);
   const capture=(element:HTMLElement,id:number)=>{try{element.setPointerCapture(id);}catch{/* pointer may already be lost */}};
 
@@ -152,7 +154,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{
     const interrupted=()=>resetInputs();const visibility=()=>{if(document.hidden)interrupted();};
     window.addEventListener('blur',interrupted);document.addEventListener('visibilitychange',visibility);
-    return ()=>{window.removeEventListener('blur',interrupted);document.removeEventListener('visibilitychange',visibility);movementStick.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
+    return ()=>{window.removeEventListener('blur',interrupted);document.removeEventListener('visibilitychange',visibility);movementStick.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();engineRef.current?.setTouchRun(false);engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
   },[engineRef]);
   useEffect(()=>{if(hud.phase==='buy'||hud.phase==='match_end'||hud.phase==='round_end'||hud.hp<=0)resetInputs();},[hud.phase,hud.hp<=0]);
 
@@ -196,7 +198,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{
     // Do not leave movement stuck if the screen rotates or touch controls
     // are hidden while a finger is captured.
-    const clear=()=>{movementStick.current.reset();setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});engineRef.current?.setTouchMove(0,0);};
+    const clear=()=>{movementStick.current.reset();setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});setRunEnabled(false);engineRef.current?.setTouchRun(false);engineRef.current?.setTouchMove(0,0);};
     clear();window.addEventListener('resize',clear);window.addEventListener('orientationchange',clear);
     return ()=>{window.removeEventListener('resize',clear);window.removeEventListener('orientationchange',clear);};
   },[showTouchControls,settings.joystickMode,splitDriving,engineRef]);
@@ -291,7 +293,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       {/* Touch Camera Look Zone (Right half behind buttons) */}
       {showTouchControls && !layoutEditMode && !backpackOpen && !mapOpen && !isPaused && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting') && (
         <div
-          className="absolute inset-y-0 right-0 w-1/2 pointer-events-auto touch-none"
+          className="hud-look-zone absolute inset-y-0 right-0 w-1/2 pointer-events-auto touch-none" data-hud-input-layer="look"
           onLostPointerCapture={handleLookEnd}
           onPointerCancel={handleLookEnd}
           onPointerDown={(e) => {
@@ -313,7 +315,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       {hud.damageBearing!==undefined && <div className="threat-arc" style={{transform:'translate(-50%,-50%) rotate('+hud.damageBearing+'rad)'}}/>}
       {hud.isReloading && <div className="reload-track"><div style={{width:Math.min(100,100*hud.reloadProgress)+'%'}}/></div>}
       {/* TOP HUD BAR */}
-      <div className="flex items-start justify-between p-2 sm:p-3 gap-1.5 sm:gap-2">
+      <div className={"hud-topbar flex items-start justify-between p-2 sm:p-3 gap-1.5 sm:gap-2"+(mapOpen?" hud-topbar-map":"")} data-hud-input-layer="controls">
         {/* Top-Left Minimap, Safe Zone Timer & Teammates */}
         <div className="flex flex-col gap-1 shrink-0">
           <button type="button" {...(!mapOpen?utilityLayout('map'):{})} aria-label="Tactical map" aria-expanded={mapOpen} title={'Tactical map ['+label('KeyM')+']'}
@@ -589,7 +591,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
       {/* PLANE / FREEFALL JUMP & DEPLOY CHUTE BUTTON */}
       {(hud.phase === 'plane' || hud.phase === 'freefall') && !isPaused && !backpackOpen && !layoutEditMode && (
-        <div className="absolute bottom-56 sm:bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto">
+        <div className="hud-context-call absolute bottom-56 sm:bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto">
           <button
             type="button"
             onClick={() => (hud.phase === 'plane' ? engineRef.current?.triggerJump() : engineRef.current?.deployParachute())}
@@ -623,7 +625,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
       {/* INTERACTION PROMPT (VEHICLE / REVIVE / LOOT) */}
       {!inDropPhase && !mapOpen && !layoutEditMode && (hud.door || hud.nearbyVehicle || hud.inVehicle || hud.nearbyReviveName || hud.nearbyLoot) && (
-        <div className="absolute bottom-36 left-1/2 -translate-x-1/2 pointer-events-auto">
+        <div className="hud-context-call absolute bottom-36 left-1/2 -translate-x-1/2 pointer-events-auto">
           <button
             type="button"
             onClick={() => engineRef.current?.triggerInteract()}
@@ -782,7 +784,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               <textarea aria-label="HUD layout transfer JSON" className="h-14 w-full bg-slate-900 border border-slate-600 p-1 font-mono text-[10px] text-white" maxLength={12000} value={hudTransfer} onChange={e=>setHudTransfer(e.target.value)} placeholder="Paste exported Apex HUD JSON"/>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={()=>{setHudTransfer(exportHudLayout(displayedLayout));setHudTransferMessage('Copy the JSON above to back up this layout');}} className="border border-slate-500 px-2 py-1">EXPORT SHOWN</button>
-                <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (complete v1 or v2 required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
+                <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (complete v1, v2 or v3 required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
               </div>
             </div>
           </details>
@@ -1014,6 +1016,13 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 style={{transform:`translate(${joyOffset.x}px, ${joyOffset.y}px)`}}/>
             </div>
           </div>
+
+          {(!inDropPhase&&!hud.inVehicle||layoutEditMode)&&<button type="button" {...utilityLayout('run')}
+            aria-label="Run" aria-pressed={runEnabled} title="Toggle running while moving forward"
+            className={'hud-action hud-run absolute left-4 w-12 h-12 border bg-slate-950/80 pointer-events-auto flex items-center justify-center '+(runEnabled?'border-amber-300 text-amber-200':'border-cyan-400 text-cyan-200')}
+            onClick={()=>{if(!layoutEditMode)setRunEnabled(engineRef.current?.setTouchRun(!runEnabled)??false);}}>
+            <span className="fx-action-icon"><Footprints aria-hidden="true"/><small>{runEnabled?'RUN ON':'RUN'}</small></span>
+          </button>}
 
           {/* Right Action Buttons (Individually movable/scalable in HUD Layout Mode) */}
           {(!inDropPhase||layoutEditMode)&&<>

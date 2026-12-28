@@ -64,6 +64,17 @@ export function bindFieldOperator(rig:HumanRig,template:THREE.Group,variant:Fiel
       }
       return {source,bone,rest:quat};
     };
+    // Wrist rotations from the original animated visual skeleton must not
+    // disappear at the boundary between fallback and licensed mesh. Retain
+    // each model's rest pose and reuse the forearm's rest-axis alignment.
+    const handPair=(side:'left'|'right',prefix:'L'|'R')=>{
+      const source=rig.hips.getObjectByName(side+'Hand');
+      const forearm=find('Bip01 '+prefix+' Forearm'),bone=find('Bip01 '+prefix+' Hand');
+      if(!source||!forearm||!bone)return undefined;
+      const direction=bone.getWorldPosition(new THREE.Vector3()).sub(forearm.getWorldPosition(new THREE.Vector3())).normalize();
+      const align=new THREE.Quaternion().setFromUnitVectors(direction,new THREE.Vector3(0,-1,0));
+      return {source,bone,rest:bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(align)};
+    };
     const root=find('Bip01');
     const connections=[
       pair(rig.hips,'Pelvis'),pair(rig.torso,'Spine'),pair(rig.head,'Head'),
@@ -73,15 +84,36 @@ export function bindFieldOperator(rig:HumanRig,template:THREE.Group,variant:Fiel
       pair(rig.rightArm,'R UpperArm','R Forearm'),pair(rig.rightForearm,'R Forearm','R Hand')
     ];
     if(!root||connections.some(x=>!x))return;
-    const mappings=connections.filter((x):x is NonNullable<typeof x>=>Boolean(x));
+    const mappings=[...connections,handPair('left','L'),handPair('right','R')].filter((x):x is NonNullable<typeof x>=>Boolean(x));
+    // The licensed characters have slightly different sleeve and palm
+    // proportions. Retarget the visible joint translations as well as their
+    // rotations, with a small bounded correction spread over the sleeve
+    // and wrist. This is purely mesh alignment to the original visual rig.
+    const contactPairs=(['left','right'] as const).flatMap(side=>{
+      const prefix=side==='left'?'L':'R',source=rig.hips.getObjectByName(side+'Hand');
+      const forearm=find('Bip01 '+prefix+' Forearm'),hand=find('Bip01 '+prefix+' Hand'),
+        finger=find('Bip01 '+prefix+' Finger2');
+      if(!source||!forearm||!hand||!finger)return [];
+      return [{source,forearm,hand,finger,forearmRest:forearm.position.clone(),handRest:hand.position.clone()}];
+    });
+    const palm=new THREE.Vector3(),delta=new THREE.Vector3(),temp=new THREE.Vector3();
+    const translateJoint=(joint:THREE.Object3D,offset:THREE.Vector3,fraction:number)=>{
+      joint.getWorldPosition(temp).addScaledVector(offset,fraction);
+      joint.position.copy(joint.parent!.worldToLocal(temp));
+      joint.updateMatrixWorld(true);
+    };
     const rWorld=new THREE.Quaternion(),invR=new THREE.Quaternion(),sourceQ=new THREE.Quaternion(),parentQ=new THREE.Quaternion(),desired=new THREE.Quaternion();
     model.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true;if(o instanceof THREE.SkinnedMesh)o.frustumCulled=false;}});
     rig.root.add(model);
     rig.hips.traverse(o=>{if(o instanceof THREE.SkinnedMesh)o.visible=false;});
     rig.visualPose=()=>{
+      for(const link of contactPairs){
+        link.forearm.position.copy(link.forearmRest);
+        link.hand.position.copy(link.handRest);
+      }
       rig.root.updateMatrixWorld(true);
       rig.root.getWorldQuaternion(rWorld);invR.copy(rWorld).invert();
-      root.position.y=rig.hips.position.y;
+      root.position.copy(rig.hips.position);
       root.updateMatrixWorld(true);
       for(const {source,bone,rest} of mappings){
         // Source quaternions are in the gameplay-avatar frame; align rest
@@ -91,6 +123,14 @@ export function bindFieldOperator(rig:HumanRig,template:THREE.Group,variant:Fiel
         bone.parent!.getWorldQuaternion(parentQ).invert();
         bone.quaternion.copy(parentQ.multiply(desired));
         bone.updateMatrixWorld(true);
+      }
+      if(rig.weaponMount.visible&&rig.weaponMount.children.some(child=>child.visible)){
+        for(const {source,forearm,hand,finger} of contactPairs){
+          hand.getWorldPosition(palm).lerp(finger.getWorldPosition(temp),.5);
+          source.localToWorld(delta.set(0,-.045,0)).sub(palm).clampLength(0,.102);
+          translateJoint(forearm,delta,.45);
+          translateJoint(hand,delta,.55);
+        }
       }
     };
     rig.visualPose();

@@ -80,3 +80,22 @@ test('split driving accepts separate steering and throttle fingers and cancels c
  assert.ok(pad.end(2));assert.equal(pad.snapshot().y,0);pad.reset();
  assert.deepEqual(pad.snapshot(),{x:0,y:0,held:new Set()});
 });
+
+
+test('Run toggle uses the original forward locomotion, requires actual movement input, and resets on pause',()=>{
+ let hud!:CombatHudSnapshot;
+ const game=new CombatEngine(null,{mode:'training',mapId:'mill_yard',playerName:'Test',characterId:'phantom',outfitId:'field_operator',primaryWeaponId:'m4a1_draco',evoLevel:1,graphicsPreset:'low',sensitivity:1,sfxVolume:0,onHudUpdate:s=>hud=s,onMatchFinished:()=>{}});
+ try{
+  assert.equal(game.setTouchRun(true),true);
+  const start=hud.trainingPractice!.walkedMeters;game.advanceSimulation(20);
+  assert.ok(Math.abs(hud.trainingPractice!.walkedMeters-start)<.01);
+  game.setTouchRun(false);game.setTouchMove(0,-.6);game.advanceSimulation(18);
+  const a=game['player'].velocity.length();
+  assert.equal(game.setTouchRun(true),true);game.advanceSimulation(18);
+  const b=game['player'].velocity.length();assert.ok(b>a*1.15);
+  game.setPaused(true);assert.equal(game.setTouchRun(true),false);game.setPaused(false);
+  assert.equal(game['touchRun'],false);
+  game.setTouchMove(0,0);game.advanceSimulation(45);
+  assert.ok(game['player'].velocity.length()<.05);
+ }finally{game.dispose();}
+});

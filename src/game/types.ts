@@ -92,7 +92,7 @@ export interface HudControlPos {
   opacity?: number;
 }
 
-export type HudControlKey = 'joystick' | 'fire' | 'scope' | 'jump' | 'crouch' | 'reload' | 'bag' | 'barrier' | 'medkit' | 'bandage' | 'skill' | 'map';
+export type HudControlKey = 'joystick' | 'fire' | 'scope' | 'jump' | 'crouch' | 'reload' | 'bag' | 'barrier' | 'medkit' | 'bandage' | 'skill' | 'map' | 'run';
 
 export type HudLayoutConfig = Record<HudControlKey, HudControlPos>;
 export type HudLayoutSlots = [HudLayoutConfig|null,HudLayoutConfig|null,HudLayoutConfig|null];

@@ -1,20 +1,21 @@
 import type {HudControlKey,HudControlPos,HudLayoutConfig,HudLayoutSlots,SettingsState} from './types';
 import {boundedDrag,dragBounds,type Rect} from './touchInput';
 const legacy=['joystick','fire','scope','jump','crouch','reload'] as const;
-export const HUD_CONTROLS:readonly HudControlKey[]=[...legacy,'bag','barrier','medkit','bandage','skill','map'];
-export const HUD_CONTROL_NAMES:Record<HudControlKey,string>={joystick:'Movement',fire:'Fire',scope:'Aim',jump:'Jump',crouch:'Crouch',reload:'Reload',bag:'Backpack',barrier:'Flux wall',medkit:'Medkit',bandage:'Bandage',skill:'Skill',map:'Tactical map'};
-export const HUD_LAYOUT_SCHEMA='apex-hud-v2';
+const v2=[...legacy,'bag','barrier','medkit','bandage','skill','map'] as const;
+export const HUD_CONTROLS:readonly HudControlKey[]=[...v2,'run'];
+export const HUD_CONTROL_NAMES:Record<HudControlKey,string>={joystick:'Movement',fire:'Fire',scope:'Aim',jump:'Jump',crouch:'Crouch',reload:'Reload',bag:'Backpack',barrier:'Flux wall',medkit:'Medkit',bandage:'Bandage',skill:'Skill',map:'Tactical map',run:'Run'};
+export const HUD_LAYOUT_SCHEMA='apex-hud-v3';
 export const defaultHudControl=():HudControlPos=>({dx:0,dy:0,scale:1});
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 export const cloneHudLayout=(layout:HudLayoutConfig):HudLayoutConfig=>Object.fromEntries(HUD_CONTROLS.map(k=>[k,{...(layout[k]??defaultHudControl())}])) as HudLayoutConfig;
 const inRange=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 
 /** Old complete six-control exports and saved slots remain usable, with new
- * utility controls defaulting in place. V2 transfers require every control. */
-export function validHudLayout(input:unknown,allowLegacy=true):HudLayoutConfig|null{
+ * utility controls defaulting in place. V2 transfers require all twelve prior controls; V3 includes Run. */
+export function validHudLayout(input:unknown,allowLegacy=true,allowV2=false):HudLayoutConfig|null{
  const src=object(input),out={} as HudLayoutConfig;
  for(const key of HUD_CONTROLS){
-  if(allowLegacy&&!legacy.includes(key as typeof legacy[number])&&!(key in src)){out[key]=defaultHudControl();continue;}
+  if(!(key in src)&&((allowLegacy&&!legacy.includes(key as typeof legacy[number]))||(allowV2&&key==='run'))){out[key]=defaultHudControl();continue;}
   const pos=object(src[key]),{dx,dy,scale,opacity}=pos;
   if(!inRange(dx,-2000,2000)||!inRange(dy,-2000,2000)||!inRange(scale,.7,1.45)
     ||(opacity!==undefined&&!inRange(opacity,.3,1)))return null;
@@ -39,7 +40,7 @@ export function exportHudLayout(layout:HudLayoutConfig){
 }
 export function importHudLayout(text:string):HudLayoutConfig|null{
  if(text.length>12000)return null;
- try{const p=object(JSON.parse(text));return p.format===HUD_LAYOUT_SCHEMA?validHudLayout(p.layout,false):p.format==='apex-hud-v1'?validHudLayout(p.layout,true):null;}catch{return null;}
+ try{const p=object(JSON.parse(text));return p.format===HUD_LAYOUT_SCHEMA?validHudLayout(p.layout,false):p.format==='apex-hud-v2'?validHudLayout(p.layout,false,true):p.format==='apex-hud-v1'?validHudLayout(p.layout,true):null;}catch{return null;}
 }
 /** Precise movement from the visible fitted position, clamped to the actual
  * canvas and the same bound used by drag. No changes to other controls. */

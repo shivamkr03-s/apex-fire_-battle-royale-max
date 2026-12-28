@@ -20,7 +20,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
     ['fieldOfView','Field of view',55,85,1,64],
     ['shake','Camera shake',0,1,.1,1],
     ['opacity','Touch button opacity',.3,1,.05,1],
-    ['bgmVolume','Lobby music',0,1,.05,.5],
+    ['bgmVolume','Background music',0,1,.05,.5],
   ] as const;
 
   return (

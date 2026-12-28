@@ -19,5 +19,5 @@ test('master audio control and existing sliders expose actual saved state and re
  const control=renderToStaticMarkup(React.createElement(MasterAudioControl,{settings,onChange:()=>{}}));
  assert.match(control,/aria-label="Master volume"/);assert.match(control,/45%/);assert.match(control,/aria-label="Mute all audio" aria-pressed="true"/);assert.match(control,/Saved volume levels are kept/);
  const modal=renderToStaticMarkup(React.createElement(SettingsModal,{settings,onChange:()=>{},onClose:()=>{}}));
- assert.match(modal,/Master volume/);assert.match(modal,/SFX VOLUME/);assert.match(modal,/Lobby music/);
+ assert.match(modal,/Master volume/);assert.match(modal,/SFX VOLUME/);assert.match(modal,/Background music/);
 });

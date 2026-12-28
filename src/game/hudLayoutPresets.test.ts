@@ -40,12 +40,14 @@ test('versioned transfer roundtrip is exact and invalid input never mutates live
  assert.equal(active.hudLayout.joystick.dx,0);
 });
 
-test('v1 six-control exports migrate without changing original offsets; v2 validates every utility and opacity',()=>{
+test('v1 six-control exports migrate without changing original offsets; v2 migrates the new run control; v3 validates all controls',()=>{
  const current=defaultSettings(),legacy=Object.fromEntries(HUD_CONTROLS.slice(0,6).map(k=>[k,{...current.hudLayout[k]}]));
  legacy.fire.dx=-21;
  const restored=importHudLayout(JSON.stringify({format:'apex-hud-v1',layout:legacy}));
- assert.ok(restored);assert.equal(Object.keys(restored).length,12);assert.equal(restored.fire.dx,-21);
- assert.deepEqual(restored.map,{dx:0,dy:0,scale:1});
+ assert.ok(restored);assert.equal(Object.keys(restored).length,13);assert.equal(restored.fire.dx,-21);
+ assert.deepEqual(restored.map,{dx:0,dy:0,scale:1});assert.deepEqual(restored.run,{dx:0,dy:0,scale:1});
+ const v2=Object.fromEntries(Object.entries(restored).filter(([k])=>k!=='run'));assert.deepEqual(importHudLayout(JSON.stringify({format:'apex-hud-v2',layout:v2}))?.run,{dx:0,dy:0,scale:1});
+ assert.equal(importHudLayout(JSON.stringify({format:'apex-hud-v3',layout:v2})),null);
  assert.equal(importHudLayout(JSON.stringify({format:'apex-hud-v2',layout:legacy})),null);
  restored.bag={dx:20,dy:-6,scale:1.1,opacity:.55};
  assert.deepEqual(importHudLayout(exportHudLayout(restored)),restored);
@@ -66,7 +68,7 @@ test('slot-applied real layout reaches existing gameplay HUD controls',()=>{
   assert.match(html,/data-hud-control="fire" style="[^"]*translate\(-37px, -18px\) scale\(1\.15\)/);
   assert.match(html,/data-hud-control="bag" style="opacity:0\.45;[^"]*translate\(12px, -30px\) scale\(1\.1\)/);
   assert.match(html,/data-hud-control="map" style="opacity:0\.7;[^"]*translate\(10px, 12px\) scale\(1\.05\)/);
-  assert.match(html,/aria-label="Movement joystick"/);
+  assert.match(html,/aria-label="Movement joystick"/);assert.match(html,/aria-label="Run"/);assert.match(html,/data-hud-input-layer="look"/);assert.match(html,/data-hud-input-layer="controls"/);
   assert.ok(HUD_CONTROLS.filter(k=>k!=='bandage').every(k=>html.includes('data-hud-control="'+k+'"')));
   // A live local editor freezes the match clock, and a manual pause must not
   // be accidentally resumed when the editor is closed.

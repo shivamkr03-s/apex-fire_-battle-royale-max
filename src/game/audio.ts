@@ -1,5 +1,6 @@
 import type { WeaponCategory } from './catalog';
 import type {SettingsState} from './types';
+import { CUE_VARIANTS, renderGameActionCue } from './gameAudioCues';
 
 export type AmbienceScene = 'quiet' | 'lobby' | 'match';
 
@@ -14,6 +15,14 @@ const CHORDS = [
 const MOTIFS = [
   [69, 72], [], [65, 67], [64], [69, 74], [72], [69], [],
 ] as const;
+// Distinct original match bed: low-register, sparse and deliberately unintrusive.
+export const MATCH_BAR_SECONDS = 4.8;
+const MATCH_CHORDS = [[38, 50, 57], [41, 53, 60], [36, 48, 55], [43, 50, 58], [38, 50, 60], [41, 53, 57], [36, 48, 58], [45, 52, 60]] as const;
+export function matchBar(index: number) {
+  const step = Number.isFinite(index) ? Math.trunc(index) : 0;
+  return MATCH_CHORDS[(step % MATCH_CHORDS.length + MATCH_CHORDS.length) % MATCH_CHORDS.length];
+}
+export const MAX_ACTION_VOICES = 24;
 export const frequencyOf = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 export function lobbyBar(index: number) {
   const step = Number.isFinite(index) ? Math.trunc(index) : 0;
@@ -34,6 +43,12 @@ export class SoundEngine {
   private sfxBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private ambienceBus: GainNode | null = null;
+  private scoreBus: GainNode | null = null;
+  private breezeActive = false;
+  private cueBuffers = new Map<string, AudioBuffer>();
+  private nextCueVariant = 0;
+  private actionVoices = new Set<AudioScheduledSourceNode>();
+  private unlocked = false;
   private scene: AmbienceScene = 'quiet';
   private activeScene: AmbienceScene = 'quiet';
   private lobbyLoopTimer: number | null = null;
@@ -47,6 +62,8 @@ export class SoundEngine {
 
   private ensureContext(gesture = false): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
+    if (gesture) this.unlocked = true;
+    if (!this.unlocked) { this.bindGesture(); return null; }
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
@@ -60,6 +77,7 @@ export class SoundEngine {
       this.sfxBus = ctx.createGain();
       this.musicBus = ctx.createGain();
       this.ambienceBus = ctx.createGain();
+      this.scoreBus = ctx.createGain();
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -12;
       limiter.knee.value = 18;
@@ -69,6 +87,7 @@ export class SoundEngine {
       this.sfxBus.connect(this.masterBus);
       this.musicBus.connect(this.masterBus);
       this.ambienceBus.connect(this.musicBus);
+      this.scoreBus.connect(this.musicBus);
       this.masterBus.connect(limiter).connect(ctx.destination);
       this.updateMix(true);
       const sr = ctx.sampleRate;
@@ -95,7 +114,7 @@ export class SoundEngine {
     const ctx = this.ctx;
     if (ctx.state !== 'running') {
       this.bindGesture();
-      if (!this.resumePending || gesture) {
+      if (gesture && (!this.resumePending || ctx.state === 'suspended')) {
         this.resumePending = true;
         void ctx.resume().then(() => this.syncAmbience()).catch(() => {}).finally(() => { this.resumePending = false; });
       }
@@ -107,7 +126,7 @@ export class SoundEngine {
   }
 
   private effectContext(): AudioContext | null {
-    return this.masterVol > 0 && this.sfxVol > 0 ? this.ensureContext() : null;
+    return this.masterVol > 0 && this.sfxVol > 0 && !(typeof document !== 'undefined' && document.hidden) ? this.ensureContext() : null;
   }
 
   private unlock = () => {
@@ -129,7 +148,10 @@ export class SoundEngine {
     this.gestureBound = false;
   }
 
-  private onVisibility = () => this.syncAmbience();
+  private onVisibility = () => {
+    if (typeof document !== 'undefined' && document.hidden) this.stopActionVoices();
+    this.syncAmbience();
+  };
 
   private bindVisibility() {
     if (typeof document === 'undefined' || this.visibilityBound) return;
@@ -154,15 +176,15 @@ export class SoundEngine {
   }
 
   private applyMix(master:number,sfx:number,music:number,muted:boolean,gesture=false){
-    const wasSilent=this.muted||this.masterVol===0;
     this.masterVol=normalizedVolume(master);
     this.sfxVol=normalizedVolume(sfx);
     this.musicVol=normalizedVolume(music);
     this.muted=muted;
     this.updateMix();
+    if (this.muted || this.masterVol === 0 || this.sfxVol === 0) this.stopActionVoices();
     // A genuine settings interaction can unlock audio after starting muted,
     // while loading saved preferences must never create a context by itself.
-    if(gesture&&wasSilent&&!muted&&this.masterVol>0&&(this.sfxVol>0||this.musicVol>0))this.ensureContext(true);
+    if(gesture&&!muted&&this.masterVol>0&&(this.sfxVol>0||this.musicVol>0))this.ensureContext(true);
     this.syncAmbience();
   }
 
@@ -216,48 +238,42 @@ export class SoundEngine {
     });
   }
 
-  public playGunshot(category: WeaponCategory,distance=0,pan=0,blocked=false) {
+  public playGunshot(category: WeaponCategory, distance=0, pan=0, blocked=false) {
     const ctx = this.effectContext();
-    if (!ctx || !this.noiseBuffer) return;
-    const now = ctx.currentTime;
-    const pitchVar = 0.92 + Math.random() * 0.16;
-
-    const space=ctx.createStereoPanner();
-    space.pan.value=Math.max(-1,Math.min(1,pan));
-    const volume=ctx.createGain();
-    volume.gain.value=(blocked?.2:1)/(1+distance*.11);
-    const lowpass=ctx.createBiquadFilter();
-    lowpass.frequency.value=blocked?420:Math.max(2100,14000-distance*160);
-    space.connect(volume).connect(lowpass).connect(this.sfxBus!);
-    // Noise crack
-    const noise = ctx.createBufferSource();
-    noise.buffer = this.noiseBuffer;
+    if (!ctx) return;
+    const d = Number.isFinite(distance) ? Math.max(0, distance) : 0;
+    const p = Number.isFinite(pan) ? Math.max(-1, Math.min(1, pan)) : 0;
+    // Bound simultaneous game voices even with densely populated bot rounds.
+    // Remote action cues may be skipped; nearby player feedback has priority.
+    if (this.actionVoices.size >= MAX_ACTION_VOICES) {
+      if (d > .5) return;
+      const oldest = this.actionVoices.values().next().value;
+      if (oldest) { this.actionVoices.delete(oldest); try { oldest.stop(); } catch { /* already ended */ } }
+    }
+    const variant = this.nextCueVariant++ % CUE_VARIANTS;
+    this.nextCueVariant %= CUE_VARIANTS;
+    const key = `${category}:${variant}`;
+    let cue = this.cueBuffers.get(key);
+    if (!cue) {
+      const samples = renderGameActionCue(category, ctx.sampleRate, variant);
+      cue = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+      cue.getChannelData(0).set(samples);
+      this.cueBuffers.set(key, cue);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = cue;
     const filter = ctx.createBiquadFilter();
-    filter.type = category === 'sniper' || category === 'shotgun' ? 'lowpass' : 'bandpass';
-    filter.frequency.setValueAtTime(
-      category === 'smg' ? 2200 * pitchVar : category === 'sniper' ? 950 * pitchVar : 1550 * pitchVar,
-      now,
-    );
-    const ng = ctx.createGain();
-    const dur = category === 'sniper' ? 0.24 : category === 'shotgun' ? 0.2 : category === 'smg' ? 0.075 : 0.11;
-    ng.gain.setValueAtTime(this.gainVal(category === 'sniper' ? 0.55 : 0.36), now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(filter).connect(ng).connect(space);
-    noise.start(now);
-    noise.stop(now + dur);
-
-    // Sub punch
-    const osc = ctx.createOscillator();
-    const og = ctx.createGain();
-    osc.type = 'triangle';
-    const baseFreq = category === 'sniper' ? 140 : category === 'shotgun' ? 120 : category === 'smg' ? 240 : 185;
-    osc.frequency.setValueAtTime(baseFreq * pitchVar, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + dur * 0.85);
-    og.gain.setValueAtTime(this.gainVal(0.4), now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.85);
-    osc.connect(og).connect(space);
-    osc.start(now);
-    osc.stop(now + dur);
+    filter.type = 'lowpass';
+    filter.frequency.value = blocked ? 620 : Math.max(1700, 13000 / (1 + d * .021));
+    filter.Q.value = .35;
+    const volume = ctx.createGain();
+    volume.gain.value = (blocked ? .24 : .85) / (1 + d * .095);
+    const stereo = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    source.connect(filter).connect(volume);
+    if (stereo) { stereo.pan.value = p; volume.connect(stereo).connect(this.sfxBus!); }
+    else volume.connect(this.sfxBus!);
+    this.track(source, stereo ? [filter, volume, stereo] : [filter, volume], this.actionVoices);
+    source.start(ctx.currentTime);
   }
 
   public playHitmarker(isHeadshot: boolean) {
@@ -344,6 +360,13 @@ export class SoundEngine {
     });
   }
 
+  private stopActionVoices() {
+    for (const voice of this.actionVoices) {
+      try { voice.stop(); } catch { /* already ended */ }
+    }
+    this.actionVoices.clear();
+  }
+
   private track(source: AudioScheduledSourceNode, nodes: AudioNode[], collection: Set<AudioScheduledSourceNode>) {
     collection.add(source);
     source.addEventListener('ended', () => {
@@ -366,32 +389,41 @@ export class SoundEngine {
     env.gain.setValueAtTime(.0001, at);
     env.gain.exponentialRampToValueAtTime(gain, at + (pluck ? .06 : .85));
     env.gain.exponentialRampToValueAtTime(.0001, at + sustain);
-    osc.connect(tone).connect(env).connect(this.ambienceBus!);
+    osc.connect(tone).connect(env).connect(this.scoreBus!);
     this.track(osc, [tone, env], this.scheduledVoices);
     osc.start(at);
     osc.stop(at + sustain + .02);
   }
 
   private scheduleBar(at: number) {
+    if (this.activeScene === 'match') {
+      const notes = matchBar(this.barIndex++);
+      // Sparse low strings/bass and a muted, occasional plucked accent. The
+      // restrained voice gains keep action SFX clearly above the score.
+      this.scoreVoice(notes[0], at, MATCH_BAR_SECONDS + .3, .043, 'sine');
+      this.scoreVoice(notes[1], at + .36, MATCH_BAR_SECONDS + .18, .017, 'triangle');
+      this.scoreVoice(notes[2], at + 2.35, .64, .018, 'sine', true);
+      return;
+    }
     const bar = lobbyBar(this.barIndex++);
-    // Gentle low-register bed, slow open-interval string-like pads,
-    // and an occasional high shimmer. No recordings or network fetches.
-    this.scoreVoice(bar.chord[0], at, LOBBY_BAR_SECONDS + .42, .085, 'sine');
-    this.scoreVoice(bar.chord[1], at, LOBBY_BAR_SECONDS + .32, .032, 'triangle');
-    bar.chord.slice(2).forEach((n, i) => this.scoreVoice(n, at + i * .06, LOBBY_BAR_SECONDS + .38, .026, 'triangle'));
-    bar.motif.forEach((n, i) => this.scoreVoice(n, at + .9 + i * 1.35, 1.18, .042, 'sine', true));
+    // Original cinematic low strings, warm open-interval pads and soft high
+    // shimmers. Voicing is gently staggered for movement, not a static beep.
+    this.scoreVoice(bar.chord[0], at, LOBBY_BAR_SECONDS + .52, .088, 'sine');
+    this.scoreVoice(bar.chord[1], at + .1, LOBBY_BAR_SECONDS + .31, .040, 'triangle');
+    bar.chord.slice(2).forEach((n, i) => this.scoreVoice(n, at + .08 + i * .11, LOBBY_BAR_SECONDS + .35, .030 - i * .003, i === 2 ? 'sine' : 'triangle'));
+    bar.motif.forEach((n, i) => this.scoreVoice(n, at + .9 + i * 1.35, 1.18, .038, 'sine', true));
   }
 
   private scheduleAhead() {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running' || this.activeScene !== 'lobby' || this.muted) return;
+    if (!ctx || ctx.state !== 'running' || this.activeScene === 'quiet' || this.muted || this.musicVol === 0 || this.masterVol === 0 || (typeof document !== 'undefined' && document.hidden)) return;
     const now = ctx.currentTime;
-    // After a background/throttled callback, resume from now instead of
-    // attempting to play every missed bar as a burst.
+    // After background throttling, discard missed bars rather than queuing a
+    // burst of audio. Exactly one bar is scheduled per callback.
     if (this.nextBar < now - .35) this.nextBar = now + .08;
     if (this.nextBar < now + .28) {
       this.scheduleBar(this.nextBar);
-      this.nextBar += LOBBY_BAR_SECONDS;
+      this.nextBar += this.activeScene === 'match' ? MATCH_BAR_SECONDS : LOBBY_BAR_SECONDS;
     }
   }
 
@@ -424,60 +456,81 @@ export class SoundEngine {
     lfo.start();
   }
 
-  private stopScheduledAmbience() {
+  private fadeIn(bus: GainNode) {
+    const now = this.ctx!.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(0, now);
+    bus.gain.linearRampToValueAtTime(1, now + .25);
+  }
+
+  private fadeOut(bus: GainNode | null, collection: Set<AudioScheduledSourceNode>) {
+    if (!this.ctx || !bus) return;
+    const now = this.ctx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(0, now, .016);
+    for (const source of collection) {
+      try { source.stop(now + .07); } catch { /* already stopped */ }
+    }
+    collection.clear();
+  }
+
+  private stopScore() {
     if (this.lobbyLoopTimer !== null) {
       if (typeof window !== 'undefined') window.clearInterval(this.lobbyLoopTimer);
       this.lobbyLoopTimer = null;
     }
-    if (this.ctx && this.ambienceBus) {
-      const now = this.ctx.currentTime;
-      const gain = this.ambienceBus.gain;
-      gain.cancelScheduledValues(now);
-      gain.setTargetAtTime(0, now, .016);
-      for (const nodes of [this.scheduledVoices, this.ambienceSources]) {
-        for (const source of nodes) {
-          try { source.stop(now + .07); } catch { /* already stopped */ }
-        }
-        nodes.clear();
-      }
-    }
+    this.fadeOut(this.scoreBus, this.scheduledVoices);
+  }
+
+  private stopBreeze() {
+    if (!this.breezeActive) return;
+    this.fadeOut(this.ambienceBus, this.ambienceSources);
+    this.breezeActive = false;
+  }
+
+  private stopScheduledAmbience() {
+    this.stopScore();
+    this.stopBreeze();
     this.activeScene = 'quiet';
   }
 
   private syncAmbience() {
     const ctx = this.ctx;
-    if (this.muted || this.scene === 'quiet' || (typeof document !== 'undefined' && document.hidden)
-      || (this.scene === 'lobby' && (this.musicVol === 0 || this.masterVol === 0))
-      || (this.scene === 'match' && (this.sfxVol === 0 || this.masterVol === 0))) {
+    const wantsScore = this.musicVol > 0;
+    const wantsBreeze = this.scene === 'lobby' ? this.musicVol > 0 : this.sfxVol > 0;
+    if (this.muted || this.scene === 'quiet' || this.masterVol === 0 || (!wantsScore && !wantsBreeze)
+      || (typeof document !== 'undefined' && document.hidden)) {
       this.stopScheduledAmbience();
       this.unbindGesture();
       return;
     }
-    if (!ctx || ctx.state !== 'running' || !this.ambienceBus) {
+    if (!ctx || ctx.state !== 'running' || !this.ambienceBus || !this.scoreBus) {
       this.bindGesture();
       return;
     }
     this.unbindGesture();
-    if (this.scene === this.activeScene) return;
-    this.stopScheduledAmbience();
-    const now = ctx.currentTime;
-    this.ambienceBus.disconnect();
-    // Match wind is an environmental effect, so the SFX slider governs it.
-    this.ambienceBus.connect(this.scene === 'lobby' ? this.musicBus! : this.sfxBus!);
-    const gain = this.ambienceBus.gain;
-    gain.cancelScheduledValues(now);
-    gain.setValueAtTime(0, now);
-    gain.linearRampToValueAtTime(1, now + .25);
-    this.activeScene = this.scene;
-    this.startBreeze(this.activeScene);
-    if (this.activeScene === 'lobby') {
-      this.nextBar = now + .09;
+    if (this.scene !== this.activeScene) {
+      this.stopScheduledAmbience();
+      this.ambienceBus.disconnect();
+      this.ambienceBus.connect(this.scene === 'lobby' ? this.musicBus! : this.sfxBus!);
+      this.activeScene = this.scene;
+      this.barIndex = 0;
+    }
+    if (wantsBreeze && !this.breezeActive) {
+      this.fadeIn(this.ambienceBus);
+      this.startBreeze(this.scene);
+      this.breezeActive = true;
+    } else if (!wantsBreeze) this.stopBreeze();
+    if (wantsScore && this.lobbyLoopTimer === null) {
+      this.fadeIn(this.scoreBus);
+      this.nextBar = ctx.currentTime + .09;
       this.scheduleAhead();
       this.lobbyLoopTimer = window.setInterval(() => this.scheduleAhead(), 200);
-    }
+    } else if (!wantsScore && this.lobbyLoopTimer !== null) this.stopScore();
   }
 
   public setAmbience(scene: AmbienceScene) {
+    if (scene !== this.scene) this.stopActionVoices();
     this.scene = scene;
     this.bindVisibility();
     this.syncAmbience();

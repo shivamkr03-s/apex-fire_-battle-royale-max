@@ -23,7 +23,7 @@ This is a **working, original browser game development release**, not proof of A
 
 ## V4 updates since the V3 audit
 
-See [V4 Visual Upgrade](V4-Visual-Upgrade.md) for integrated release evidence: original textured cinematic lobby and distinct operator rigs, armor and Flux gallery, architecture/shoreline detail, twelve editable HUD controls with three slots, original virtual scope views and manual camera gestures, fixed/dynamic joystick, in-match touch calibration and optional split vehicle controls. These incrementally address the reference screenshots without copying their assets or pretending to have a native AAA renderer. Full professionally animated character/terrain catalog, larger/new maps, production multiplayer and physical-device testing remain open.
+See [V4 Visual Upgrade](V4-Visual-Upgrade.md) for integrated release evidence: original textured cinematic lobby and distinct operator rigs, armor and Flux gallery, architecture/shoreline detail, twelve editable HUD controls with three slots, original virtual scope views and manual camera gestures, fixed/dynamic joystick, in-match touch calibration and optional split vehicle controls, independent Run control, refined cosmetic gait and hand alignment, bounded deployment/hit presentation, and original match music. These incrementally address the reference screenshots without copying their assets or pretending to have a native AAA renderer. Full professionally animated character/terrain catalog, larger/new maps, production multiplayer and physical-device testing remain open.
 
 ## Commercial reference comparison
 

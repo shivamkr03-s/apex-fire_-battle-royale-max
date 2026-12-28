@@ -25,6 +25,6 @@ test('loading is indeterminate, not a false progress percentage, and includes re
 test('settings present selected graphics and touch choices and retain all saved controls',()=>{
  const markup=renderToStaticMarkup(React.createElement(SettingsModal,{settings,onChange:()=>{},onClose:()=>{}}));
  assert.match(markup,/role="dialog"/);assert.match(markup,/aria-labelledby="settings-title"/);assert.match(markup,/aria-pressed="true"[^>]*><strong>ultra/);
- assert.match(markup,/Render resolution/);assert.match(markup,/Match frame limit/);assert.match(markup,/LOBBY MUSIC/i);
+ assert.match(markup,/Render resolution/);assert.match(markup,/Match frame limit/);assert.match(markup,/BACKGROUND MUSIC/i);
  assert.match(markup,/SFX VOLUME/);assert.match(markup,/LOCAL MATCH KEYBOARD CONTROLS/);assert.match(markup,/Restore defaults/);
 });

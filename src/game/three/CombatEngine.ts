@@ -71,6 +71,7 @@ import { animateParachuteVisual, resetParachuteVisual } from './parachuteVisual'
 import {attachFieldOperator,detachFieldOperator,fieldVariantFor,selectNearbyOperators} from './fieldOperator';
 import {buildFluxWallVisual} from './fluxWallVisual';
 import {animateFluxCosmetic} from './fluxCosmeticSculpture';
+import {CombatPresentationFx} from './combatPresentationFx';
 import type {BarrierSkinId} from '../barrierCollection';
 import {aerialDetail,applyAerialDetail,DropCameraRig,type AerialDetail} from './dropPresentation';
 import {animateCoastalWater} from './coastalWater';
@@ -361,6 +362,7 @@ export class CombatEngine {
   private player!: Combatant;
   private backpack: BackpackState = createBackpack(10);
   private glooGroup = new THREE.Group();
+  private presentationFx:CombatPresentationFx|null=null;
   private glooIdCounter = 0;
 
   private dropPlane: ReturnType<typeof buildDropPlane> | null = null;
@@ -373,6 +375,7 @@ export class CombatEngine {
 
   private keys = new Set<string>();
   private touchMove = { x: 0, y: 0 };
+  private touchRun=false;
   private touchFire = false;
   private autoFire = false;
   private paused = false;
@@ -450,6 +453,7 @@ export class CombatEngine {
     this.maxRatio=renderer.getPixelRatio();
     this.scene.add(this.world.group);
     this.scene.add(this.glooGroup);
+    if(config.graphicsPreset!=='low'&&!isSoftwareGl){this.presentationFx=new CombatPresentationFx();this.scene.add(this.presentationFx.root);}
 
     this.scene.background = new THREE.Color(this.world.skyColor);
     this.skyTime=addSky(this.scene,config.mapId);
@@ -572,6 +576,7 @@ export class CombatEngine {
   }
 
   private clearCombatants(): void {
+    this.presentationFx?.clear();
     for (const c of this.combatants) {
       detachFieldOperator(c.rig);
       disposeTree(c.rig.root);
@@ -854,6 +859,7 @@ export class CombatEngine {
   private onWindowBlur = () => {
     this.keys.clear();
     this.touchFire = false;
+    this.touchRun=false;
     this.player.isAiming = false;
     this.setTouchMove(0,0);
   };
@@ -996,6 +1002,13 @@ export class CombatEngine {
   public setTouchMove(x: number, y: number): void {
     this.touchMove.x=clampTouchAxis(x);
     this.touchMove.y=clampTouchAxis(y);
+  }
+
+  /** Local movement preference, equivalent to holding the existing run key;
+   * never produces input direction or changes the original speed rules. */
+  public setTouchRun(enabled:boolean):boolean{
+    this.touchRun=enabled&&!this.paused&&!this.overlay&&this.phase==='active'&&this.player.alive&&!this.player.knocked&&!this.player.vehicleId;
+    return this.touchRun;
   }
 
   public setTouchLook(dx: number, dy: number): void {
@@ -1365,6 +1378,7 @@ export class CombatEngine {
     Object.assign(ob,{minX:wx-w,maxX:wx+w,minZ:wz-d,maxZ:wz+d,minY:glooParent.position.y,maxY:glooParent.position.y+2.3,hp:c.characterId==='titan'&&c.skillActiveTimer>0?448:320});
     this.world.obstacles.push(ob);
     this.space.insert(ob);
+    this.presentationFx?.deploy(glooParent.position,glooParent.rotation.y,c.team);
     if (c.isPlayer) soundEngine.playGlooWall();
   }
 
@@ -1830,6 +1844,7 @@ export class CombatEngine {
     if (attacker) {
       attacker.damageDealt += damage;
       if (attacker.isPlayer) {
+        this.presentationFx?.hit(hitPos);
         soundEngine.playHitmarker(isHeadshot);
         if (isHeadshot) this.hitstopTimer = 0.04;
         this.damagePopups.push({
@@ -1978,6 +1993,7 @@ export class CombatEngine {
       this.tex.water.offset.set(this.stepTime*.017,this.stepTime*.029);
       for(const part of this.world.animatedParts)if(part.kind==='water')animateCoastalWater(part.obj,this.stepTime);
       if(this.config.graphicsPreset!=='low'&&!this.isSoftwareGl)for(const wall of this.glooGroup.children)animateFluxCosmetic(wall,this.stepTime);
+      this.presentationFx?.update(dt);
       if (this.sun.castShadow) {
         const {x,z} = this.player.position;
         const cx = Math.round(x/8)*8, cz = Math.round(z/8)*8;
@@ -2431,7 +2447,7 @@ export class CombatEngine {
     }
 
     const sprinting =
-      (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchMove.y<-.93) && !p.isAiming && !p.isCrouching && inFwd > 0.2;
+      (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchRun || this.touchMove.y<-.93) && !p.isAiming && !p.isCrouching && inFwd > 0.2;
     const baseSpeed = p.knocked ? 1.8 : p.isCrouching ? 3.2 : sprinting ? 7.8 : 5.6;
     const skillMult = p.skillActiveTimer > 0 ? p.characterId==='kira'?2.8:p.characterId==='phantom'?1.22:1 : 1;
     const wepMult = p.slots[p.activeSlot].moveSpeedMult;
@@ -2878,6 +2894,7 @@ export class CombatEngine {
   public dispose(): void {
     if(this.recording?.state==='recording')this.recording.stop();
     this.disposed = true;
+    this.presentationFx?.dispose();this.presentationFx=null;
     disposeWoodlandDetail(this.world.group);
     disposeVehicleVisuals(this.world.vehicles);
     for(const c of this.combatants)detachFieldOperator(c.rig);this.activeExternalBots.clear();

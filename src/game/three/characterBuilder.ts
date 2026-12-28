@@ -1,5 +1,6 @@
 import { disposeTree } from '../animation/skin';
 import { Motion } from '../animation/Motion';
+import {groundCadence,groundGait} from '../animation/groundGait';
 import { createBody } from './operator';
 import {attachFieldOperator,fieldVariantFor} from './fieldOperator';
 import { Surface } from './modeling';
@@ -165,6 +166,7 @@ function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
   rig.aim = THREE.MathUtils.damp(rig.aim, isAiming || fireKick > .02 ? 1 : 0, 22, dt);
   rig.weaponMount.visible = !(emote || isKnocked || isParachuting || isVaulting || isFreeFalling);
   rig.hips.rotation.set(0, 0, 0);
+  rig.hips.position.x = rig.hips.position.z = 0;
   rig.head.rotation.set(0, 0, 0);
   rig.leftAnkle.rotation.set(0, 0, 0);
   rig.rightAnkle.rotation.set(0, 0, 0);
@@ -319,41 +321,39 @@ function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
     return;
   }
 
-  // Integrate the stride so changing speed doesn't jump between gait phases.
-  const speed = Math.min(1.45, motion.speed);
-  const walk = Math.min(1, speed * 2.5);
-  if (moveSpeed > .01) rig.stride += dt * (5 + speed * 6);
-  const step = Math.sin(rig.stride), lift = Math.cos(rig.stride);
-  const breath = Math.sin(time * 1.85);
+  // Integrate the smoothed presentation speed, including the settling steps
+  // after input release. This keeps starts/stops and cadence transitions fluid.
+  const speed = Math.min(1.45, Math.max(0, motion.speed));
   const crouch = motion.crouch;
-  rig.hips.position.y = .898 - crouch * .216;
-  let supportHeight = 0;
-  rig.hips.rotation.y = step * walk * .092;
-  for (const s of [-1, 1]) {
+  rig.stride = (rig.stride + dt * groundCadence(speed,crouch)) % (Math.PI*2);
+  const gait=groundGait(rig.stride,speed,crouch,pose.forward??1,pose.strafe??0);
+  const {weight:walk,reach:step,run}=gait,breath=Math.sin(time*1.85);
+  rig.hips.position.set(isJumping?0:gait.sway,.898-crouch*.216,0);
+  rig.hips.rotation.y = gait.hipYaw;
+  rig.hips.rotation.z = isJumping?0:gait.hipRoll;
+  let supportHeight=0;
+  for (const [index,s] of ([-1,1] as const).entries()) {
     const leg = s === 1 ? rig.leftLeg : rig.rightLeg;
     const shin = s === 1 ? rig.leftShin : rig.rightShin;
-    const bend = Math.max(0, lift * s) * speed;
-    const reach = step * s * speed * .49 * (pose.forward ?? 1);
-    leg.rotation.set(isJumping ? -.38 - s * .46 : -.1 - .715 * crouch - reach - bend * .42 - s * .13, 0, s * (.128 + .05 * crouch + (pose.strafe ?? 0) * step * .39));
-    shin.rotation.set(isJumping ? .84 : .18 + 1.41 * crouch + .82 * bend, 0, 0);
     const ankle = s === 1 ? rig.leftAnkle : rig.rightAnkle;
+    const stride=gait.legs[index];
+    leg.rotation.set(isJumping ? -.38-s*.46 : stride.hipPitch,0,stride.hipRoll);
+    shin.rotation.set(isJumping ? .84 : stride.knee,0,0);
     if (!isJumping) {
-      ankle.rotation.set(-leg.rotation.x - shin.rotation.x + .31 * bend, s * .12, -leg.rotation.z);
-      // Follow the lower foot during a stride instead of forcing a fixed hip height.
-      target.set(0, -.345, 0).applyQuaternion(shin.quaternion).add(shin.position)
-        .applyQuaternion(leg.quaternion).add(leg.position);
-      supportHeight = Math.max(supportHeight, .119 - target.y);
-
+      ankle.rotation.set(-leg.rotation.x-shin.rotation.x+stride.toe,s*.12,-leg.rotation.z);
+      // Keep the lower ankle supported as the visual pelvis shifts its weight.
+      // Use the existing virtual rig's floor reference; no collision change.
+      target.set(0,-.345,0).applyQuaternion(shin.quaternion).add(shin.position)
+        .applyQuaternion(leg.quaternion).add(leg.position).applyQuaternion(rig.hips.quaternion);
+      supportHeight=Math.max(supportHeight,.119-target.y);
     }
   }
-
-  if (!isJumping) rig.hips.position.y = supportHeight;
-
+  if(!isJumping) rig.hips.position.y=supportHeight;
   const a = rig.aim;
   const pitch = (pose.pitch ?? 0) * a;
   const sway = walk * step * (1 - a);
   rig.torso.rotation.set(.04 + .18 * crouch + .13 * speed - .55 * pitch - a * .035 - fireKick * .041 + breath * .01,
-    -.09 - .36 * a - .145 * step * walk + breath * .014, sway * .028);
+    -.09 - .36 * a - .145 * step * walk + breath * .014, sway * .028 - gait.hipRoll*.72);
   rig.head.rotation.set(-rig.torso.rotation.x - pitch, .09 + .36 * a + .07 * Math.sin(time * .92), -.037);
   const mount = rig.weaponMount;
   mount.position.set(-.082 + .07 * a, .249 + .169 * a + breath * .005 + sway * .018, .251 + .009 * a - fireKick * .047);
@@ -371,6 +371,17 @@ function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
     mount.rotation.x += reload * .42;
     mount.position.y -= lower * .104;
     rig.head.rotation.x += lower * .29;
+  }
+  if(mount.children.length===0){
+    // No prop: relaxed counter-swing rather than posing around empty hands.
+    // Emotes and airborne gestures still use their original branches above.
+    for(const side of [-1,1]){
+      const arm=side===1?rig.leftArm:rig.rightArm;
+      const forearm=side===1?rig.leftForearm:rig.rightForearm;
+      arm.rotation.set(.07+side*step*walk*(.39+.20*run),0,side*.14);
+      forearm.rotation.set(-.18-walk*(.25+.38*run),0,0);
+    }
+    return;
   }
   const support = mount.userData.support ?? .3;
   target.set(support, mount.userData.lift ?? .06, 0).applyQuaternion(mount.quaternion).add(mount.position);

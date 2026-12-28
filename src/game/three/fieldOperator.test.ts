@@ -49,7 +49,7 @@ test('four added tactical skinned GLBs decode real geometry and contain every co
 
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {CHARACTERS} from '../catalog';
+import {CHARACTERS,WEAPONS} from '../catalog';
 import {buildHumanRig,animateHumanRig} from './characterBuilder';
 import {bindFieldOperator,type FieldVariant} from './fieldOperator';
 function geometryOnlyGlb(bytes:Buffer):ArrayBuffer{
@@ -140,5 +140,35 @@ test('actual GLTFLoader connects packed maps to the three PBR inputs without los
  }finally{
   if(oldSelf===undefined)delete g.self;else g.self=oldSelf;
   if(oldBitmap===undefined)delete g.createImageBitmap;else g.createImageBitmap=oldBitmap;
+ }
+});
+
+test('licensed visual palms follow their own animated prop-contact anchors during walking and resting',async()=>{
+ const outfit=OUTFIT_BUNDLES.find(o=>o.id==='field_operator')!,prop=WEAPONS.find(w=>w.id==='m4a1_draco')!;
+ const cases=[['phantom','field-operator','field'],['kira','female-operator','female'],['titan','commander-operator','commander']] as const;
+ for(const [id,asset,variant] of cases){
+  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(geometryOnlyGlb(fs.readFileSync('public/assets/characters/'+asset+'.glb')),'');
+  const hero=CHARACTERS.find(h=>h.id===id)!;const rig=buildHumanRig(hero,outfit,prop,1,{realistic:false,detailed:false});
+  const scene=new THREE.Group();scene.add(rig.root);const model=bindFieldOperator(rig,gltf.scene,variant);assert.ok(model,asset);
+  const node=(name:string)=>{let result:THREE.Object3D|undefined;model.traverse(o=>{if(o.name.replace(/[^a-z0-9]/gi,'').toLowerCase()===name.replace(/[^a-z0-9]/gi,'').toLowerCase())result=o;});assert.ok(result,name);return result;};
+  const lHand=node('Bip01 L Hand'),rHand=node('Bip01 R Hand'),lFinger=node('Bip01 L Finger2'),rFinger=node('Bip01 R Finger2');
+  const palm=(hand:THREE.Object3D,finger:THREE.Object3D)=>hand.getWorldPosition(new THREE.Vector3()).lerp(finger.getWorldPosition(new THREE.Vector3()),.5);
+  let max=0,time=0,before=lHand.quaternion.clone();
+  for(const moveSpeed of [0,.7,1.35,0])for(let i=0;i<25;i++){
+    time+=1/60;
+    animateHumanRig(rig,{time,moveSpeed,isAiming:false,isCrouching:false,isJumping:false,isKnocked:false,fireKick:0});
+    rig.root.updateMatrixWorld(true);
+    const left=rig.weaponMount.localToWorld(new THREE.Vector3(rig.weaponMount.userData.support,rig.weaponMount.userData.lift,0)),right=rig.weaponMount.getWorldPosition(new THREE.Vector3());
+    max=Math.max(max,palm(lHand,lFinger).distanceTo(left),palm(rHand,rFinger).distanceTo(right));
+  }
+  console.log(asset,'max visual prop contact distance',max.toFixed(4));
+  assert.ok(max<.04,asset+' cosmetic palms remain near displayed prop contacts');
+  assert.ok(lHand.quaternion.angleTo(before)>.00001,'wrist animation retargeted');
+  // Returning to a hidden-prop pose cannot accumulate a retarget translation.
+  rig.weaponMount.visible=false;rig.visualPose?.();
+  for(const part of ['L Forearm','R Forearm','L Hand','R Hand']){
+    const original=gltf.scene.getObjectByName(node('Bip01 '+part).name);assert.ok(original);
+    assert.ok(node('Bip01 '+part).position.distanceTo(original.position)<1e-7,'rest translation restored: '+part);
+  }
  }
 });

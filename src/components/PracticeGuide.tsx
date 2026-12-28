@@ -17,7 +17,7 @@ export function practiceInstruction(id:PracticeStepId,touch:boolean,bindings:Set
 export function ControlsHelp({touch,bindings}:{touch:boolean;bindings:SettingsState['bindings']}){
  const key=(code:string)=>keyLabel(bindings,code);
  const items=touch?[
-  ['Move','Left thumbstick'],['Look','Drag right look area'],['Jump / crouch','Jump and crouch buttons'],
+  ['Move / run','Left thumbstick + Run button'],['Look','Drag right look area'],['Jump / crouch','Jump and crouch buttons'],
   ['Map / backpack','Minimap and backpack icons'],['Interact','Context action when available'],['Customize controls','HUD editor button']
  ]:[
   ['Move',[key('KeyW'),key('KeyA'),key('KeyS'),key('KeyD')].join(' / ')],['Look','Mouse in game viewport'],
