@@ -113,6 +113,13 @@ test('all terrain, landmark and transport meshes have finite bounds', () => {
       assert.ok(harbor.getObjectByName('harbor-paved-quay'));assert.ok(harbor.getObjectByName('harbor-yard-markings'));
       assert.equal(harbor.userData.harborContainerCount,10);assert.equal(harbor.userData.harborStackCount,7);
       for(let k=-3;k<=3;k++)assert.equal(world.obstacles.filter(o=>o.id===harborName+k&&o.maxY===2.8+(k%2===0?2.8:0)&&o.maxX-o.minX===4&&o.maxZ-o.minZ===9).length,1);
+      for(const name of id==='suryagarh'?['Mountain Dam','Riverside Bridge','Desert Quarry']:['Blackstone Quarry']){
+        const retaining=world.group.getObjectByName(name+' retaining works');
+        assert.ok(retaining);assert.ok(retaining.getObjectByName(name.includes('Quarry')?'quarry-chiseled-masonry':'retaining-concrete-piers'));
+        assert.ok(retaining.getObjectByName('retaining-service-relief'));assert.equal(retaining.userData.retainingBlockCount,7);
+        if(name==='Riverside Bridge')assert.ok(retaining.getObjectByName('bridge-approach-deck'));
+        for(let k=-3;k<=3;k++)assert.equal(world.obstacles.filter(o=>o.id===name+k&&o.maxY===2.8+(k%2===0?2.8:0)&&o.maxX-o.minX===4&&o.maxZ-o.minZ===9).length,1);
+      }
       const city=id==='suryagarh'?'Suryagarh City':'Ashfall City';
       const district=world.group.getObjectByName(city+' streetscape');
       assert.ok(district,id+' actual city district group');

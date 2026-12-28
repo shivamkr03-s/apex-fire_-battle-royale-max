@@ -5,6 +5,7 @@ import { Sliders, Volume2, X } from 'lucide-react';
 import type { ControlScheme, GraphicsPreset } from '../game/catalog';
 import type { SettingsState } from '../game/types';
 import {TouchCalibration} from './TouchCalibration';
+import {MasterAudioControl} from './MasterAudioControl';
 
 interface SettingsModalProps {
   settings: SettingsState;
@@ -110,6 +111,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
             />
           </label>
 
+          <MasterAudioControl settings={settings} onChange={onChange}/>
           <label className="flex flex-col gap-1">
             <div className="flex justify-between text-xs font-mono text-slate-300">
               <span className="flex items-center gap-1"><Volume2 className="w-3.5 h-3.5" /> SFX VOLUME</span>

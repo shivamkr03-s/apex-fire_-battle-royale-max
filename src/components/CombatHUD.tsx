@@ -23,6 +23,7 @@ import {MatchResults} from './MatchResults';
 import {PreparationClock,RoundScore,RoundIntermission} from './RoundPresentation';
 import {PracticeGuide,ControlsHelp} from './PracticeGuide';
 import {GraphicsDiagnostics} from './GraphicsDiagnostics';
+import {MasterAudioControl} from './MasterAudioControl';
 import {useMatchCaptions,MatchCaptionRail,RecentMatchCaptions} from './MatchCaptions';
 import {observedPractice} from '../game/trainingPractice';
 import type { CombatEngine, CombatHudSnapshot } from '../game/three/CombatEngine';
@@ -1028,6 +1029,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         <div className="fixed inset-0 z-40 bg-slate-950/85 flex items-center justify-center p-4 pointer-events-auto">
           <div className="w-full max-w-sm max-h-[95dvh] overflow-y-auto bg-slate-900 border border-amber-500/60 p-6 flex flex-col gap-3 text-center">
             <div className="font-display font-bold text-2xl text-amber-400 tracking-wider">MATCH PAUSED</div>
+            <MasterAudioControl settings={settings} onChange={onUpdateSettings}/>
             <ControlsHelp touch={showTouchControls} bindings={settings.bindings}/>
             {settings.telemetry&&<GraphicsDiagnostics sample={hud.diagnostics} detail paused/>}
             {settings.matchCaptions&&<RecentMatchCaptions history={captions.history}/>}

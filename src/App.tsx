@@ -68,7 +68,7 @@ export default function App() {
 
   const updateSettings = useCallback((input: SettingsState) => {
     const next=sanitizeSettings(input);setSettings(next);
-    soundEngine.setVolumes(1, next.sfxVolume, next.bgmVolume);
+    soundEngine.applyAudioPreferences(next,true);
     combatEngineRef.current?.setAutoFire(next.autoFire);
     try {
       window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
@@ -86,8 +86,8 @@ export default function App() {
   // Apply saved audio sliders even when an embedded/mobile session auto-starts.
   // The engine waits for a real pointer or keyboard gesture to unlock audio.
   useEffect(() => {
-    soundEngine.setVolumes(1, settings.sfxVolume, settings.bgmVolume);
-  }, [settings.sfxVolume, settings.bgmVolume]);
+    soundEngine.applyAudioPreferences(settings);
+  }, [settings.masterVolume,settings.audioMuted,settings.sfxVolume, settings.bgmVolume]);
 
   useEffect(() => {
     soundEngine.setAmbience(screen === 'lobby' ? 'lobby' : screen === 'playing' ? 'match' : 'quiet');
@@ -133,10 +133,10 @@ export default function App() {
   },[screen]);
 
   const enterLobby = useCallback(() => {
-    soundEngine.setVolumes(1, settings.sfxVolume, settings.bgmVolume);
+    soundEngine.applyAudioPreferences(settings,true);
     soundEngine.playUiClick();
     setScreen('lobby');
-  }, [settings.sfxVolume, settings.bgmVolume]);
+  }, [settings.masterVolume,settings.audioMuted,settings.sfxVolume, settings.bgmVolume]);
 
   // Title Screen Enter/Space keyboard start
   useEffect(() => {

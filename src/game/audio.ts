@@ -1,4 +1,5 @@
 import type { WeaponCategory } from './catalog';
+import type {SettingsState} from './types';
 
 export type AmbienceScene = 'quiet' | 'lobby' | 'match';
 
@@ -152,26 +153,30 @@ export class SoundEngine {
     }
   }
 
-  public setMuted(muted: boolean) {
-    if (muted === this.muted) return;
-    this.muted = muted;
+  private applyMix(master:number,sfx:number,music:number,muted:boolean,gesture=false){
+    const wasSilent=this.muted||this.masterVol===0;
+    this.masterVol=normalizedVolume(master);
+    this.sfxVol=normalizedVolume(sfx);
+    this.musicVol=normalizedVolume(music);
+    this.muted=muted;
     this.updateMix();
-    if (muted) {
-      this.stopScheduledAmbience();
-      this.unbindGesture();
-    } else {
-      this.syncAmbience();
-    }
+    // A genuine settings interaction can unlock audio after starting muted,
+    // while loading saved preferences must never create a context by itself.
+    if(gesture&&wasSilent&&!muted&&this.masterVol>0&&(this.sfxVol>0||this.musicVol>0))this.ensureContext(true);
+    this.syncAmbience();
   }
 
+  public setMuted(muted: boolean) {
+    if(muted!==this.muted)this.applyMix(this.masterVol,this.sfxVol,this.musicVol,muted);
+  }
   public isMuted(): boolean { return this.muted; }
 
   public setVolumes(master: number, sfx: number, music: number) {
-    this.masterVol = normalizedVolume(master);
-    this.sfxVol = normalizedVolume(sfx);
-    this.musicVol = normalizedVolume(music);
-    this.updateMix();
-    this.syncAmbience();
+    this.applyMix(master,sfx,music,this.muted);
+  }
+
+  public applyAudioPreferences(p:Pick<SettingsState,'masterVolume'|'audioMuted'|'sfxVolume'|'bgmVolume'>,gesture=false){
+    this.applyMix(p.masterVolume??1,p.sfxVolume,p.bgmVolume,p.audioMuted===true,gesture);
   }
 
   // Per-voice envelopes are independent of the master/sfx gain, which also

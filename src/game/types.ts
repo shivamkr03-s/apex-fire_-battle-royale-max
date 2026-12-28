@@ -101,6 +101,8 @@ export interface SettingsState {
   joystickResponse?:'precision'|'linear'|'quick';
   touchLookScale?:number;
   invertTouchLookY?:boolean;
+  masterVolume?:number;
+  audioMuted?:boolean;
   sfxVolume: number;
   bgmVolume: number;
   difficulty?:number;

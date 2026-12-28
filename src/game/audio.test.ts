@@ -131,3 +131,31 @@ test('gesture unlock, one score scheduler, independent sliders, mute and backgro
     else delete (globalThis as any).document;
   }
 });
+
+test('saved master mute suppresses context and ambience; unmute restores the exact independent mix atomically',()=>{
+ const oldWindow=Object.getOwnPropertyDescriptor(globalThis,'window'),oldDocument=Object.getOwnPropertyDescriptor(globalThis,'document');
+ const timers=new Map<number,()=>void>();let id=0;
+ const win=Object.assign(new EventTarget(),{AudioContext:FakeContext,setInterval:(fn:()=>void)=>{timers.set(++id,fn);return id;},clearInterval:(key:number)=>timers.delete(key)});
+ const doc=Object.assign(new EventTarget(),{hidden:false});
+ Object.defineProperty(globalThis,'window',{configurable:true,value:win});Object.defineProperty(globalThis,'document',{configurable:true,value:doc});
+ try{
+  FakeContext.instances.length=0;const engine=new SoundEngine();
+  const p={masterVolume:.4,audioMuted:true,sfxVolume:.2,bgmVolume:.8};
+  engine.applyAudioPreferences(p);engine.startLobbyAmbience();win.dispatchEvent(new Event('pointerup'));engine.playUiClick();
+  assert.equal(FakeContext.instances.length,0,'saved mute creates no context and no effects');
+  engine.applyAudioPreferences({...p,audioMuted:false},true);
+  const ctx=FakeContext.instances[0];assert.ok(ctx);assert.equal(timers.size,1);
+  assert.equal(ctx.gains[0].gain.value,.4);assert.equal(ctx.gains[1].gain.value,.2);assert.equal(ctx.gains[2].gain.value,.8);
+  engine.applyAudioPreferences({...p,masterVolume:.6,sfxVolume:.3,bgmVolume:.7});
+  assert.equal(engine.isMuted(),true);assert.equal(ctx.gains[0].gain.value,0);assert.equal(ctx.gains[1].gain.value,.3);assert.equal(ctx.gains[2].gain.value,.7);assert.equal(timers.size,0);
+  const oldSourceCount=ctx.sources.length;engine.playUiClick();assert.equal(ctx.sources.length,oldSourceCount);
+  engine.applyAudioPreferences({...p,masterVolume:.6,sfxVolume:.3,bgmVolume:.7,audioMuted:false},true);
+  assert.equal(ctx.gains[0].gain.value,.6);assert.equal(ctx.gains[1].gain.value,.3);assert.equal(ctx.gains[2].gain.value,.7);assert.equal(timers.size,1);
+  engine.applyAudioPreferences({...p,masterVolume:0,audioMuted:false});assert.equal(ctx.gains[0].gain.value,0);assert.equal(timers.size,0);
+  engine.applyAudioPreferences({...p,masterVolume:.5,audioMuted:false},true);assert.equal(ctx.gains[0].gain.value,.5);assert.equal(timers.size,1);
+  engine.stopLobbyAmbience();assert.equal(timers.size,0);assert.equal(FakeContext.instances.length,1);
+ }finally{
+  if(oldWindow)Object.defineProperty(globalThis,'window',oldWindow);else delete (globalThis as any).window;
+  if(oldDocument)Object.defineProperty(globalThis,'document',oldDocument);else delete (globalThis as any).document;
+ }
+});

@@ -20,6 +20,7 @@ const index=page.replace('<script type="module"',config+'<script type="module"')
 assert.ok(Buffer.byteLength(index)<3000);assert.ok(!index.includes('data:model/'));
 fs.writeFileSync(path.join(root,'index.html'),index);fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({build:stamp,entry:jsOut,css:cssOut,models,assets:manifest},null,2));
 fs.copyFileSync('public/assets/characters/field-operator-MIT.txt',path.join(root,'web-assets','field-operator-MIT.txt'));
+fs.copyFileSync('ASSET_CREDITS.md',path.join(root,'ASSET_CREDITS.md'));
 console.log('Split web index',Buffer.byteLength(index),'bytes; client',Buffer.byteLength(code),'bytes; assets loaded independently.');
 // Keep deployment headers reproducible from the source release, not manual edits.
 const {webCacheConfig}=await import('./web-cache-policy.mjs');
