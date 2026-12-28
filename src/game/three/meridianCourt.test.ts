@@ -12,11 +12,13 @@ const tex=(name:string)=>{const t=new THREE.CanvasTexture({} as HTMLCanvasElemen
 function pack(){
  const maps={sandstone:tex('sandstone'),cobble:tex('cobble'),wood:tex('wood'),grass:tex('grass'),
   tarmac:tex('tarmac'),contactShadow:tex('contact'),bumpNoise:tex('bump'),water:tex('water')};
+ const coastalPhoto=Object.fromEntries(['whitePlaster','bluePlaster','palmBark'].map(k=>[k,{map:tex(k+'-photo'),normalMap:tex(k+'-normal'),roughnessMap:tex(k+'-roughness')}])) as NonNullable<ProceduralTexturePack['coastalPhoto']>;
+ const foliage=tex('licensed-foliage');
  const photo=Object.fromEntries(['sandstone','tarmac','grass','cobble','concrete'].map(k=>{
   const surface:PhotoSurface={map:tex(k+'-photo'),normalMap:tex(k+'-normal'),roughnessMap:tex(k+'-roughness')};
   return [k,surface];
  })) as NonNullable<ProceduralTexturePack['photo']>;
- return {...maps,photo,dispose:()=>{Object.values(maps).forEach(m=>m.dispose());Object.values(photo).forEach(p=>Object.values(p).forEach(t=>t.dispose()));}} satisfies ProceduralTexturePack;
+ return {...maps,photo,coastalPhoto,foliage,dispose:()=>{Object.values(maps).forEach(m=>m.dispose());Object.values(photo).forEach(p=>Object.values(p).forEach(t=>t.dispose()));Object.values(coastalPhoto).forEach(p=>Object.values(p).forEach(t=>t.dispose()));foliage.dispose();}} satisfies ProceduralTexturePack;
 }
 function nearly(a:number,b:number){assert.ok(Math.abs(a-b)<.001,`${a} ≠ ${b}`);}
 
@@ -33,7 +35,7 @@ test('Meridian is a distinct real world with textured surfaces, bounded art and 
   assert.equal(world.spawnPointsA.length,4);assert.equal(world.spawnPointsB.length,4);
   assert.notEqual(world.group.getObjectByName('meridian-original-city-horizon'),undefined);
   const details=world.group.getObjectByName('meridian-facade-pbr-and-detail');
-  assert.equal(details?.children.length,5);
+  assert.equal(details?.children.length,7);
   assert.ok(world.group.getObjectByName('meridian-iron-drainage') instanceof THREE.InstancedMesh);
   const asphalt=world.group.getObjectByName('meridian-weathered-asphalt') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
   assert.equal(asphalt.material.map,material.photo.tarmac.map);
@@ -53,9 +55,45 @@ test('Meridian is a distinct real world with textured surfaces, bounded art and 
     triangles+=(n.geometry.index?.count??n.geometry.attributes.position.count)/3*mult;
    }
   });
-  assert.ok(batches<65,`render batches ${batches}`);
-  assert.ok(triangles<25000,`geometry triangles ${triangles}`);
+  assert.ok(batches<=78,`render batches ${batches}`);
+  assert.ok(triangles<=70000,`geometry triangles ${triangles}`);
   console.log(`Meridian geometry: ${world.obstacles.length} solids, ${batches} meshes, ${triangles} instanced triangles.`);
+ }finally{disposeTree(world.group);material.dispose();}
+});
+
+test('Meridian uses photographed plaster and roof surfaces, recessed arches and modeled within-footprint foliage',()=>{
+ const material=pack(),world=buildMeridianCourt(material);
+ try{
+  const white=world.group.getObjectByName('meridian-hall-1-1')!,blue=world.group.getObjectByName('meridian-hall-1--1')!;
+  const w=white.getObjectByName('meridian-recessed-photographic-wall') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+  const b=blue.getObjectByName('meridian-recessed-photographic-wall') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+  assert.equal(w.material.map,material.coastalPhoto.whitePlaster.map);
+  assert.equal(w.material.normalMap,material.coastalPhoto.whitePlaster.normalMap);
+  assert.equal(b.material.map,material.coastalPhoto.bluePlaster.map);
+  const roof=white.getObjectByName('meridian-photographic-roof-deck') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+  assert.equal(roof.material.map,material.photo.tarmac.map);
+  const arch=world.group.getObjectByName('meridian-modeled-arched-window-relief') as THREE.InstancedMesh;
+  const pane=world.group.getObjectByName('meridian-arched-opaque-glazing') as THREE.InstancedMesh;
+  assert.ok(arch.geometry instanceof THREE.ExtrudeGeometry);
+  assert.equal((arch.geometry.parameters.shapes as THREE.Shape).holes.length,1);
+  assert.ok(pane.count>=96);
+  assert.equal(arch.count,pane.count);
+  const vegetation=world.group.getObjectByName('meridian-modeled-botanical-planters')!;
+  assert.equal(vegetation.userData.bladeCount,360);
+  const blades=vegetation.getObjectByName('meridian-curved-3d-leaves') as THREE.Mesh;
+  const leafy=vegetation.getObjectByName('meridian-licensed-photographic-leaf-mass') as THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+  assert.equal(leafy.material.map,material.foliage);assert.equal(leafy.material.alphaTest,.43);
+  const bb=new THREE.Box3().setFromObject(blades);
+  assert.ok(bb.min.y>.35&&bb.max.y<=.921&&bb.max.y-bb.min.y>.36,'real modeled vertical leaf profile');
+  const planters=meridianCourtBlocks.filter(b=>b.style==='planter');
+  const p=blades.geometry.attributes.position;
+  for(let i=0;i<p.count;i++)assert.ok(planters.some(b=>Math.abs(p.getX(i)-b.x)<=b.width/2&&Math.abs(p.getZ(i)-b.z)<=b.depth/2));
+  assert.ok(world.group.getObjectByName('meridian-standing-seam-roof-relief') instanceof THREE.InstancedMesh);
+  const foundation=world.group.getObjectByName('meridian-distant-city-foundation')!;
+  const box=new THREE.Box3().setFromObject(foundation);
+  assert.ok(box.max.y<0);
+  assert.ok(box.max.x>MERIDIAN_RADIUS*2);
+  assert.ok(!world.obstacles.some(o=>o.id==='meridian-distant-city-foundation'));
  }finally{disposeTree(world.group);material.dispose();}
 });
 
