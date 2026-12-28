@@ -375,6 +375,8 @@ export class CombatEngine {
   private touchFire = false;
   private autoFire = false;
   private paused = false;
+  private manuallyPaused=false;
+  private hudEditing=false;
   private disposed = false;
   private timerHandle: number | null = null;
   private timerKind:'raf'|'timeout'='raf';
@@ -968,7 +970,11 @@ export class CombatEngine {
     },'image/png');
   }
 
-  public setPaused(p: boolean): void {
+  public setPaused(p:boolean):void{this.manuallyPaused=p;this.applyPauseState();}
+  /** Local-only editor freeze independent of the manual pause menu. */
+  public setHudEditing(p:boolean):void{this.hudEditing=p;this.applyPauseState();}
+  private applyPauseState():void{
+    const p=this.manuallyPaused||this.hudEditing;
     if(this.paused===p)return;this.paused=p;
     if(p)this.onWindowBlur();
     if(p&&typeof document!=='undefined'&&document.pointerLockElement)document.exitPointerLock?.();
@@ -2000,7 +2006,7 @@ export class CombatEngine {
 
   public advanceSimulation(frames: number) {
     if(this.renderer)throw  new Error('Use the frame loop for live games');
-    for (let i=0;i<frames && !this.matchReported;i++){
+    for (let i=0;i<frames && !this.matchReported && !this.paused;i++){
       this.stepTime+=1/60;
       this.stepSimulation(1/60,this.stepTime);
       if(i%6===0)this.updateCamera(1/10);

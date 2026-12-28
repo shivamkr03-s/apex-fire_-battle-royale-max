@@ -319,3 +319,38 @@ canvas{touch-action:none;}
 .match-caption-history h3{display:flex;align-items:center;gap:6px;margin:0;color:#c4ebee;font-size:13px;font-weight:800}
 .match-caption-history ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}.match-caption-history li{display:flex;align-items:flex-start;gap:6px;font-size:11px;padding:5px 6px;background:#13323f;border-radius:3px}.match-caption-history li svg{color:#ffd495;flex-shrink:0}.match-caption-history small,.match-caption-history p{font-size:10px;color:#a3c3cd;margin:0}
 @media(max-width:600px){.match-caption-rail{max-width:35vw;padding:3px 4px;font-size:9px}.match-caption-rail>span{font-size:7px}.match-caption-rail svg{width:11px;height:11px}.match-caption-event svg{display:none}}
+
+/* Original Apex Control Studio: compact landscape, responsive portrait,
+ * actual field controls remain interactive and selected indicators stay visible. */
+.fx-hud-editor{position:fixed;top:clamp(10px,8vh,62px);left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 24px));max-height:55dvh;overflow:auto;z-index:40;background:linear-gradient(145deg,#122631f7,#08141efa);border:1px solid #5fb3bf99;box-shadow:0 16px 42px #02090db5;pointer-events:auto;padding:10px 12px;color:#e9f5f7;font-size:11px;display:grid;gap:7px;scrollbar-width:thin}
+.fx-hud-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #36525e;padding-bottom:6px}
+.fx-hud-head span{display:block;color:#83d8e5;font:700 9px/1.2 monospace;letter-spacing:.09em}
+.fx-hud-head strong{display:block;font-size:19px;line-height:1.1;letter-spacing:.045em}
+.fx-hud-editor button,.fx-hud-editor select{border:1px solid #54727e;background:#122631;padding:4px 8px;color:#dcedef;font-weight:700;min-height:26px}
+.fx-hud-editor button:disabled{opacity:.38;cursor:not-allowed}
+.fx-hud-editor button:focus-visible,.fx-hud-editor select:focus-visible,.fx-hud-editor input:focus-visible{outline:2px solid #ffc76e;outline-offset:2px}
+.fx-hud-editor .fx-hud-done{background:#80d9e2;color:#081623;border-color:#80d9e2;padding:5px 17px;letter-spacing:.08em}
+.fx-hud-control-row{display:flex;justify-content:space-between;align-items:end;gap:10px}
+.fx-hud-control-row label{display:grid;gap:3px;color:#a3c5ce;font:700 9px/1.2 monospace;flex:1}
+.fx-hud-control-row select{height:28px;font-size:12px;min-width:100px}
+.fx-hud-adjust{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px;align-items:center}
+.fx-hud-sliders{display:grid;gap:5px}
+.fx-hud-sliders label{display:grid;gap:1px}
+.fx-hud-sliders label span{display:flex;justify-content:space-between;color:#abc5ce}
+.fx-hud-sliders b{color:#ffdb9a;font-variant-numeric:tabular-nums}
+.fx-hud-sliders input[type=range]{width:100%;accent-color:#ffc76e}
+.fx-hud-sliders button{font-size:9px;min-height:21px;padding:2px}
+.fx-nudge{text-align:center;display:grid;justify-items:center;gap:2px}
+.fx-nudge div{display:flex;justify-content:center;gap:2px}
+.fx-nudge button{font-size:17px;line-height:1;padding:2px;width:31px;min-height:28px}
+.fx-nudge label{display:flex;align-items:center;gap:4px;color:#b5ccd4;font-size:9px;white-space:nowrap}
+.fx-hud-hint{font-size:10px;color:#aac7d1;line-height:1.3}
+.fx-hud-editor .fx-hud-reset{font-size:9px;min-height:21px;padding:2px;color:#e8bb79;justify-self:start}
+.hud-editing [data-hud-control]{outline:1px dashed #a7dbe6;outline-offset:2px;cursor:grab}
+.hud-editing [data-hud-selected=true]{outline:2px solid #ffc76e;outline-offset:2px;z-index:10}
+@media(max-width:600px) and (orientation:portrait){.fx-hud-editor{top:72px;max-height:44dvh;width:calc(100% - 20px);padding:8px}.fx-hud-adjust{grid-template-columns:minmax(0,1fr) 100px}}
+@media(max-height:470px) and (orientation:landscape){.fx-hud-editor{top:6px;max-height:62dvh;width:min(396px,calc(100% - 90px));padding:7px}.fx-hud-head strong{font-size:15px}.fx-hud-head span{font-size:8px}}
+.fx-hud-editor button[aria-pressed=true]{background:#ffc76e;border-color:#ffc76e;color:#0e2632}
+.fx-action-icon{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1}
+.fx-action-icon svg{width:17px;height:17px;stroke-width:2.2}
+.fx-action-icon small{font-size:8px;font-weight:800;letter-spacing:.05em}

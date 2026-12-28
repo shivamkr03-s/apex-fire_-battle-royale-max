@@ -2,6 +2,7 @@ import {buildLootVisual} from './lootVisual';
 import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
 import {applyTerrainSurface} from './terrainSurface';
 import {createCoastalWater} from './coastalWater';
+import {createShoreProfile,createShoreBeach} from './shorelineArt';
 import {centralPavement} from './centralPavement';
 import {buildArchitecturalContact} from './architecturalContact';
 import {buildIslandRoadNetwork,islandRoadSegments} from './roadNetwork';
@@ -301,17 +302,11 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   groundFull.userData.flightTerrainFull=extended;group.add(groundFull);
   if(extended){const low=makeIslandGround(192,96);low.userData.flightTerrainLow=true;low.visible=false;group.add(low);}
 
-  // Sandy coastal beach ring
-  const beachRing = new THREE.Mesh(new THREE.RingGeometry(islandRadius - 9, islandRadius + 7, 64), sandMat);
-  const coastUV = beachRing.geometry.attributes.uv;
-  for (let i = 0; i < coastUV.count; i++) coastUV.setXY(i, coastUV.getX(i) * 48, coastUV.getY(i) * 48);
-  beachRing.receiveShadow = true;
-  beachRing.rotation.x = -Math.PI / 2;
-  beachRing.position.y = 0.02;
-  group.add(beachRing);
-
-  // One radial ocean surface and one lightweight breaker batch.
-  const brOcean=createCoastalWater(islandRadius+5,islandRadius+700,tex.water);
+  // Original irregular visual shoreline with physically scaled wet sand.
+  // World collision and safe zone still use the old island radius.
+  const shoreline=createShoreProfile(islandRadius);
+  group.add(createShoreBeach(shoreline,sandMat));
+  const brOcean=createCoastalWater(islandRadius+5,islandRadius+700,tex.water,-.15,shoreline);
   group.add(brOcean);animatedParts.push({obj:brOcean,kind:'water'});
 
   // Same real in-game road footprints, now full-length photographed asphalt

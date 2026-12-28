@@ -68,6 +68,10 @@ test('real four coastal worlds integrate water, all BR roads and keep gameplay s
   assert.equal(Boolean(roads),id!=='coastal_village');
   assert.ok(!world.obstacles.some(x=>x.id==='road-photo-asphalt'||x.id==='shore-breakers'));
   assert.equal(world.groundHeightAt(0,0),0);
+  const beach=world.group.getObjectByName('coastal-wet-sand-shoreline');
+  assert.equal(!!beach,id!=='coastal_village');
+  if(beach){assert.ok((beach as THREE.Mesh).geometry.hasAttribute('color'));assert.ok(beach.userData.shoreSegments>=128);}
+
   const ocean=water.getObjectByName('depth-tinted-ocean') as THREE.Mesh;ocean.geometry.computeBoundingSphere();assert.ok(Math.abs(ocean.geometry.boundingSphere!.radius-outer)<.002);
  }
 });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {defaultSettings,sanitizeSettings} from './settings';
-import {applyHudLayout,cloneHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot} from './hudLayoutPresets';
+import {applyHudLayout,cloneHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot,HUD_CONTROLS,nudgeHudControl,hudControlOpacity} from './hudLayoutPresets';
 import {CombatHUD} from '../components/CombatHUD';
 import {CombatEngine,type CombatHudSnapshot} from './three/CombatEngine';
 
@@ -40,15 +40,39 @@ test('versioned transfer roundtrip is exact and invalid input never mutates live
  assert.equal(active.hudLayout.joystick.dx,0);
 });
 
+test('v1 six-control exports migrate without changing original offsets; v2 validates every utility and opacity',()=>{
+ const current=defaultSettings(),legacy=Object.fromEntries(HUD_CONTROLS.slice(0,6).map(k=>[k,{...current.hudLayout[k]}]));
+ legacy.fire.dx=-21;
+ const restored=importHudLayout(JSON.stringify({format:'apex-hud-v1',layout:legacy}));
+ assert.ok(restored);assert.equal(Object.keys(restored).length,12);assert.equal(restored.fire.dx,-21);
+ assert.deepEqual(restored.map,{dx:0,dy:0,scale:1});
+ assert.equal(importHudLayout(JSON.stringify({format:'apex-hud-v2',layout:legacy})),null);
+ restored.bag={dx:20,dy:-6,scale:1.1,opacity:.55};
+ assert.deepEqual(importHudLayout(exportHudLayout(restored)),restored);
+ assert.equal(importHudLayout(JSON.stringify({format:'apex-hud-v2',layout:{...restored,bag:{...restored.bag,opacity:0}}})),null);
+ assert.equal(sanitizeSettings({...current,hudLayout:restored}).hudLayout.bag.opacity,.55);
+ assert.equal(hudControlOpacity(restored.bag,.4),.55);assert.equal(hudControlOpacity(restored.map,.4),.4);
+ const moved=nudgeHudControl(restored.bag,{left:0,right:320,top:0,bottom:640},{left:250,right:300,top:540,bottom:580},100,0);
+ assert.equal(moved.dx,36);assert.equal(moved.opacity,.55);assert.equal(restored.bag.dx,20);
+});
 test('slot-applied real layout reaches existing gameplay HUD controls',()=>{
  let hud!:CombatHudSnapshot;
  const engine=new CombatEngine(null,{mode:'training',mapId:'coastal_village',playerName:'Test',characterId:'phantom',outfitId:'field_operator',primaryWeaponId:'m4a1_draco',evoLevel:1,graphicsPreset:'low',sensitivity:1,sfxVolume:0,onHudUpdate:s=>hud=s,onMatchFinished:()=>{}});
  try{
-  const base=sanitizeSettings({...defaultSettings(),controlScheme:'touch'}),slotLayout=cloneHudLayout(base.hudLayout);slotLayout.fire={dx:-37,dy:-18,scale:1.15};
+  const base=sanitizeSettings({...defaultSettings(),controlScheme:'touch'}),slotLayout=cloneHudLayout(base.hudLayout);slotLayout.fire={dx:-37,dy:-18,scale:1.15,opacity:.65};slotLayout.bag={dx:12,dy:-30,scale:1.1,opacity:.45};slotLayout.map={dx:10,dy:12,scale:1.05,opacity:.7};
   const saved=saveHudSlot({...base,hudLayout:slotLayout},1);
   const applied=applyHudLayout({...saved,hudLayout:base.hudLayout},saved.hudLayoutSlots![1]!);
   const html=renderToStaticMarkup(React.createElement(CombatHUD,{hud,engineRef:{current:engine},settings:applied,onUpdateSettings:()=>{},defaultHudLayout:base.hudLayout,isPaused:false,onTogglePause:()=>{},onReturnLobby:()=>{},onPlayAgain:()=>{}}));
   assert.match(html,/data-hud-control="fire" style="[^"]*translate\(-37px, -18px\) scale\(1\.15\)/);
+  assert.match(html,/data-hud-control="bag" style="opacity:0\.45;[^"]*translate\(12px, -30px\) scale\(1\.1\)/);
+  assert.match(html,/data-hud-control="map" style="opacity:0\.7;[^"]*translate\(10px, 12px\) scale\(1\.05\)/);
   assert.match(html,/aria-label="Movement joystick"/);
+  assert.ok(HUD_CONTROLS.filter(k=>k!=='bandage').every(k=>html.includes('data-hud-control="'+k+'"')));
+  // A live local editor freezes the match clock, and a manual pause must not
+  // be accidentally resumed when the editor is closed.
+  const before=engine.advanceSimulation(1).time;
+  engine.setHudEditing(true);assert.equal(engine.advanceSimulation(30).time,before);
+  engine.setPaused(true);engine.setHudEditing(false);assert.equal(engine.advanceSimulation(30).time,before);
+  engine.setPaused(false);assert.ok(engine.advanceSimulation(1).time>before);
  }finally{engine.dispose();}
 });

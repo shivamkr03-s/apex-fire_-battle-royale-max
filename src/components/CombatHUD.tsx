@@ -1,11 +1,14 @@
 import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag} from '../game/touchInput';
-import {applyHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot} from '../game/hudLayoutPresets';
+import {applyHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot,HUD_CONTROLS,HUD_CONTROL_NAMES,nudgeHudControl,hudControlOpacity} from '../game/hudLayoutPresets';
 import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
 import { keyLabel } from '../game/controls';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Backpack,
+  ArrowUp,
+  ArrowDown,
+  RefreshCw,
   Crosshair,
   Heart,
   Move,
@@ -19,7 +22,7 @@ import {
 } from 'lucide-react';
 import { WEAPONS } from '../game/catalog';
 import { isInsideSafeZone, type LootRarity } from '../game/rules';
-import type { HudControlKey, HudLayoutConfig, MatchRecord, PlayerProfileState, SettingsState } from '../game/types';
+import type { HudControlKey, HudControlPos, HudLayoutConfig, MatchRecord, PlayerProfileState, SettingsState } from '../game/types';
 import {MatchResults} from './MatchResults';
 import {PreparationClock,RoundScore,RoundIntermission} from './RoundPresentation';
 import {PracticeGuide,ControlsHelp} from './PracticeGuide';
@@ -81,6 +84,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{if(hud.mode==='training'&&backpackOpen)setPracticeBagOpened(true);},[hud.mode,backpackOpen]);
   const [layoutEditMode, setLayoutEditMode] = useState(false);
   const [selectedControl, setSelectedControl] = useState<HudControlKey>('fire');
+  const [preciseNudge,setPreciseNudge]=useState(false);
   const [selectedHudSlot,setSelectedHudSlot]=useState<0|1|2>(0);
   const [hudLayoutPreview,setHudLayoutPreview]=useState<HudLayoutConfig|null>(null);
   const [hudTransfer,setHudTransfer]=useState('');
@@ -88,6 +92,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const hudSlots=useMemo(()=>normalizeHudSlots(settings.hudLayoutSlots,settings.hudLayout),[settings.hudLayoutSlots,settings.hudLayout]);
   const displayedLayout=(layoutEditMode&&hudLayoutPreview)||settings.hudLayout;
   useEffect(()=>{if(!layoutEditMode){setHudLayoutPreview(null);setHudTransferMessage('');}},[layoutEditMode]);
+  useEffect(()=>{
+    const engine=engineRef.current;engine?.setHudEditing(layoutEditMode);
+    return ()=>{engine?.setHudEditing(false);};
+  },[engineRef,layoutEditMode]);
+  useEffect(()=>{if(isPaused)setLayoutEditMode(false);},[isPaused]);
 
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
   const joyOwner=useRef(new TouchOwner());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const dragOwner=useRef(new TouchOwner());
@@ -106,6 +115,10 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       const target=e.target as HTMLElement|null;
       if(target?.matches?.('input,textarea,select,[contenteditable=true]'))return;
       const code = settings.bindings?.[e.code] ?? e.code;
+      if(layoutEditMode){
+        if(code==='Escape'||code==='KeyP'){e.preventDefault();e.stopImmediatePropagation();setLayoutEditMode(false);}
+        return; // keyboard traversal is available; game inputs are frozen
+      }
       if (code === 'Escape' && (mapOpen || backpackOpen || layoutEditMode)) {
         e.stopImmediatePropagation();
         setMapOpen(false); setBackpackOpen(false); setLayoutEditMode(false);
@@ -205,11 +218,32 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     const saved=displayedLayout[key] || { dx:0,dy:0,scale:1 };
     const cfg=dragPreview?.key===key?{...saved,...dragPreview}:{...saved,...displayOffsets[key]};
     return {
-      opacity: layoutEditMode ? 1 : (settings.opacity ?? 1),
+      opacity: hudControlOpacity(saved,settings.opacity),
       touchAction: "none",
       transform: `translate(${cfg.dx}px, ${cfg.dy}px) scale(${cfg.scale})`,
     };
   };
+
+  const patchControl=(key:HudControlKey,patch:Partial<HudControlPos>)=>{
+    if(hudLayoutPreview)return;
+    onUpdateSettings({...settings,hudLayout:{...settings.hudLayout,[key]:{...settings.hudLayout[key],...patch}}});
+  };
+  const nudgeSelected=(x:number,y:number)=>{
+    if(hudLayoutPreview)return;
+    const root=hudRoot.current,el=root?.querySelector<HTMLElement>('[data-hud-control="'+selectedControl+'"]');
+    if(!root||!el)return;
+    const current={...settings.hudLayout[selectedControl],...displayOffsets[selectedControl]};
+    patchControl(selectedControl,nudgeHudControl(current,root.getBoundingClientRect(),el.getBoundingClientRect(),x*(preciseNudge?1:4),y*(preciseNudge?1:4)));
+  };
+  const utilityLayout=(key:HudControlKey)=>({
+    'data-hud-control':key,'data-hud-selected':layoutEditMode&&selectedControl===key?'true':undefined,
+    style:controlStyle(key),
+    onPointerDown:(e:React.PointerEvent<HTMLElement>)=>startLayoutDrag(key,e),
+    onPointerMove:moveLayoutDrag,
+    onPointerUp:(e:React.PointerEvent<HTMLElement>)=>endLayoutDrag(e),
+    onPointerCancel:(e:React.PointerEvent<HTMLElement>)=>endLayoutDrag(e,false),
+    onLostPointerCapture:(e:React.PointerEvent<HTMLElement>)=>endLayoutDrag(e,false),
+  });
 
   // Minimap coordinate mapping (island-centered in BR so full plane path + both zone rings show clearly, player-centered in CS)
   const isBr = hud.mode.startsWith('br_') || isIsland(hud.mapId);
@@ -230,7 +264,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const inDropPhase = hud.phase === 'plane' || hud.phase === 'freefall' || hud.phase === 'parachuting';
 
   return (
-    <div ref={hudRoot} className={'combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden'+(showTouchControls?' touch-hud':'')}>
+    <div ref={hudRoot} className={'combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden'+(showTouchControls?' touch-hud':'')+(layoutEditMode?' hud-editing':'')}>
       {/* Touch Camera Look Zone (Right half behind buttons) */}
       {showTouchControls && !layoutEditMode && !backpackOpen && !mapOpen && !isPaused && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting') && (
         <div
@@ -259,8 +293,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       <div className="flex items-start justify-between p-2 sm:p-3 gap-1.5 sm:gap-2">
         {/* Top-Left Minimap, Safe Zone Timer & Teammates */}
         <div className="flex flex-col gap-1 shrink-0">
-          <button type="button" aria-label="Tactical map" aria-expanded={mapOpen} title={'Tactical map ['+label('KeyM')+']'}
-            onClick={()=>{setBackpackOpen(false);setLayoutEditMode(false);setMapOpen(!mapOpen);}}
+          <button type="button" {...(!mapOpen?utilityLayout('map'):{})} aria-label="Tactical map" aria-expanded={mapOpen} title={'Tactical map ['+label('KeyM')+']'}
+            onClick={()=>{if(layoutEditMode)return;setBackpackOpen(false);setMapOpen(!mapOpen);}}
             className={'radar pointer-events-auto cursor-pointer bg-slate-950/90 border border-cyan-100/50 overflow-hidden '+(mapOpen ? 'expanded-map' : 'relative w-20 h-20 sm:w-32 sm:h-32')}>
             <svg viewBox="0 0 96 96" className="w-full h-full">
               <rect x="0" y="0" width="96" height="96" fill="#102c38" />
@@ -443,7 +477,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto">
             <button
               type="button"
-              onClick={() => onUpdateSettings({ ...settings, autoFire: !settings.autoFire })}
+              onClick={() => !layoutEditMode&&onUpdateSettings({ ...settings, autoFire: !settings.autoFire })}
               title="Toggle Auto-Fire"
               className={`px-1.5 sm:px-2 py-1.5 text-[9px] sm:text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
                 hud.autoFire
@@ -469,7 +503,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             </button>
             <button
               type="button"
-              onClick={onTogglePause}
+              onClick={()=>{setLayoutEditMode(false);onTogglePause();}}
               aria-label="Pause Game"
               className="p-1.5 sm:p-2 bg-slate-950/90 hover:bg-slate-800 border border-slate-600 text-white cursor-pointer"
             >
@@ -564,7 +598,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       )}
 
       {/* INTERACTION PROMPT (VEHICLE / REVIVE / LOOT) */}
-      {!inDropPhase && !mapOpen && (hud.door || hud.nearbyVehicle || hud.inVehicle || hud.nearbyReviveName || hud.nearbyLoot) && (
+      {!inDropPhase && !mapOpen && !layoutEditMode && (hud.door || hud.nearbyVehicle || hud.inVehicle || hud.nearbyReviveName || hud.nearbyLoot) && (
         <div className="absolute bottom-36 left-1/2 -translate-x-1/2 pointer-events-auto">
           <button
             type="button"
@@ -685,48 +719,29 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
       {/* HUD LAYOUT CUSTOMIZER BAR */}
       {layoutEditMode && (
-        <div className="fixed top-28 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:top-16 max-w-md max-h-[42dvh] overflow-y-auto mx-auto z-40 bg-slate-950/95 border border-amber-400 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-auto shadow-xl">
-          <div className="font-display font-bold text-[11px] sm:text-xs text-amber-300">
-            {hudLayoutPreview?'PREVIEW · NOT YET APPLIED':'DRAG BUTTONS · EDITING: '+selectedControl.toUpperCase()}
+        <section className="fx-hud-editor" aria-label="Custom HUD editor">
+          <header className="fx-hud-head">
+            <div><span>CONTROL STUDIO · LOCAL MATCH FROZEN</span><strong>{hudLayoutPreview?'PREVIEW ONLY':'CUSTOM HUD'}</strong></div>
+            <button type="button" onClick={()=>setLayoutEditMode(false)} className="fx-hud-done">DONE</button>
+          </header>
+          <div className="fx-hud-control-row">
+            <label>EDIT CONTROL<select aria-label="Select HUD control" value={selectedControl} onChange={e=>setSelectedControl(e.target.value as HudControlKey)}>{HUD_CONTROLS.map(key=><option key={key} value={key}>{HUD_CONTROL_NAMES[key]}</option>)}</select></label>
+            <button type="button" disabled={!!hudLayoutPreview} onClick={()=>patchControl(selectedControl,{...defaultHudLayout[selectedControl],opacity:undefined})}>RESET SELECTED</button>
           </div>
-          <label className="flex items-center gap-2 text-[11px] font-mono text-white">
-            SIZE
-            <input
-              type="range"
-              min={0.7}
-              max={1.45}
-              step={0.05}
-              value={displayedLayout[selectedControl]?.scale ?? 1}
-              disabled={!!hudLayoutPreview}
-              onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  hudLayout: {
-                    ...settings.hudLayout,
-                    [selectedControl]: { ...settings.hudLayout[selectedControl], scale: Number(e.target.value) },
-                  },
-                })
-              }
-              className="w-20 sm:w-24 accent-amber-400"
-            />
-          </label>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={!!hudLayoutPreview}
-              onClick={() => {setHudLayoutPreview(null);onUpdateSettings({ ...settings, hudLayout: defaultHudLayout });}}
-              className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200 border border-slate-600 cursor-pointer"
-            >
-              RESET
-            </button>
-            <button
-              type="button"
-              onClick={() => setLayoutEditMode(false)}
-              className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-display font-bold cursor-pointer"
-            >
-              DONE
-            </button>
+          <div className="fx-hud-adjust">
+            <div className="fx-hud-sliders">
+              <label><span>Size <b>{Math.round((displayedLayout[selectedControl]?.scale??1)*100)}%</b></span><input aria-label="Selected HUD control size" type="range" min={.7} max={1.45} step={.05} disabled={!!hudLayoutPreview} value={displayedLayout[selectedControl]?.scale??1} onChange={e=>patchControl(selectedControl,{scale:Number(e.target.value)})}/></label>
+              <label><span>Opacity <b>{Math.round(hudControlOpacity(displayedLayout[selectedControl],settings.opacity)*100)}%</b></span><input aria-label="Selected HUD control opacity" type="range" min={.3} max={1} step={.05} disabled={!!hudLayoutPreview} value={hudControlOpacity(displayedLayout[selectedControl],settings.opacity)} onChange={e=>patchControl(selectedControl,{opacity:Number(e.target.value)})}/></label>
+              <button type="button" disabled={!!hudLayoutPreview} onClick={()=>patchControl(selectedControl,{opacity:undefined})}>USE GLOBAL OPACITY</button>
+            </div>
+            <div className="fx-nudge">
+              <button type="button" aria-label="Nudge selected HUD control up" disabled={!!hudLayoutPreview} onClick={()=>nudgeSelected(0,-1)}>↑</button>
+              <div><button type="button" aria-label="Nudge selected HUD control left" disabled={!!hudLayoutPreview} onClick={()=>nudgeSelected(-1,0)}>←</button><button type="button" aria-label="Nudge selected HUD control down" disabled={!!hudLayoutPreview} onClick={()=>nudgeSelected(0,1)}>↓</button><button type="button" aria-label="Nudge selected HUD control right" disabled={!!hudLayoutPreview} onClick={()=>nudgeSelected(1,0)}>→</button></div>
+              <label><input type="checkbox" checked={preciseNudge} onChange={e=>setPreciseNudge(e.target.checked)}/> 1 px precision</label>
+            </div>
           </div>
+          <div className="fx-hud-hint">Drag controls directly on the field. Changes are saved locally; slot previews need Apply.</div>
+          <button type="button" disabled={!!hudLayoutPreview} onClick={()=>{setHudLayoutPreview(null);onUpdateSettings({...settings,hudLayout:defaultHudLayout});}} className="fx-hud-reset">RESET ALL CONTROLS</button>
           <div className="w-full flex flex-wrap items-center gap-1 text-[10px] sm:text-xs font-mono">
             {([0,1,2] as const).map(i=><button type="button" key={i} aria-pressed={i===selectedHudSlot} onClick={()=>{setSelectedHudSlot(i);setHudLayoutPreview(null);setHudTransferMessage('');}}
               className={'px-2 py-1 border cursor-pointer '+(selectedHudSlot===i?'bg-amber-400 text-slate-950 border-amber-300':'border-slate-600 text-slate-200')}>HUD {i+1} · {hudSlots[i]?'SAVED':'EMPTY'}</button>)}
@@ -743,12 +758,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               <textarea aria-label="HUD layout transfer JSON" className="h-14 w-full bg-slate-900 border border-slate-600 p-1 font-mono text-[10px] text-white" maxLength={12000} value={hudTransfer} onChange={e=>setHudTransfer(e.target.value)} placeholder="Paste exported Apex HUD JSON"/>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={()=>{setHudTransfer(exportHudLayout(displayedLayout));setHudTransferMessage('Copy the JSON above to back up this layout');}} className="border border-slate-500 px-2 py-1">EXPORT SHOWN</button>
-                <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (six controls required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
+                <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (complete v1 or v2 required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
               </div>
             </div>
           </details>
           {hudTransferMessage&&<div className="w-full text-[10px] text-cyan-100" role="status">{hudTransferMessage}</div>}
-        </div>
+        </section>
       )}
 
       {hud.phase==='round_end'&&!isPaused&&!mapOpen&&!backpackOpen&&!layoutEditMode&&<RoundIntermission hud={hud}/>}
@@ -838,7 +853,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         <div className="hud-utility order-2 sm:order-1 flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
           <button
             type="button"
-            onClick={() => setBackpackOpen((v) => !v)}
+            {...utilityLayout('bag')}
+            onClick={() => !layoutEditMode&&setBackpackOpen((v) => !v)}
             aria-label="Open Backpack"
             className={`px-2 sm:px-2.5 py-1.5 sm:py-2 border text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1 ${
               backpackOpen
@@ -852,7 +868,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           <button
             type="button"
-            onClick={() => engineRef.current?.triggerGlooWall()}
+            {...utilityLayout('barrier')}
+            onClick={() => !layoutEditMode&&engineRef.current?.triggerGlooWall()}
             aria-label="Deploy Flux Wall" title={'Deploy Flux Wall ['+label('KeyQ')+']'}
             className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-cyan-400/60 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
           >
@@ -862,7 +879,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           <button
             type="button"
-            onClick={() => engineRef.current?.triggerMedkit()}
+            {...utilityLayout('medkit')}
+            onClick={() => !layoutEditMode&&engineRef.current?.triggerMedkit()}
             aria-label="Use medkit" title={'Use Medkit ['+label('Digit4')+']'}
             className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-emerald-400/60 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
           >
@@ -870,10 +888,11 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <span>{hud.medkits}</span>
           </button>
 
-          {hud.mode.startsWith('br_') && (
+          {(hud.mode.startsWith('br_')||layoutEditMode) && (
             <button
               type="button"
-              onClick={() => engineRef.current?.triggerBandage()}
+              {...utilityLayout('bandage')}
+              onClick={() => !layoutEditMode&&engineRef.current?.triggerBandage()}
               aria-label="Use bandage" title={'Use Bandage ['+label('KeyV')+']'}
               className="px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-950/90 hover:bg-slate-800 border border-slate-500 text-white text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1"
             >
@@ -884,7 +903,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
           <button
             type="button"
-            title={hud.skillName+' ['+label('KeyE')+']'} onClick={() => engineRef.current?.triggerSkill()}
+            {...utilityLayout('skill')} aria-label="Activate skill"
+            title={hud.skillName+' ['+label('KeyE')+']'} onClick={() => !layoutEditMode&&engineRef.current?.triggerSkill()}
             className={`px-1.5 sm:px-2 py-1.5 sm:py-2 border text-[11px] sm:text-xs font-mono cursor-pointer flex items-center gap-1 ${
               hud.skillActive
                 ? 'bg-amber-500 text-slate-950 border-amber-200'
@@ -922,7 +942,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               <button
                 key={`${s.id}_${idx}`}
                 type="button"
-                onClick={() => engineRef.current?.switchWeaponSlot(idx as 0 | 1 | 2)}
+                onClick={() => !layoutEditMode&&engineRef.current?.switchWeaponSlot(idx as 0 | 1 | 2)}
                 className={`px-2 py-1.5 border text-left cursor-pointer ${
                   active
                     ? 'bg-slate-950/95 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.28)] min-w-[74px] sm:min-w-[88px]'
@@ -946,7 +966,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
         <>
           {/* Left Virtual Joystick */}
           <div
-            data-hud-control="joystick" style={controlStyle('joystick')}
+            data-hud-control="joystick" data-hud-selected={layoutEditMode&&selectedControl==='joystick'?'true':undefined} style={controlStyle('joystick')}
             onPointerDown={(e) => {
               if (layoutEditMode) startLayoutDrag('joystick', e);
               else handleJoyStart(e);
@@ -973,7 +993,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           {(!inDropPhase||layoutEditMode)&&<>
           <button
             type="button"
-            data-hud-control="scope" style={controlStyle('scope')}
+            aria-label="Aim" data-hud-control="scope" data-hud-selected={layoutEditMode&&selectedControl==='scope'?'true':undefined} style={controlStyle('scope')}
             onPointerDown={(e) => startLayoutDrag('scope', e)}
             onPointerMove={moveLayoutDrag}
             onPointerUp={(e)=>endLayoutDrag(e)}
@@ -984,12 +1004,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               layoutEditMode && selectedControl === 'scope' ? 'border-amber-400 text-amber-300' : 'border-cyan-400 text-cyan-300'
             }`}
           >
-            SCOPE
+            <span className="fx-action-icon"><Crosshair aria-hidden="true"/><small>SCOPE</small></span>
           </button>
 
           <button
             type="button"
-            data-hud-control="jump" style={controlStyle('jump')}
+            aria-label="Jump" data-hud-control="jump" data-hud-selected={layoutEditMode&&selectedControl==='jump'?'true':undefined} style={controlStyle('jump')}
             onPointerDown={(e) => startLayoutDrag('jump', e)}
             onPointerMove={moveLayoutDrag}
             onPointerUp={(e)=>endLayoutDrag(e)}
@@ -1000,12 +1020,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               layoutEditMode && selectedControl === 'jump' ? 'border-amber-400' : 'border-slate-400'
             }`}
           >
-            JUMP
+            <span className="fx-action-icon"><ArrowUp aria-hidden="true"/><small>JUMP</small></span>
           </button>
 
           <button
             type="button"
-            data-hud-control="crouch" style={controlStyle('crouch')}
+            aria-label="Crouch" data-hud-control="crouch" data-hud-selected={layoutEditMode&&selectedControl==='crouch'?'true':undefined} style={controlStyle('crouch')}
             onPointerDown={(e) => startLayoutDrag('crouch', e)}
             onPointerMove={moveLayoutDrag}
             onPointerUp={(e)=>endLayoutDrag(e)}
@@ -1016,12 +1036,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               layoutEditMode && selectedControl === 'crouch' ? 'border-amber-400' : 'border-slate-400'
             }`}
           >
-            CROUCH
+            <span className="fx-action-icon"><ArrowDown aria-hidden="true"/><small>CROUCH</small></span>
           </button>
 
           <button
             type="button"
-            data-hud-control="reload" style={controlStyle('reload')}
+            aria-label="Reload" data-hud-control="reload" data-hud-selected={layoutEditMode&&selectedControl==='reload'?'true':undefined} style={controlStyle('reload')}
             onPointerDown={(e) => startLayoutDrag('reload', e)}
             onPointerMove={moveLayoutDrag}
             onPointerUp={(e)=>endLayoutDrag(e)}
@@ -1032,12 +1052,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               layoutEditMode && selectedControl === 'reload' ? 'border-amber-400' : 'border-slate-400'
             }`}
           >
-            RELOAD
+            <span className="fx-action-icon"><RefreshCw aria-hidden="true"/><small>RELOAD</small></span>
           </button>
 
           <button
             type="button"
-            data-hud-control="fire" style={controlStyle('fire')}
+            data-hud-control="fire" data-hud-selected={layoutEditMode&&selectedControl==='fire'?'true':undefined} style={controlStyle('fire')}
             onPointerDown={(e) => {
               if (layoutEditMode) startLayoutDrag('fire', e);
               else if(fireOwner.current.begin(e.pointerId)){capture(e.currentTarget,e.pointerId);engineRef.current?.setTouchFire(true);}
