@@ -1,9 +1,9 @@
-import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag} from '../game/touchInput';
+import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag,getTouchViewportSnapshot,subscribeTouchViewport} from '../game/touchInput';
 import {applyHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot,HUD_CONTROLS,HUD_CONTROL_NAMES,nudgeHudControl,hudControlOpacity} from '../game/hudLayoutPresets';
 import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
 import { keyLabel } from '../game/controls';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Backpack,
   ArrowUp,
@@ -68,9 +68,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   profile,
   onOpenCareer,
 }) => {
-  const isTouchDevice =
-    typeof window !== 'undefined' &&
-    ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 860);
+  const isTouchDevice=useSyncExternalStore(subscribeTouchViewport,getTouchViewportSnapshot,()=>false);
   const showTouchControls =
     settings.controlScheme === 'touch' || (settings.controlScheme === 'auto' && isTouchDevice);
 

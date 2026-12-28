@@ -354,3 +354,6 @@ canvas{touch-action:none;}
 .fx-action-icon{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1}
 .fx-action-icon svg{width:17px;height:17px;stroke-width:2.2}
 .fx-action-icon small{font-size:8px;font-weight:800;letter-spacing:.05em}
+/* Keep the exit command in view while the studio scrolls in short landscape
+ * or portrait; ensure automatic touch mode reacts to resize while frozen. */
+.fx-hud-head{position:sticky;top:0;z-index:2;background:#10232f;padding-top:3px}

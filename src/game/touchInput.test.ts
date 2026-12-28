@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';
-import {TouchOwner,joystickVector,clampTouchAxis,dragBounds,boundedDrag} from './touchInput';
+import {TouchOwner,joystickVector,clampTouchAxis,dragBounds,boundedDrag,prefersTouchViewport,subscribeTouchViewport} from './touchInput';
 import {CombatHUD} from '../components/CombatHUD';import {CombatEngine,type CombatHudSnapshot} from './three/CombatEngine';import type {HudLayoutConfig,SettingsState} from './types';import {cloneHudLayout,HUD_CONTROLS} from './hudLayoutPresets';
 
 test('movement, camera and hold buttons own separate pointers and release only their own finger',()=>{
@@ -13,6 +13,16 @@ test('scaled joystick has dead zone, normalized diagonal travel and finite input
 test('drag constraints keep a control inside the mobile HUD without mutating other controls',()=>{
  const limits=dragBounds({left:0,top:0,right:320,bottom:640},{left:240,top:500,right:294,bottom:554},15,5);
  assert.equal(boundedDrag(1000,limits.minX,limits.maxX),37);assert.equal(boundedDrag(-999,limits.minY,limits.maxY),-491);assert.equal(boundedDrag(5,10,-10),0);
+});
+test('touch viewport responds to resize even without a game tick, honors real touch and unsubscribes',()=>{
+ assert.equal(prefersTouchViewport(1280,0,false),false);
+ assert.equal(prefersTouchViewport(390,0,false),true);
+ assert.equal(prefersTouchViewport(844,0,false),true);
+ assert.equal(prefersTouchViewport(1280,2,false),true);
+ const target=new EventTarget();let count=0;
+ const release=subscribeTouchViewport(()=>count++,target as unknown as Pick<Window,'addEventListener'|'removeEventListener'>);
+ target.dispatchEvent(new Event('resize'));target.dispatchEvent(new Event('orientationchange'));assert.equal(count,2);
+ release();target.dispatchEvent(new Event('resize'));assert.equal(count,2);
 });
 test('actual match snapshot in touch HUD shows parachute controls only while airborne and restores actions on ground',()=>{
  let snap!:CombatHudSnapshot;const engine=new CombatEngine(null,{mode:'br_ranked',mapId:'emerald_island',playerName:'Test',characterId:'phantom',outfitId:'field_operator',primaryWeaponId:'m4a1_draco',evoLevel:1,graphicsPreset:'low',sensitivity:1,sfxVolume:0,onHudUpdate:s=>snap=s,onMatchFinished:()=>{}});

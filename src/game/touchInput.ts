@@ -34,3 +34,18 @@ export function dragBounds(outer:Rect,element:Rect,dx:number,dy:number,margin=4)
 export function boundedDrag(value:number,min:number,max:number):number{
   if(!Number.isFinite(value))return 0;if(min>max)return (min+max)/2;return Math.max(min,Math.min(max,value));
 }
+
+/** Input presentation is responsive while the renderer is paused too. A
+ * resize/orientation event must notify the React HUD even when no game
+ * snapshot is being emitted and all saved offsets already fit. */
+export function prefersTouchViewport(width:number,touchPoints:number,hasTouchEvent:boolean){
+ return hasTouchEvent||touchPoints>0||(Number.isFinite(width)&&width<860);
+}
+export function getTouchViewportSnapshot(){
+ return typeof window!=='undefined'&&prefersTouchViewport(window.innerWidth,navigator.maxTouchPoints??0,'ontouchstart' in window);
+}
+export function subscribeTouchViewport(notify:()=>void,target:Pick<Window,'addEventListener'|'removeEventListener'>|undefined=typeof window==='undefined'?undefined:window){
+ if(!target)return ()=>{};
+ target.addEventListener('resize',notify);target.addEventListener('orientationchange',notify);
+ return ()=>{target.removeEventListener('resize',notify);target.removeEventListener('orientationchange',notify);};
+}
