@@ -36,10 +36,24 @@ test('full and reduced rings cache only most recent map samples, and no shared m
   const p=repeated.attributes.position,x=p.getX(i),z=p.getZ(i),biome=terrainBiome(x,z,true);
   const c=new THREE.Color(0xc6a479).lerp(new THREE.Color(0x73965e),THREE.MathUtils.smoothstep(biome.wet,.24,.77));
   c.lerp(new THREE.Color(0x65736b),THREE.MathUtils.smoothstep(biome.rock,.63,.87)*.64).lerp(new THREE.Color(0xc1a782),(1-THREE.MathUtils.smoothstep(Math.min(Math.abs(x),Math.abs(z)),5,9))*.8);
+  const shoulder=1-THREE.MathUtils.smoothstep(Math.min(Math.abs(x),Math.abs(z)),5,9);
+  const village=(1-THREE.MathUtils.smoothstep(Math.hypot(x,z),85,126))*(1-shoulder);
+  c.lerp(new THREE.Color(0xe4ead0),village*.58);
   assert.ok(Math.abs(p.getY(i)-formerElevation(x,z,true))<.00001);
   const colors=repeated.attributes.color;assert.ok(Math.abs(colors.getX(i)-c.r)<.000001);
   assert.ok(Math.abs(colors.getY(i)-c.g)<.000001);assert.ok(Math.abs(colors.getZ(i)-c.b)<.000001);
  }
  const next=new THREE.RingGeometry(0,134,128,48).rotateX(-Math.PI/2);applyTerrainSurface(next,'emerald_island',128,48);
  assert.equal(terrainSampleCacheInfo().map,'emerald_island');assert.equal(terrainSampleCacheInfo().entries,1);assert.ok(terrainSampleCacheInfo().bytes<110000);
+});
+
+test('central grass retains brighter photographic albedo without changing ground height or road shoulders',()=>{
+ const points=new THREE.BufferGeometry();
+ points.setAttribute('position',new THREE.Float32BufferAttribute([20,0,50,24,0,54,2,0,55,2,0,59,160,0,160],3));
+ points.setIndex([0,1,2,2,3,4]);
+ applyTerrainSurface(points,'emerald_island',79,9);
+ const color=points.attributes.color;
+ assert.ok(color.getY(0)>.55&&color.getY(1)>.55);
+ assert.ok(color.getY(0)>color.getY(2)); // away from the dry road shoulder
+ for(let i=0;i<points.attributes.position.count;i++)assert.equal(points.attributes.position.getY(i),0);
 });

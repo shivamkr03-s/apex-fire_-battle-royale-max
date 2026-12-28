@@ -4,6 +4,7 @@ import {applyTerrainSurface} from './terrainSurface';
 import {createCoastalWater} from './coastalWater';
 import {createShoreProfile,createShoreBeach} from './shorelineArt';
 import {centralPavement} from './centralPavement';
+import {buildTropicalStreetscape,streetscapeLayout} from './tropicalStreetscape';
 import {buildCoastalTowerArt} from './coastalTowerArt';
 import {buildArchitecturalContact} from './architecturalContact';
 import {buildIslandRoadNetwork,islandRoadSegments} from './roadNetwork';
@@ -295,7 +296,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   // Reuse only deterministic CPU height/color samples on repeated matches.
   applyTerrainSurface(islandBase.geometry,mapId,segments,rings);
   grassMat.vertexColors=true;
-  tile(islandBase.geometry, 7);
+  tile(islandBase.geometry, 3.8);
   islandBase.receiveShadow = true;
   return islandBase;
   };
@@ -481,6 +482,13 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
       mesh,
     });
   });
+
+  // Real ground-level visual landscaping, after all existing solid objects
+  // and loot/vehicle placements have been established.
+  const streetscape=streetscapeLayout(obstacles,[...lootSpots.map(s=>s.position),...vehicles.map(v=>v.position)]);
+  const streetscapeGroup=buildTropicalStreetscape(streetscape,tex);
+  streetscapeGroup.userData.fernPlacements=streetscape.plants;
+  group.add(streetscapeGroup);
 
   return {
     group,

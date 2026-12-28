@@ -16,6 +16,7 @@ import { disposeTree } from '../animation/skin';
 import { addSky } from './landscape';
 import {scannedCoast,coastScanBudget} from './scannedScenery';
 import {loadFacadeWindows} from './facadeScenery';
+import {loadStreetscapeFerns,streetscapePlantBudget,type VergePlant} from './tropicalStreetscape';
 import * as THREE from 'three';
 import {
   CHARACTERS,
@@ -514,6 +515,18 @@ export class CombatEngine {
             if(this.disposed){disposeTree(mesh);return;}
             mesh.visible=!this.detailState.hideDetail;this.world.group.add(mesh);
             this.renderer.domElement.dataset.scannedCoastDetail=String(mesh.userData.cliffCount);
+          }).catch(()=>{});
+        }
+        const streetscape=this.world.group.getObjectByName('tropical-pedestrian-streetscape');
+        const fernBudget=streetscapePlantBudget(config.graphicsPreset,this.isSoftwareGl);
+        if(streetscape&&fernBudget){
+          const plants=streetscape.userData.fernPlacements as VergePlant[];
+          void loadStreetscapeFerns(plants,fernBudget).then(batch=>{
+            if(!batch)return;
+            if(this.disposed){disposeTree(batch);return;}
+            batch.visible=!this.detailState.hideDetail;
+            streetscape.add(batch);
+            this.renderer.domElement.dataset.streetscapeFerns=String(batch.userData.fernCount);
           }).catch(()=>{});
         }
         void loadFacadeWindows(this.world.obstacles).then(group=>{

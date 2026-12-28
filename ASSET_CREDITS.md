@@ -91,3 +91,4 @@ Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.co
 - Glacial Crest and Solar Obsidian Flux skins: original sculpted, layered geometry and physical materials, no downloaded source artwork. Existing cosmetic-only local game action and envelope retained; see docs/V4-Flux-Collection.md.
 - Central service pavement: original slab/seam/drain relief geometry; same licensed CC0 Poly Haven concrete atlas maps. No additional downloadable assets or gameplay collisions.
 - Obsidian Void exhibition facets: original fantasy ornament geometry and PBR tint for the existing fictional collector preview only; no new downloaded artwork or gameplay model changes.
+- V4 tropical pedestrian streetscape: original flush paver and planted-bed geometry and locally bundled CC0 Poly Haven Concrete/grass atlas cells; the existing CC0 tevy Tree Fern v1 LOD2 is reused as a bounded decorative ground planting batch. No new third-party model or downloaded texture.
