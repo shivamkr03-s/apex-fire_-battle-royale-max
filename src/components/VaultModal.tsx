@@ -4,6 +4,7 @@ import {Check,Eye,Play,RotateCcw,Search,Sparkles,Square,X} from 'lucide-react';
 import {CHARACTERS,EMOTES,OUTFIT_BUNDLES,PETS,WEAPONS,type EmoteDef,type GraphicsPreset} from '../game/catalog';
 import type {EmoteFrame} from '../game/animation/emotePlayback';
 import type {PlayerProfileState} from '../game/types';
+import {operatorPortrait} from '../game/portraitCatalog';
 import './VaultModal.css';
 
 type CosmeticPatch={characterId?:string;outfitId?:string;petId?:string;weaponId?:string};
@@ -89,9 +90,13 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
   const operator=CHARACTERS.find(x=>x.id===selected.characterId);
   const outfit=OUTFIT_BUNDLES.find(x=>x.id===selected.outfitId);
   const pet=PETS.find(x=>x.id===selected.petId);
-  const card=(key:string,name:string,patch:CosmeticPatch,isEquipped:boolean,details:React.ReactNode)=>{
-    const activePreview=preview?.name===name;
+  const card=(key:string,name:string,patch:CosmeticPatch,isEquipped:boolean,details:React.ReactNode,portraitId?:string)=>{
+    const activePreview=preview?.name===name||preview?.name===name+' · Field uniform';
+    const portrait=portraitId?operatorPortrait(portraitId):null;
     return <article key={key} className={'vault-card'+(isEquipped?' is-equipped':'')+(activePreview?' is-previewed':'')}>
+      {portrait&&<button type="button" className="vault-portrait" aria-label={'Inspect field uniform of '+name} onClick={()=>inspect({...patch,outfitId:'field_operator'},name+' · Field uniform')} style={{backgroundImage:'url('+portrait.url+')',backgroundPosition:portrait.position}}>
+        <span className="vault-portrait-label">FIELD UNIFORM</span>{isEquipped&&<span className="vault-portrait-badge"><Check size={13}/> Equipped</span>}
+      </button>}
       <button className="vault-card-main" type="button" aria-label={isEquipped?name+' equipped': 'Equip '+name} aria-pressed={isEquipped} onClick={()=>equip(patch)}>
         <div className="vault-card-title"><strong>{name}</strong>{isEquipped&&<Check size={16}/>}</div>
         {details}
@@ -111,7 +116,7 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
         <div className="vault-stage-name">
           <span>{preview?'INSPECTING':tab==='emotes'&&frame?'NOW PLAYING':'EQUIPPED'}</span>
           <strong>{preview?.name??(tab==='emotes'&&frame?frame.emote.name:operator?.name??'Operator')}</strong>
-          <small>{!preview&&tab==='pets'?pet?.name:!preview&&tab!=='emotes'?outfit?.name:preview?'No profile changes until Equip': ''}</small>
+          <small>{!preview&&tab==='pets'?pet?.name:!preview&&tab!=='emotes'?outfit?.name:preview?'No profile changes until Equip': ''}</small>{tab==='characters'&&operator&&<div className="vault-operator-detail"><b>{operator.title} · {operator.role}</b><span>{operator.skillName} · {operator.skillType}</span><p>{operator.skillDesc}</p></div>}
         </div>
         {frame&&<div className="vault-emote-status">
           <span>{frame.emote.name} · {frame.ending?'Finishing':Math.max(0,frame.emote.durationSec-frame.elapsed).toFixed(1)+'s'}</span>
@@ -145,10 +150,10 @@ export const VaultModal:React.FC<VaultModalProps>=({profile,graphicsPreset='medi
         </div>
         <div className="vault-count"><span>{count} / {total} {tab}</span><span aria-live="polite">{notice||'Preview without changing your loadout'}</span></div>
       </div>
-      <div className="vault-items">
+      <div className={'vault-items'+(tab==='characters'?' vault-character-cards':'')}>
         {count===0&&<div className="vault-empty"><Search size={26}/><strong>No matches</strong><p>Try a shorter name or a different category.</p><button type="button" onClick={()=>setQuery('')}>Clear search</button></div>}
         {tab==='outfits'&&outfits.map(bundle=>card(bundle.id,bundle.name,{outfitId:bundle.id},equipped.outfitId===bundle.id,<><span className={'vault-rarity rarity-'+bundle.rarity}>{bundle.rarity}</span><small>{bundle.collectionTag}{bundle.firstEditionCode?' · '+bundle.firstEditionCode:''}</small><div className="vault-swatches">{[bundle.colors.top.primary,bundle.colors.top.secondary,bundle.colors.top.accent].map((color,i)=><span key={i} style={{background:color}}/>)}</div></>))}
-        {tab==='characters'&&heroes.map(hero=>card(hero.id,hero.name,{characterId:hero.id},equipped.characterId===hero.id,<><span className="vault-role">{hero.role} · {hero.skillName}</span><small>{hero.skillDesc}</small></>))}
+        {tab==='characters'&&heroes.map(hero=>card(hero.id,hero.name,{characterId:hero.id},equipped.characterId===hero.id,<><span className="vault-role">{hero.role} · {hero.skillName}</span><small>{hero.title}</small></>,hero.id))}
         {tab==='pets'&&pets.map(p=>card(p.id,p.name,{petId:p.id},equipped.petId===p.id,<><small>{p.species.replace('_',' ')} companion</small><div className="vault-swatches"><span style={{background:p.primaryColor}}/><span style={{background:p.accentColor}}/></div></>))}
         {tab==='emotes'&&emotes.map(em=><button type="button" key={em.id} onClick={()=>play(em)}
           className={'vault-emote-card'+(frame?.emote.id===em.id?' playing':'')} aria-label={'Play '+em.name}>

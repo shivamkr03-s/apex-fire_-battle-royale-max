@@ -1,6 +1,7 @@
 import {buildDropPlane} from './vehicleBuilder';
 import {Details} from './landscape';
 import {buildLobbyScenery} from './lobbyScenery';
+import {buildCinematicLobbyStage,useCinematicLobbyStage} from './cinematicLobbyStage';
 import { loadOperator } from './operator';
 import {detachFieldOperator} from './fieldOperator';
 import { disposeTree } from '../animation/skin';
@@ -37,7 +38,7 @@ export class LobbyScene {
   private camera: THREE.PerspectiveCamera;
   private tex: ProceduralTexturePack;
   private envTex: THREE.Texture;
-  private backdrop: THREE.Texture;
+  private backdrop?: THREE.Texture;
   private dust = new THREE.Group();
   private title = false;
   private framing = 0;
@@ -58,7 +59,7 @@ export class LobbyScene {
   private auraPoints = new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({
     color:0xffffff,transparent:true,opacity:0,size:.032,depthWrite:false,blending:THREE.AdditiveBlending
   }));
-  private aircraft=buildDropPlane(typeof window!=='undefined'&&window.innerWidth>=700);
+  private aircraft?: ReturnType<typeof buildDropPlane>;
   inspect(front:number,zoom:number){
     this.userYaw=front;
     this.zoomGoal=zoom;
@@ -89,12 +90,17 @@ export class LobbyScene {
     this.isSoftwareGl = isSoftwareGl;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xf6b974);
-    this.backdrop = new THREE.TextureLoader().load('/oasis-cinematic.jpg', image => {
-      if (this.disposed) return;
-      this.scene.background = image;
-    });
-    this.backdrop.colorSpace = THREE.SRGBColorSpace;
+    const cinematic=useCinematicLobbyStage(initial.graphicsPreset,isSoftwareGl);
+    this.scene.background = new THREE.Color(cinematic?0x8499aa:0xf6b974);
+    // Low/software has the original lightweight coastal presentation. Native
+    // Medium and above use a real 3D architectural stage, not a flat picture.
+    if(!cinematic){
+      this.backdrop = new THREE.TextureLoader().load('/oasis-cinematic.jpg', image => {
+        if (this.disposed) return;
+        this.scene.background = image;
+      });
+      this.backdrop.colorSpace = THREE.SRGBColorSpace;
+    }
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
@@ -102,14 +108,15 @@ export class LobbyScene {
     this.frameBackdrop();
 
     this.envTex = setupStudioEnvironment(renderer, this.scene);
-    this.tex = createTexturePack(renderer, 'lobby');
+    this.tex = createTexturePack(renderer, cinematic?'stage':'lobby');
 
-    // Golden sunset desert lighting
-    const hemi = new THREE.HemisphereLight(0xafdcfa, 0x526473, .86);
+    // Neutral warm studio key and cool atmospheric fill on the atrium;
+    // preserve the original sunset lights in the legacy low/software scene.
+    const hemi = new THREE.HemisphereLight(cinematic?0xc5e2f7:0xafdcfa, cinematic?0x586873:0x526473, cinematic ? .96 : .86);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffc58a, 3.7);
-    sun.position.set(5, 6, -4);
+    const sun = new THREE.DirectionalLight(cinematic?0xffe6d0:0xffc58a, cinematic?2.50:3.7);
+    sun.position.set(5, 6, cinematic?4:-4);
     if (!isSoftwareGl && initial.graphicsPreset !== 'low') {
       sun.castShadow = true;
       sun.shadow.mapSize.set(1024, 1024);
@@ -125,79 +132,83 @@ export class LobbyScene {
     }
     this.scene.add(sun);
 
-    const rimLight = new THREE.DirectionalLight(0xffe4cb, 1.8);
-    rimLight.position.set(-5, 4, 6);
+    const rimLight = new THREE.DirectionalLight(cinematic?0xa4cfff:0xffe4cb, cinematic?1.40:1.8);
+    rimLight.position.set(-5, 4, cinematic?-6:6);
     this.scene.add(rimLight);
     this.glow.position.set(-1.45, 1.86, -.65);
     this.scene.add(this.glow);
-    const kicker = new THREE.DirectionalLight(0x77ccff, 2.2);
-    kicker.position.set(-3, 2, -2);
+    const kicker = new THREE.DirectionalLight(cinematic?0xe4f1ff:0x77ccff, cinematic?1.30:2.2);
+    kicker.position.set(-3, 2, cinematic?2:-2);
     this.scene.add(kicker);
-    this.scene.environmentIntensity = .78;
+    this.scene.environmentIntensity = cinematic ? .61 : .78;
 
-    // Coastal command deck: an open horizon, real 3D circular dais, illuminated
-    // edge markers and industrial surface materials. Keep the operator unobstructed.
-    const deckGeo=new THREE.PlaneGeometry(18,15,1,1);
-    const deckUv=deckGeo.attributes.uv;for(let i=0;i<deckUv.count;i++)deckUv.setXY(i,deckUv.getX(i)*6,deckUv.getY(i)*5);
-    const deck = new THREE.Mesh(deckGeo,new THREE.MeshStandardMaterial({color:0xa1adb0,map:this.tex.tarmac,normalMap:this.tex.photo?.tarmac.normalMap,roughnessMap:this.tex.photo?.tarmac.roughnessMap,normalScale:new THREE.Vector2(.62,.62),roughness:.9,metalness:.12}));
-    deck.position.set(0,-.105,-3);
-    deck.rotation.x=-Math.PI/2;
-    deck.receiveShadow=true;
-    this.scene.add(deck);
+    if(cinematic)buildCinematicLobbyStage(this.scene,this.tex,initial.graphicsPreset);
+    else {
+      // Coastal command deck: an open horizon, real 3D circular dais, illuminated
+      // edge markers and industrial surface materials. Keep the operator unobstructed.
+      const deckGeo=new THREE.PlaneGeometry(18,15,1,1);
+      const deckUv=deckGeo.attributes.uv;for(let i=0;i<deckUv.count;i++)deckUv.setXY(i,deckUv.getX(i)*6,deckUv.getY(i)*5);
+      const deck = new THREE.Mesh(deckGeo,new THREE.MeshStandardMaterial({color:0xa1adb0,map:this.tex.tarmac,normalMap:this.tex.photo?.tarmac.normalMap,roughnessMap:this.tex.photo?.tarmac.roughnessMap,normalScale:new THREE.Vector2(.62,.62),roughness:.9,metalness:.12}));
+      deck.position.set(0,-.105,-3);
+      deck.rotation.x=-Math.PI/2;
+      deck.receiveShadow=true;
+      this.scene.add(deck);
 
-    const platform=new THREE.Mesh(new THREE.CylinderGeometry(1.63,1.78,.095,72),new THREE.MeshStandardMaterial({
-      color:0x34414b,map:this.tex.cobble,roughness:.66,metalness:.43,bumpMap:this.tex.bumpNoise,bumpScale:.025
-    }));
-    platform.position.y=-.05;
-    platform.receiveShadow=true;
-    this.scene.add(platform);
+      const platform=new THREE.Mesh(new THREE.CylinderGeometry(1.63,1.78,.095,72),new THREE.MeshStandardMaterial({
+        color:0x34414b,map:this.tex.cobble,roughness:.66,metalness:.43,bumpMap:this.tex.bumpNoise,bumpScale:.025
+      }));
+      platform.position.y=-.05;
+      platform.receiveShadow=true;
+      this.scene.add(platform);
 
-    const ring=(inner:number,outer:number,color:number,opacity=1)=>{
-      const m=new THREE.Mesh(new THREE.RingGeometry(inner,outer,96),new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:false}));
-      m.rotation.x=-Math.PI/2;m.position.y=.003;this.scene.add(m);
-    };
-    ring(1.43,1.46,0x62e8f5);
-    ring(1.57,1.60,0xffbb5a,.92);
-    ring(1.13,1.14,0x83d8e5,.36);
-    const apron=new Details();
-    // Low industrial safety rails frame the horizon rather than hiding the matte.
-    for(const side of [-1,1]){
-      for(let i=0;i<6;i++){
-        const x=side*(4.2+i*.82),z=-4.8-i*.40;
-        apron.box(x,.34,z,.10,.70,.10,0x364750);
-        apron.box(x,.73,z,.45,.09,.12,0x72b3c4);
+      const ring=(inner:number,outer:number,color:number,opacity=1)=>{
+        const m=new THREE.Mesh(new THREE.RingGeometry(inner,outer,96),new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:false}));
+        m.rotation.x=-Math.PI/2;m.position.y=.003;this.scene.add(m);
+      };
+      ring(1.43,1.46,0x62e8f5);
+      ring(1.57,1.60,0xffbb5a,.92);
+      ring(1.13,1.14,0x83d8e5,.36);
+      const apron=new Details();
+      // Low industrial safety rails frame the horizon rather than hiding the matte.
+      for(const side of [-1,1]){
+        for(let i=0;i<6;i++){
+          const x=side*(4.2+i*.82),z=-4.8-i*.40;
+          apron.box(x,.34,z,.10,.70,.10,0x364750);
+          apron.box(x,.73,z,.45,.09,.12,0x72b3c4);
+        }
+        for(let i=0;i<5;i++){
+          const x=side*(2.9+i*.90);
+          apron.box(x,-.09,-2.7,.45,.03,.12,0xffbe66);
+        }
       }
-      for(let i=0;i<5;i++){
-        const x=side*(2.9+i*.90);
-        apron.box(x,-.09,-2.7,.45,.03,.12,0xffbe66);
+      // Thin pavement seams and directional markings create physical scale.
+      for(let i=-4;i<=4;i++){const x=i*2;apron.box(x,-.101,-2.8,.025,.018,11,0x20292f);}
+      for(let i=-3;i<=2;i++){const z=i*2;apron.box(0,-.101,z,16,.018,.025,0x20292f);}
+      for(const side of [-1,1])for(let i=0;i<5;i++)apron.box(side*2.15,-.085,-3+i*.65,.13,.012,.38,0xd7aa5b);
+      apron.build(this.scene);
+      if(w/h>1.1)buildLobbyScenery(this.scene,()=>this.disposed);
+      const ledMat=new THREE.MeshBasicMaterial({color:0x88f4ff});
+      const leds=new THREE.InstancedMesh(new THREE.BoxGeometry(.065,.012,.13),ledMat,24);
+      const matrix=new THREE.Matrix4();
+      for(let i=0;i<24;i++){
+        const angle=2*Math.PI*i/24;
+        matrix.makeRotationY(-angle);matrix.setPosition(1.51*Math.cos(angle),.007,1.51*Math.sin(angle));leds.setMatrixAt(i,matrix);
       }
+      this.scene.add(leds);
+      this.aircraft=buildDropPlane(typeof window!=='undefined'&&window.innerWidth>=700);
+      this.aircraft.group.scale.setScalar(.55);
+      this.aircraft.group.position.set(-13,5.4,-32);
+      this.aircraft.group.rotation.y=.75;
+      this.scene.add(this.aircraft.group);
     }
-    // Thin pavement seams and directional markings create physical scale.
-    for(let i=-4;i<=4;i++){const x=i*2;apron.box(x,-.101,-2.8,.025,.018,11,0x20292f);}
-    for(let i=-3;i<=2;i++){const z=i*2;apron.box(0,-.101,z,16,.018,.025,0x20292f);}
-    for(const side of [-1,1])for(let i=0;i<5;i++)apron.box(side*2.15,-.085,-3+i*.65,.13,.012,.38,0xd7aa5b);
-    apron.build(this.scene);
-    if(w/h>1.1)buildLobbyScenery(this.scene,()=>this.disposed);
-    const ledMat=new THREE.MeshBasicMaterial({color:0x88f4ff});
-    const leds=new THREE.InstancedMesh(new THREE.BoxGeometry(.065,.012,.13),ledMat,24);
-    const matrix=new THREE.Matrix4();
-    for(let i=0;i<24;i++){
-      const angle=2*Math.PI*i/24;
-      matrix.makeRotationY(-angle);matrix.setPosition(1.51*Math.cos(angle),.007,1.51*Math.sin(angle));leds.setMatrixAt(i,matrix);
-    }
-    this.scene.add(leds);
-    this.aircraft.group.scale.setScalar(.55);
-    this.aircraft.group.position.set(-13,5.4,-32);
-    this.aircraft.group.rotation.y=.75;
-    this.scene.add(this.aircraft.group);
 
     const dustGeo = new THREE.BufferGeometry();
-    const xyz = Array.from({ length: 120 }, () => [
+    const xyz = Array.from({ length: cinematic?72:120 }, () => [
       Math.random() * 8 - 4, Math.random() * 3, Math.random() * 4 - 3,
     ]).flat();
     dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
     this.dust.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({
-      color: 0xffce85, size: .009, transparent: true, opacity: .62, depthWrite: false, blending: THREE.AdditiveBlending,
+      color: cinematic?0xb3e2f4:0xffce85, size: cinematic ? .007 : .009, transparent: true, opacity: cinematic ? .32 : .62, depthWrite: false, blending: THREE.AdditiveBlending,
     })));
     this.scene.add(this.dust);
     this.scene.add(this.heroGroup);
@@ -270,6 +281,7 @@ export class LobbyScene {
   }
 
   private frameBackdrop() {
+    if(!this.backdrop)return;
     const ratio = this.camera.aspect / (1672 / 941);
     this.backdrop.repeat.set(Math.min(1, ratio), Math.min(1, 1 / ratio));
     this.backdrop.offset.set((1 - this.backdrop.repeat.x) / 2, (1 - this.backdrop.repeat.y) * .24);
@@ -367,7 +379,7 @@ export class LobbyScene {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
     const time = now * 0.001;
-    for(const p of this.aircraft.propellers)p.rotation.z=time*13;
+    for(const p of this.aircraft?.propellers??[])p.rotation.z=time*13;
 
     const emote=this.emotes.step(dt);
     this.animateAura(emote);
@@ -417,7 +429,7 @@ export class LobbyScene {
     const wide = this.camera.aspect > 1.1;
     const title = this.framing;
     this.zoom = THREE.MathUtils.damp(this.zoom,this.zoomGoal,9,dt);
-    this.glow.intensity = 2.3 + .28 * Math.sin(time * 1.1);
+    this.glow.intensity = (this.backdrop?2.3:.85) + .18 * Math.sin(time * 1.1);
     const zoom = this.zoom * (1-title);
     const distance = -zoom*2.3 + (this.squadRigs.length ? Math.max(5.1, 10 / this.camera.aspect) : 4.14) - title * (wide ? 1.46 : .17);
     const center = wide ? -.19 * title * distance * this.camera.aspect * .573 : 0;
@@ -451,7 +463,7 @@ export class LobbyScene {
     this.renderer.domElement.removeEventListener('wheel',this.onZoom);
     if(this.heroRig)detachFieldOperator(this.heroRig);for(const rig of this.squadRigs)detachFieldOperator(rig);
     disposeTree(this.scene);
-    this.backdrop.dispose();
+    this.backdrop?.dispose();
     this.tex.dispose();
     this.envTex.dispose();
     releaseConfiguredRenderer(this.renderer);

@@ -42,3 +42,23 @@ test('disposed lobby texture pack cannot be changed by a late atlas image',async
    const next=createTexturePack(renderer,'lobby');await next.ready;assert.equal(pending.length,3);assert.equal(next.photo!.tarmac.map.image.width,512);next.dispose();
  }finally{Object.assign(globalThis,{document:priorDoc,Image:priorImage});}
 });
+
+test('cinematic lobby decodes two genuine PBR surfaces, no foliage or water',async()=>{
+ const priorDoc=globalThis.document,priorImage=globalThis.Image;
+ const requests:string[]=[],draws:string[]=[];const no=()=>{};let waterWrites=0;
+ const ctx={fillRect:no,clearRect:no,beginPath:no,moveTo:no,lineTo:no,stroke:no,ellipse:no,fill:no,createRadialGradient:()=>({addColorStop:no}),drawImage:(image:{url:string})=>draws.push(image.url),putImageData:()=>waterWrites++};
+ class MockImage {naturalWidth=1536;naturalHeight=1024;onload?:()=>void;url='';set src(url:string){this.url=url;requests.push(url);queueMicrotask(()=>this.onload?.());}}
+ Object.assign(globalThis,{document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})},Image:MockImage});
+ try{
+   const renderer={capabilities:{getMaxAnisotropy:()=>4}} as unknown as WebGLRenderer;
+   const stage=createTexturePack(renderer,'stage');await stage.ready;
+   assert.deepEqual(requests,['/ph-diff.jpg','/ph-normal.jpg','/ph-rough.jpg']);
+   assert.equal(draws.length,6);assert.equal(waterWrites,0);
+   assert.equal(stage.photo!.concrete.map.image.width,512);
+   assert.equal(stage.photo!.tarmac.map.image.width,512);
+   assert.equal(stage.photo!.grass.map.image.width,256);
+   assert.equal(photoTileCache(document).retainedTiles,6);
+   assert.equal(photoTileCache(document).retainedBytes,3145728);
+   stage.dispose();
+ }finally{Object.assign(globalThis,{document:priorDoc,Image:priorImage});}
+});

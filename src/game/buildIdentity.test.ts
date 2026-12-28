@@ -2,8 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import Reac
 import {readBuildIdentity} from './buildIdentity';import {BuildIdentity} from '../components/BuildIdentity';
 test('release metadata shows only validated actual source revision and build ID',()=>{
  const sourceCommit='1'.repeat(40),buildId='7'.repeat(16);
- assert.deepEqual(readBuildIdentity({sourceCommit,buildId}),{version:'V3 Ultra',sourceCommit,buildId});
- assert.deepEqual(readBuildIdentity({sourceCommit:'<script>',buildId:'unknown'}),{version:'V3 Ultra',sourceCommit:null,buildId:null});
+ assert.deepEqual(readBuildIdentity({sourceCommit,buildId}),{version:'V4 Visual Preview',sourceCommit,buildId});
+ assert.deepEqual(readBuildIdentity({sourceCommit:'<script>',buildId:'unknown'}),{version:'V4 Visual Preview',sourceCommit:null,buildId:null});
  const original=globalThis.window;
  try{
   Object.assign(globalThis,{window:{__apexBuildInfo:{sourceCommit,buildId}}});

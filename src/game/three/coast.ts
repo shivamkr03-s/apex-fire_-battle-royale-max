@@ -19,6 +19,7 @@ import {addCampusDistrict} from './campusDistrict';
 import {addFarmDistrict,addOrchardDistrict} from './farmDistrict';
 import {addHarborDistrict} from './harborDistrict';
 import {addRetainingDistrict} from './retainingDistrict';
+import {CoastalCottageExterior,usesWeatheredCottage} from './coastalCottageExterior';
 
 export const coastSites = [
   ['Ashfall City',-348,-310],['Iron Harbor',825,298],['Eclipse Airfield',-262,-712],
@@ -77,25 +78,36 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   place:(x:number,z:number,weapon:boolean)=>void,sun=false,concreteMaterial?:THREE.MeshStandardMaterial,leafTexture?:THREE.Texture,roadMaterial?:THREE.MeshStandardMaterial,woodMaterial?:THREE.MeshStandardMaterial) {
   const b=new Details(),walls=new Details();
   const interiors=new CottageInteriorBatch(woodMaterial);
+  const exteriors=new CoastalCottageExterior();
+  let industrialSteel:THREE.MeshStandardMaterial|undefined;
   const wall=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number) => {
     walls.box(x,base+h/2,z,w,h,d,tint);
     obstacles.push({id,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:base,maxY:base+h});
   };
   const trim=0x31434a, rust=0x98452a;
   const house=(x:number,z:number,tint:number,id:string,stairs:boolean) => {
+    // These targeted house walls reuse exactly the old solid bounds. Only
+    // their visible mesh is replaced by metre-UV weathered masonry.
+    const weathered=usesWeatheredCottage(id);
+    const shell=(id:string,x:number,base:number,z:number,w:number,h:number,d:number,tint:number,roof=false)=>{
+      if(!weathered){wall(id,x,base,z,w,h,d,tint);return;}
+      const o={id,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,minY:base,maxY:base+h};
+      obstacles.push(o);exteriors.addSurface(o,tint,roof);
+    };
     // Open passage front to back, two window bays and a roof accessible from outside.
     for(const s of [-1,1]) {
       const u=x+s*4.5,v=z+s*4;
-      for(const k of [-1,1]) wall(id,x+k*2.7,0,v,3.6,3.24,.22,tint);
-      wall(id,x,2.4,v,1.82,.84,.22,tint);
-      wall(id,u,0,z,.24,1,8,tint);
-      wall(id,u,2.35,z,.24,.91,8,tint);
-      for(const k of [-1,1]) wall(id,u,1,z+k*2.65,.24,1.36,2.7,tint);
+      for(const k of [-1,1]) shell(id,x+k*2.7,0,v,3.6,3.24,.22,tint);
+      shell(id,x,2.4,v,1.82,.84,.22,tint);
+      shell(id,u,0,z,.24,1,8,tint);
+      shell(id,u,2.35,z,.24,.91,8,tint);
+      for(const k of [-1,1]) shell(id,u,1,z+k*2.65,.24,1.36,2.7,tint);
       b.box(u,1,z,.48,.12,2.91,trim);
       b.box(x,3.08,v,9.48,.13,.46,trim);
       for(const k of [-1,1]) b.box(x+k*.92,1.2,v,.13,2.4,.32,trim);
     }
-    wall(id,x,3.23,z,9.6,.22,8.6,trim);
+    shell(id,x,3.23,z,9.6,.22,8.6,trim,true);
+    if(weathered)exteriors.addOpeningRelief(x,z);
     const central=id.startsWith('cottage');
     if(central){
       interiors.add(group,obstacles,x,z,id,sun);
@@ -130,7 +142,6 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   };
   for(const [x,z] of [[-24,24],[-24,44],[24,24],[24,44],[-42,34],[42,34]]) house(x,z,x>0?0xd5ae78:0xd4cbb2,'cottage'+x+z,true);
   if(extended) {
-    let industrialSteel:THREE.MeshStandardMaterial|undefined;
     (sun?sunSites:coastSites).forEach(([name,cx,cz],i)=>{
       if (!sun && (i===3 || i===7)) return;
       const tint=[0x968373,0x58767d,0xb3b6a3,0xcba274,0xa95f44][i%5];
@@ -246,5 +257,6 @@ export function addCoast(group:THREE.Group, obstacles:ObstacleBox[], extended:bo
   }
   b.build(group,undefined,220);
   walls.build(group,concreteMaterial,220);
+  exteriors.finish(group,concreteMaterial,industrialSteel??=createIndustrialSteel());
   interiors.finish(group);
 }

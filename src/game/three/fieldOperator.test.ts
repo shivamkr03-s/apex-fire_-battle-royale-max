@@ -76,3 +76,69 @@ test('real decoded tactical skeletons are independently retargeted to original m
   assert.ok(aj.quaternion.toArray().every(Number.isFinite));assert.ok(aj.quaternion.angleTo(before)>.001);assert.deepEqual(bj.quaternion.toArray(),otherBefore.toArray());
  }
 });
+
+/** Verify the bundled packed material maps and preserved source geometry.
+ * Actual image pixels are decoded/checked by the offline material build audit;
+ * Node does not pretend to implement a browser WebGL renderer.
+ */
+test('seven tactical variants ship bounded packed material response maps on the original UV0',()=>{
+ for(const asset of ['field-operator','coast-ranger','female-operator','female-ranger','breacher-operator','scout-operator','commander-operator']){
+  const b=fs.readFileSync('public/assets/characters/'+asset+'.glb'),n=b.readUInt32LE(12),j=JSON.parse(b.subarray(20,20+n).toString()),bin=b.subarray(n+28);
+  assert.equal(j.asset.extras.apexMaterialRevision,1,asset);
+  const maps=j.materials.filter((m:any)=>m.name.match(/_(body|head|helmet|equipment)$/));
+  assert.ok(maps.length>=2,asset);let total=0;
+  for(const m of maps){
+   const p=m.pbrMetallicRoughness,index=p.metallicRoughnessTexture.index;
+   assert.equal(m.occlusionTexture.index,index);
+   assert.equal(m.occlusionTexture.strength,.8);
+   assert.equal(p.metallicFactor,1);assert.equal(p.roughnessFactor,1);
+   assert.equal(p.metallicRoughnessTexture.texCoord??0,0);assert.equal(m.occlusionTexture.texCoord??0,0);
+   assert.notEqual(p.baseColorTexture.index,index);assert.notEqual(m.normalTexture.index,index);
+   const texture=j.textures[index],old=j.textures[p.baseColorTexture.index],img=j.images[texture.extensions.EXT_texture_webp.source],view=j.bufferViews[img.bufferView];
+   assert.equal(texture.sampler,old.sampler);assert.equal(img.mimeType,'image/webp');assert.ok(img.name.endsWith('_apex_orm.webp'));
+   const bytes=bin.subarray(view.byteOffset,view.byteOffset+view.byteLength);
+   assert.equal(bytes.length,view.byteLength);assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
+   total+=bytes.length;
+   if(m.name.endsWith('_head'))assert.equal(p.baseColorFactor,undefined,'Face color unchanged');
+   else assert.ok(p.baseColorFactor.slice(0,3).every((v:number)=>v>=.7&&v<=.87),'Restrained original palette');
+  }
+  assert.ok(total<160_000,asset+' added texture bytes');
+  for(const mesh of j.meshes)for(const prim of mesh.primitives)if(prim.material!==undefined&&maps.includes(j.materials[prim.material]))assert.ok(prim.attributes.TEXCOORD_0!==undefined);
+ }
+});
+
+test('actual GLTFLoader connects packed maps to the three PBR inputs without losing color or normals',async()=>{
+ // Only emulate the browser's bitmap object; GLTFLoader still resolves and
+ // parses the model, bufferViews, WebP blobs, material and meshopt data.
+ // The build audit separately decodes WebP pixel channels using Pillow.
+ const g=globalThis as any,oldSelf=g.self,oldBitmap=g.createImageBitmap;
+ g.self=globalThis;
+ g.createImageBitmap=async(blob:Blob)=>{
+  const bytes=Buffer.from(await blob.arrayBuffer());assert.ok(bytes.length>20);
+  assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  return {width:256,height:256,close(){}};
+ };
+ try{
+  for(const key of ['field-operator','coast-ranger','female-operator','female-ranger','breacher-operator','scout-operator','commander-operator']){
+   const bytes=fs.readFileSync('public/assets/characters/'+key+'.glb'),input=new Uint8Array(bytes).buffer;
+   const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(input,'');let count=0;
+   gltf.scene.traverse(obj=>{
+    if(!(obj instanceof THREE.SkinnedMesh))return;
+    for(const material of (Array.isArray(obj.material)?obj.material:[obj.material])){
+     if(!(material instanceof THREE.MeshStandardMaterial)||!material.name.match(/_(body|head|helmet|equipment)$/))continue;
+     ++count;
+     assert.ok(material.aoMap&&material.roughnessMap&&material.metalnessMap&&material.normalMap&&material.map,key+': '+material.name);
+     assert.equal(material.roughnessMap,material.metalnessMap);
+     assert.equal(material.roughnessMap,material.aoMap);
+     assert.equal(material.roughnessMap.colorSpace,THREE.NoColorSpace);
+     assert.equal(material.map.colorSpace,THREE.SRGBColorSpace);
+     assert.equal(material.aoMapIntensity,.8);
+    }
+   });
+   assert.ok(count>=2,key);
+  }
+ }finally{
+  if(oldSelf===undefined)delete g.self;else g.self=oldSelf;
+  if(oldBitmap===undefined)delete g.createImageBitmap;else g.createImageBitmap=oldBitmap;
+ }
+});

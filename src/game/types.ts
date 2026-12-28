@@ -92,6 +92,7 @@ export interface HudControlPos {
 export type HudControlKey = 'joystick' | 'fire' | 'scope' | 'jump' | 'crouch' | 'reload';
 
 export type HudLayoutConfig = Record<HudControlKey, HudControlPos>;
+export type HudLayoutSlots = [HudLayoutConfig|null,HudLayoutConfig|null,HudLayoutConfig|null];
 
 export interface SettingsState {
   graphicsPreset: GraphicsPreset;
@@ -116,5 +117,6 @@ export interface SettingsState {
   resolutionScale?:number;
   autoFire: boolean;
   hudLayout: HudLayoutConfig;
+  hudLayoutSlots?: HudLayoutSlots;
 }
 

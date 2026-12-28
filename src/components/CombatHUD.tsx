@@ -1,8 +1,9 @@
 import {TouchOwner,calibratedJoystick,calibratedTouchLook,dragBounds,boundedDrag} from '../game/touchInput';
+import {applyHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot} from '../game/hudLayoutPresets';
 import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
 import { keyLabel } from '../game/controls';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Backpack,
   Crosshair,
@@ -80,6 +81,13 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(()=>{if(hud.mode==='training'&&backpackOpen)setPracticeBagOpened(true);},[hud.mode,backpackOpen]);
   const [layoutEditMode, setLayoutEditMode] = useState(false);
   const [selectedControl, setSelectedControl] = useState<HudControlKey>('fire');
+  const [selectedHudSlot,setSelectedHudSlot]=useState<0|1|2>(0);
+  const [hudLayoutPreview,setHudLayoutPreview]=useState<HudLayoutConfig|null>(null);
+  const [hudTransfer,setHudTransfer]=useState('');
+  const [hudTransferMessage,setHudTransferMessage]=useState('');
+  const hudSlots=useMemo(()=>normalizeHudSlots(settings.hudLayoutSlots,settings.hudLayout),[settings.hudLayoutSlots,settings.hudLayout]);
+  const displayedLayout=(layoutEditMode&&hudLayoutPreview)||settings.hudLayout;
+  useEffect(()=>{if(!layoutEditMode){setHudLayoutPreview(null);setHudTransferMessage('');}},[layoutEditMode]);
 
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
   const joyOwner=useRef(new TouchOwner());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const dragOwner=useRef(new TouchOwner());
@@ -95,6 +103,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isPaused || e.repeat || hud.phase === 'match_end' || hud.phase === 'buy') return;
+      const target=e.target as HTMLElement|null;
+      if(target?.matches?.('input,textarea,select,[contenteditable=true]'))return;
       const code = settings.bindings?.[e.code] ?? e.code;
       if (code === 'Escape' && (mapOpen || backpackOpen || layoutEditMode)) {
         e.stopImmediatePropagation();
@@ -136,7 +146,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
       const root=hudRoot.current;if(!root||dragControlRef.current)return;
       const outer=root.getBoundingClientRect(),next:Partial<Record<HudControlKey,{dx:number;dy:number}>>={};
       for(const el of root.querySelectorAll<HTMLElement>('[data-hud-control]')){
-        const key=el.dataset.hudControl as HudControlKey;const saved=settings.hudLayout[key];if(!saved)continue;
+        const key=el.dataset.hudControl as HudControlKey;const saved=displayedLayout[key];if(!saved)continue;
         const applied=displayOffsets[key]??saved,bounds=dragBounds(outer,el.getBoundingClientRect(),applied.dx,applied.dy);
         const dx=Math.round(boundedDrag(saved.dx,bounds.minX,bounds.maxX)*10)/10,dy=Math.round(boundedDrag(saved.dy,bounds.minY,bounds.maxY)*10)/10;
         if(Math.abs(dx-saved.dx)>.5||Math.abs(dy-saved.dy)>.5)next[key]={dx,dy};
@@ -145,7 +155,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     };
     project();window.addEventListener('resize',project);
     return ()=>window.removeEventListener('resize',project);
-  },[settings.hudLayout,displayOffsets,showTouchControls,hud.phase,isPaused,mapOpen,backpackOpen,layoutEditMode]);
+  },[displayedLayout,displayOffsets,showTouchControls,hud.phase,isPaused,mapOpen,backpackOpen,layoutEditMode]);
 
   const handleJoyStart = (e: React.PointerEvent<HTMLDivElement>) => {
     if (layoutEditMode || !joyOwner.current.begin(e.pointerId)) return;
@@ -170,7 +180,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
   // Drag-to-reposition controls in HUD Layout Editor
   const startLayoutDrag = (key: HudControlKey, e: React.PointerEvent<HTMLElement>) => {
-    if (!layoutEditMode||!dragOwner.current.begin(e.pointerId))return;
+    if (!layoutEditMode||hudLayoutPreview||!dragOwner.current.begin(e.pointerId))return;
     e.stopPropagation();capture(e.currentTarget,e.pointerId);setSelectedControl(key);
     const saved=settings.hudLayout[key]||defaultHudLayout[key];const cur={...saved,...displayOffsets[key]};
     const outer=e.currentTarget.closest('.combat-hud')?.getBoundingClientRect()??{left:0,top:0,right:window.innerWidth,bottom:window.innerHeight};
@@ -192,7 +202,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const handleFireEnd=(e:React.PointerEvent<HTMLElement>)=>{if(fireOwner.current.end(e.pointerId))engineRef.current?.setTouchFire(false);};
 
   const controlStyle = (key: HudControlKey): React.CSSProperties => {
-    const saved=settings.hudLayout[key] || { dx:0,dy:0,scale:1 };
+    const saved=displayedLayout[key] || { dx:0,dy:0,scale:1 };
     const cfg=dragPreview?.key===key?{...saved,...dragPreview}:{...saved,...displayOffsets[key]};
     return {
       opacity: layoutEditMode ? 1 : (settings.opacity ?? 1),
@@ -675,9 +685,9 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
       {/* HUD LAYOUT CUSTOMIZER BAR */}
       {layoutEditMode && (
-        <div className="fixed top-28 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:top-16 max-w-md mx-auto z-40 bg-slate-950/95 border border-amber-400 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3 pointer-events-auto shadow-xl">
+        <div className="fixed top-28 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:top-16 max-w-md max-h-[42dvh] overflow-y-auto mx-auto z-40 bg-slate-950/95 border border-amber-400 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-auto shadow-xl">
           <div className="font-display font-bold text-[11px] sm:text-xs text-amber-300">
-            DRAG BUTTONS · EDITING: {selectedControl.toUpperCase()}
+            {hudLayoutPreview?'PREVIEW · NOT YET APPLIED':'DRAG BUTTONS · EDITING: '+selectedControl.toUpperCase()}
           </div>
           <label className="flex items-center gap-2 text-[11px] font-mono text-white">
             SIZE
@@ -686,7 +696,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               min={0.7}
               max={1.45}
               step={0.05}
-              value={settings.hudLayout[selectedControl]?.scale ?? 1}
+              value={displayedLayout[selectedControl]?.scale ?? 1}
+              disabled={!!hudLayoutPreview}
               onChange={(e) =>
                 onUpdateSettings({
                   ...settings,
@@ -702,7 +713,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onUpdateSettings({ ...settings, hudLayout: defaultHudLayout })}
+              disabled={!!hudLayoutPreview}
+              onClick={() => {setHudLayoutPreview(null);onUpdateSettings({ ...settings, hudLayout: defaultHudLayout });}}
               className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200 border border-slate-600 cursor-pointer"
             >
               RESET
@@ -712,9 +724,30 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               onClick={() => setLayoutEditMode(false)}
               className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-display font-bold cursor-pointer"
             >
-              SAVE HUD
+              DONE
             </button>
           </div>
+          <div className="w-full flex flex-wrap items-center gap-1 text-[10px] sm:text-xs font-mono">
+            {([0,1,2] as const).map(i=><button type="button" key={i} aria-pressed={i===selectedHudSlot} onClick={()=>{setSelectedHudSlot(i);setHudLayoutPreview(null);setHudTransferMessage('');}}
+              className={'px-2 py-1 border cursor-pointer '+(selectedHudSlot===i?'bg-amber-400 text-slate-950 border-amber-300':'border-slate-600 text-slate-200')}>HUD {i+1} · {hudSlots[i]?'SAVED':'EMPTY'}</button>)}
+            <button type="button" disabled={!!hudLayoutPreview} onClick={()=>{onUpdateSettings(saveHudSlot({...settings,hudLayoutSlots:hudSlots},selectedHudSlot));setHudTransferMessage('Current layout stored in HUD '+(selectedHudSlot+1));}} className="px-2 py-1 border border-slate-500 text-slate-100 disabled:opacity-40">STORE HUD {selectedHudSlot+1}</button>
+            <button type="button" disabled={!hudSlots[selectedHudSlot]} onClick={()=>{setHudLayoutPreview(hudSlots[selectedHudSlot]);setHudTransferMessage('Preview only, choose Apply to use it');}} className="px-2 py-1 border border-cyan-400 text-cyan-300 disabled:opacity-40">PREVIEW SLOT</button>
+            {hudLayoutPreview&&<>
+              <button type="button" onClick={()=>{onUpdateSettings(applyHudLayout(settings,hudLayoutPreview));setHudLayoutPreview(null);setHudTransferMessage('Layout applied');}} className="px-2 py-1 bg-cyan-300 text-slate-950 font-bold">APPLY PREVIEW</button>
+              <button type="button" onClick={()=>{setHudLayoutPreview(null);setHudTransferMessage('Current layout restored');}} className="px-2 py-1 border border-slate-500 text-white">RESTORE CURRENT</button>
+            </>}
+          </div>
+          <details className="w-full text-[11px] text-slate-200">
+            <summary className="cursor-pointer font-mono text-cyan-300">IMPORT / EXPORT LAYOUT</summary>
+            <div className="mt-1 grid gap-1">
+              <textarea aria-label="HUD layout transfer JSON" className="h-14 w-full bg-slate-900 border border-slate-600 p-1 font-mono text-[10px] text-white" maxLength={12000} value={hudTransfer} onChange={e=>setHudTransfer(e.target.value)} placeholder="Paste exported Apex HUD JSON"/>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={()=>{setHudTransfer(exportHudLayout(displayedLayout));setHudTransferMessage('Copy the JSON above to back up this layout');}} className="border border-slate-500 px-2 py-1">EXPORT SHOWN</button>
+                <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (six controls required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
+              </div>
+            </div>
+          </details>
+          {hudTransferMessage&&<div className="w-full text-[10px] text-cyan-100" role="status">{hudTransferMessage}</div>}
         </div>
       )}
 

@@ -10,5 +10,5 @@ export function releaseStamp({js,css,assets,sourceCommit=process.env.APEX_SOURCE
  for(const file of [...new Set([js,css,...assets,'assets/characters/phantom-studio.glb','assets/characters/phantom-field.glb'])].sort()){
   const contents=fs.readFileSync(path.join(dist,file));h.update(file+'\0'+contents.length+'\0');h.update(contents);
  }
- return {version:'V3 Ultra',buildId:h.digest('hex').slice(0,16),sourceCommit:sourceCommit||null};
+ return {version:'V4 Visual Preview',buildId:h.digest('hex').slice(0,16),sourceCommit:sourceCommit||null};
 }
