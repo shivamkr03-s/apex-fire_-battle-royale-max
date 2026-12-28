@@ -3,13 +3,17 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {installRooms} from './src/game/networking/rooms';
+import {createAccountService} from './src/game/networking/accounts';
 
 const app=express();
 const server=http.createServer(app);
 const data=process.env.APEX_DATA || path.resolve(import.meta.dirname,'.data');
-fs.mkdirSync(data,{recursive:true});
+fs.mkdirSync(data,{recursive:true,mode:0o700});
 const production=process.env.NODE_ENV==='production'||process.argv.includes('--production');
-const health=installRooms(server,path.join(data,'arena.sqlite'),{allowedOrigins:process.env.APEX_ALLOWED_ORIGINS,maxConnections:process.env.APEX_MAX_CONNECTIONS?Number(process.env.APEX_MAX_CONNECTIONS):undefined});
+const accounts=createAccountService(path.join(data,'accounts.sqlite'),{publicOrigin:process.env.APEX_ACCOUNT_ORIGIN,google:{clientId:process.env.APEX_GOOGLE_CLIENT_ID,clientSecret:process.env.APEX_GOOGLE_CLIENT_SECRET,redirectUri:process.env.APEX_GOOGLE_REDIRECT_URI}});
+accounts.install(app);
+server.on('close',()=>accounts.close());
+const health=installRooms(server,path.join(data,'arena.sqlite'),{accounts:accounts.authority,allowedOrigins:process.env.APEX_ALLOWED_ORIGINS,maxConnections:process.env.APEX_MAX_CONNECTIONS?Number(process.env.APEX_MAX_CONNECTIONS):undefined});
 app.get('/api/health',(_req,res)=>res.json(health()));
 app.get('/api/profile',(req,res)=>{
   // Import the previous local installation on loopback only. Never publish player files.

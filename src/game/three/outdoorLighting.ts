@@ -17,6 +17,7 @@ const palettes:Record<MapId,Palette>={
  'suryagarh':{horizon:0xd7c8b5,zenith:0x385b7a,hemi:0xc7deed,ground:0x9c875c,sun:0xffe1bf,density:.00105,intensity:2.95,ambient:.48,photo:.86},
  'coastal_village':{horizon:0xc4d9db,zenith:0x286391,hemi:0xc9e8f7,ground:0x9a8769,sun:0xffead2,density:.009,intensity:2.7,ambient:.52,photo:.92},
  'mill_yard':{horizon:0xc3c2b7,zenith:0x456c89,hemi:0xc0d5e7,ground:0x928a76,sun:0xffe1c3,density:.009,intensity:2.65,ambient:.49,photo:.87},
+ 'meridian_court':{horizon:0xd1c6b4,zenith:0x35617c,hemi:0xcbdce5,ground:0x9e8b70,sun:0xffe0bd,density:.0075,intensity:2.78,ambient:.51,photo:.9},
  'skydeck_arena':{horizon:0xc2dce8,zenith:0x1f5b88,hemi:0xd5eeff,ground:0x8c9aa5,sun:0xfff0da,density:.009,intensity:2.7,ambient:.53,photo:.96}
 };
 export const skyPalette=(map:MapId)=>palettes[map];

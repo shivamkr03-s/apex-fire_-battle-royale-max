@@ -50,3 +50,23 @@ export function nudgeHudControl(control:HudControlPos,outer:Rect,element:Rect,de
  return {...control,dx:boundedDrag(Math.max(-2000,Math.min(2000,control.dx+deltaX)),b.minX,b.maxX),dy:boundedDrag(Math.max(-2000,Math.min(2000,control.dy+deltaY)),b.minY,b.maxY)};
 }
 export const hudControlOpacity=(control:HudControlPos,globalOpacity:number|undefined)=>control.opacity??globalOpacity??1;
+
+export const HUD_STYLE_OPTIONS=[
+ {id:'standard',name:'Field default',description:'Reset to original responsive control sizes.'},
+ {id:'large',name:'Easy to read',description:'Larger movement and action controls, high opacity.'},
+ {id:'minimal',name:'Clear screen',description:'Compact translucent controls for a less crowded view.'},
+] as const;
+export type HudStyleId=typeof HUD_STYLE_OPTIONS[number]['id'];
+/** Original, display-only template. Apply through the same complete v4 layout
+ * schema and slot workflow. Placement is fitted to the actual device later. */
+export function hudStyleTemplate(id:HudStyleId,defaultLayout:HudLayoutConfig):HudLayoutConfig{
+ const layout=cloneHudLayout(defaultLayout);
+ if(id==='standard')return layout;
+ for(const key of HUD_CONTROLS){
+  const prominent=['joystick','fire','run','scope','jump','crouch','reload'].includes(key);
+  const pos=layout[key];
+  if(id==='large')layout[key]={...pos,scale:prominent?1.25:1,opacity:1};
+  else layout[key]={...pos,scale:prominent ? .9 : .85,opacity:key==='vitals'||key==='slots' ? .8 : .65};
+ }
+ return layout;
+}

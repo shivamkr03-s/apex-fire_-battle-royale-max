@@ -34,6 +34,10 @@ export const MAPS_INFO: Record<MapId, { name: string; region: string; descriptio
     region: 'Industrial Sector',
     description: 'Ochre warehouses, shipping containers, overhead gantry, and tight CQB lanes.',
   },
+  meridian_court: {
+    name:'Meridian Fight Court', region:'Meridian Exhibition District',
+    description:'Original urban arena · weathered paver forecourt, paneled exhibition halls and a city skyline. Local CS and Lone Wolf.',
+  },
   suryagarh: {name:'Suryagarh Island',region:'Indian Ocean',description:'2.5 km · 25 districts, royal fort, railway, farms and coastal roads.'},
   ember_coast: {
     name: 'Ember Coast', region:'Eastern archipelago',

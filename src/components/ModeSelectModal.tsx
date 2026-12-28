@@ -101,9 +101,9 @@ export const ModeSelectModal:React.FC<ModeSelectModalProps>=({selectedMode,selec
   const preview=(id:MapId,scroll=false)=>{setPreviewMap(id);if(!isIsland(id))setView('3d');
     if(scroll&&typeof window!=='undefined'&&window.innerWidth<720&&window.innerHeight>window.innerWidth)inspector.current?.scrollIntoView({block:'nearest',behavior:'auto'});
   };
-  return <div className="mode-shell" role="dialog" aria-modal="true" aria-labelledby="mode-title">
+  return <div className={'mode-shell'+(selectedMode.startsWith('br_')?' mode-shell-compact':'')} role="dialog" aria-modal="true" aria-labelledby="mode-title">
     <header className="mode-header"><div><span className="mode-kicker"><Compass size={13}/> APEX FIRE · FIELD COMMAND</span><h2 id="mode-title">Choose your battlefield</h2>
-      <p>Local gameplay · Mode and map selection</p></div>
+      {!selectedMode.startsWith('br_')&&<p>Local gameplay · Mode and map selection</p>}</div>
       <div className="mode-header-actions"><span className="mode-offline"><i/>{offline?'LOCAL BOT PLAY':'LOCAL MODES · ARENA AVAILABLE'}</span>
         <button type="button" aria-label="Close Mode Selection" onClick={onClose} className="mode-close"><X size={19}/></button>
       </div>
@@ -133,7 +133,7 @@ export const ModeSelectModal:React.FC<ModeSelectModalProps>=({selectedMode,selec
         {isCompare?<section className="mode-comparison" aria-label="Map comparison"><ChartSummary id={selectedMap} selected/><ChartSummary id={shown} selected={false}/><p>Actual terrain and road charts, not gameplay screenshots.</p></section>:
         isChart?<section className="mode-large-chart"><ChartView id={shown} expanded/><small>Actual terrain, roads and district coordinates</small></section>:
         <div className="mode-live-view"><MapViewer key={shown} id={shown} preset={graphicsPreset} update={setImages}/></div>}
-        <div className="mode-map-brief"><strong>{MAPS_INFO[shown].description}</strong>{island&&<small>{(islandRadius(shown)*2/1000).toFixed(2)} km map diameter · {districts(shown).length} chart labels</small>}</div>
+        {selectedMode.startsWith('br_')?<details className="mode-map-brief mode-map-disclosure"><summary>Map details</summary><strong>{MAPS_INFO[shown].description}</strong>{island&&<small>{(islandRadius(shown)*2/1000).toFixed(2)} km map diameter · {districts(shown).length} chart labels</small>}</details>:<div className="mode-map-brief"><strong>{MAPS_INFO[shown].description}</strong>{island&&<small>{(islandRadius(shown)*2/1000).toFixed(2)} km map diameter · {districts(shown).length} chart labels</small>}</div>}
         {previewOnly&&<div className="mode-preview-actions"><button type="button" className="mode-apply-preview" onClick={()=>selectMap(shown)}><Check size={15}/> USE THIS MAP</button>
           <button type="button" onClick={()=>{setPreviewMap(null);setView('3d');}}>RETURN TO SELECTED</button></div>}
         <div className="mode-info-panel">

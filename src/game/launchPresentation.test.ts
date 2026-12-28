@@ -28,3 +28,13 @@ test('settings present selected graphics and touch choices and retain all saved 
  assert.match(markup,/Render resolution/);assert.match(markup,/Match frame limit/);assert.match(markup,/BACKGROUND MUSIC/i);
  assert.match(markup,/SFX VOLUME/);assert.match(markup,/LOCAL MATCH KEYBOARD CONTROLS/);assert.match(markup,/Restore defaults/);
 });
+test('Battle Royale opening keeps only essential status visible and folds diagnostic details',()=>{
+ const details=launchDetails('br_ranked','suryagarh','solo',settings);
+ assert.equal(details.compact,true);
+ const markup=renderToStaticMarkup(React.createElement(MatchLoading,{details,onReturn:()=>{},onLow:()=>{},low:false}));
+ assert.match(markup,/match-launch-compact/);assert.match(markup,/Loading local match/);
+ assert.match(markup,/<details class="launch-optional-details"><summary>Match details<\/summary>/);
+ assert.doesNotMatch(markup,/<details[^>]+open/);assert.doesNotMatch(markup,/launch-compass/);
+ assert.match(markup,/Local bots/);assert.match(markup,/Return to lobby/);assert.match(markup,/Retry on Low/);
+ assert.doesNotMatch(markup,/aria-valuenow/);
+});

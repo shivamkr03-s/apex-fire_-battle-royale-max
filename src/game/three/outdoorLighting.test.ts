@@ -7,7 +7,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import {addSky} from './landscape';
 import {SKY_CAPTURE_U,SKY_CAPTURE_V,SKY_YAW,SUN_DIRECTION,SUN_OFFSET,createOutdoorLights,setupOutdoorEnvironment,outdoorWeather,updateOutdoorWeather,proceduralOutdoorEnvironment} from './outdoorLighting';
 import type {MapId} from '../catalog';
-const maps:MapId[]=['emerald_island','ember_coast','suryagarh','coastal_village','mill_yard','skydeck_arena'];
+const maps:MapId[]=['emerald_island','ember_coast','suryagarh','coastal_village','mill_yard','skydeck_arena','meridian_court'];
 const sky=(s:THREE.Scene)=>(s.getObjectByName('outdoor-sky') as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>).material.uniforms;
 test('actual compressed CC0 HDR is finite high-dynamic-range and its sun matches direct light / sky coordinates',()=>{
  const b=fs.readFileSync('public/outdoor-sky.hdr');assert.equal(b.length,529457);assert.equal(crypto.createHash('sha256').update(b).digest('hex'),'7fbcb159ce96f424bf6bef29c1a1b96dff69ab7b9fe80f0c900e5622e2dae7b7');

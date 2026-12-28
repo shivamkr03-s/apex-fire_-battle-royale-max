@@ -1,7 +1,7 @@
 export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra';
 export type ControlScheme = 'auto' | 'pc' | 'touch';
 export type GameModeId = 'cs_ranked' | 'cs_casual' | 'br_ranked' | 'br_casual' | 'lone_wolf' | 'training' | 'custom';
-export type MapId = 'coastal_village' | 'skydeck_arena' | 'mill_yard' | 'emerald_island' | 'ember_coast' | 'suryagarh';
+export type MapId = 'coastal_village' | 'skydeck_arena' | 'mill_yard' | 'meridian_court' | 'emerald_island' | 'ember_coast' | 'suryagarh';
 
 export type WeaponCategory = 'rifle' | 'marksman' | 'smg' | 'shotgun' | 'sniper' | 'pistol' | 'melee';
 export type RarityTier = 'artifact' | 'mythic' | 'epic' | 'rare';

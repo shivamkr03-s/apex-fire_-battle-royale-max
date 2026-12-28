@@ -35,3 +35,9 @@ test('late assets are disposed rather than attached after a match closes; option
  ctx.disposed=()=>true;resolve(late);await ready;
  assert.equal(disposed,1);assert.equal(late.parent,null);assert.deepEqual(ctx.dataset,{});
 });
+
+test('Meridian court owns its complete original facade scene and never requests redundant licensed modules',async()=>{
+ const c:string[]=[],ctx=context('ultra',false);ctx.mapId='meridian_court';
+ await prepareWorldVisuals(ctx,jobs(c));
+ assert.deepEqual(c,['woodland']);assert.deepEqual(ctx.dataset,{});
+});

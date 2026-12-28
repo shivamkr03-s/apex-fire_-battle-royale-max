@@ -2,7 +2,7 @@ import {ArenaReconnectPolicy,ARENA_HANDSHAKE_MS} from './reconnect';
 import type {Snapshot} from './arena';
 import type {RankSummary,LeaderboardEntry} from './ranking';
 export type ArenaClientStatus='connecting'|'syncing'|'connected'|'reconnecting'|'unavailable';
-type Welcome={type:'welcome';id:string;token:string;leaders:LeaderboardEntry[];rank:RankSummary;rejoined:boolean};
+type Welcome={type:'welcome';id:string;token?:string;authenticated?:boolean;leaders:LeaderboardEntry[];rank:RankSummary;rejoined:boolean};
 export type ClientMessage=Welcome|Snapshot|{type:'pong';time:number}|{type:'error';message:string}|{type:'left'|'rating';leaders:LeaderboardEntry[];rank:RankSummary};
 type SocketLike=Pick<WebSocket,'readyState'|'send'|'close'|'onopen'|'onclose'|'onmessage'|'onerror'>;
 type Timeouts={after:(fn:()=>void,ms:number)=>unknown;cancel:(id:unknown)=>void;repeat:(fn:()=>void,ms:number)=>unknown;stopRepeat:(id:unknown)=>void;now:()=>number};
@@ -18,7 +18,7 @@ export function createGuestTokenStore(key:string,access:Array<()=>Pick<Storage,'
 }
 interface Options{
  endpoint:string;identity:{name:string;hero:string;outfit:string};
- token:ReturnType<typeof createGuestTokenStore>;
+ token:ReturnType<typeof createGuestTokenStore>;account?:boolean;
  onStatus:(status:ArenaClientStatus)=>void;onMessage:(msg:ClientMessage)=>void;
  socket?:(url:string)=>SocketLike;clock?:Timeouts;
 }
@@ -61,17 +61,22 @@ export class ArenaClientSession{
   try{s=(this.options.socket??(url=>new WebSocket(url)))(this.options.endpoint);}catch{this.reconnect();return;}
   this.socket=s;this.welcomed=false;this.synced=false;
   this.deadline=this.clock.after(()=>{if(this.socket===s)this.reconnect();},ARENA_HANDSHAKE_MS);
-  s.onopen=()=>{this.raw(s,'hello',{...this.options.identity,token:this.options.token.read()});};
+  s.onopen=()=>{this.raw(s,'hello',{...this.options.identity,...(this.options.account?{account:true}:{token:this.options.token.read()})});};
   s.onerror=()=>{if(this.socket===s)this.reconnect();};
   s.onclose=()=>{if(this.socket===s)this.reconnect();};
   s.onmessage=e=>{
    if(this.stopped||this.socket!==s)return;
    let msg:any;try{msg=JSON.parse(String(e.data));}catch{return;}
    if(!msg||typeof msg.type!=='string')return;
+   if(msg.type==='authError'&&!this.welcomed&&this.options.account){
+    // Authentication failed, so never downgrade to guest or retry the stale cookie.
+    this.retire();this.change('unavailable');this.options.onMessage({type:'error',message:'Sign in again to restore your online account.'});return;
+   }
    if(msg.type==='welcome'&&!this.welcomed){
-    if(typeof msg.id!=='string'||!msg.id||typeof msg.token!=='string'||!msg.token)return;
+    if(typeof msg.id!=='string'||!msg.id)return;
+    if(this.options.account?msg.authenticated!==true:(msg.authenticated===true||typeof msg.token!=='string'||!msg.token))return;
     this.clearDeadline();this.welcomed=true;this.identity=msg.id;this.lastMessage=this.clock.now();
-    this.options.token.write(msg.token);
+    if(!this.options.account)this.options.token.write(msg.token);
     this.options.onMessage({...msg,rejoined:msg.rejoined===true} as Welcome);
     if(msg.rejoined===true){
      this.change('syncing');

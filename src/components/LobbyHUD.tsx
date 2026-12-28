@@ -1,5 +1,4 @@
-import {currentArenaEndpoint} from '../game/networking/endpoint';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronsRight, Crosshair, Gem, Coins, Settings, Package, Trophy, Store, SlidersHorizontal, Users, Smile, Radio, Plus, X, ChevronRight, Medal, Shield } from 'lucide-react';
 import {
   CHARACTERS, EMOTES,
@@ -57,6 +56,15 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
   onPlayEmote,
   onStartMatch,
 }) => {
+  const callbackHandled=useRef(false);
+  useEffect(()=>{
+    if(callbackHandled.current||typeof window==='undefined')return;
+    const marker=window.location.hash;
+    if(marker==='#account-google'||marker==='#account-google-failed'){
+      callbackHandled.current=true;
+      onOpenModal('online'); // Account panel reads actual verified session; marker is non-authenticating.
+    }
+  },[onOpenModal]);
   const [emoteWheelOpen, setEmoteWheelOpen] = useState(false);
   const [friendsExpanded, setFriendsExpanded] = useState(false);
   const currentMode = GAME_MODES.find(m => m.id === selectedMode)!;
@@ -92,7 +100,7 @@ export const LobbyHUD: React.FC<LobbyHUDProps> = ({
       {emoteWheelOpen && <aside>{EMOTES.map(em=><button key={em.id} onClick={()=>{onPlayEmote(em);setEmoteWheelOpen(false);}}>{em.name}</button>)}</aside>}
     </nav>
     <div className="crew">
-      {currentArenaEndpoint()!==null && <button onClick={()=>onOpenModal('online')}><Radio size={17}/>Online arena<ChevronRight size={17}/></button>}
+      <button onClick={()=>onOpenModal('online')}><Radio size={17}/>Online &amp; account<ChevronRight size={17}/></button>
       <button aria-expanded={friendsExpanded} onClick={()=>setFriendsExpanded(!friendsExpanded)}><Users size={17}/>Local party　{roster.capacity}P {friendsExpanded ? <X size={16}/> : <Plus size={16}/>}</button>
       {friendsExpanded && <aside className="party-menu"><PartySummary mode={selectedMode} squad={brSquadMode} selected={squadMembers}/>{friends.map(f=>{
         const added=squadMembers.some(s=>s.uid===f.uid);

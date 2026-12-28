@@ -29,7 +29,7 @@ const defaultJobs:WorldVisualJobs={prepareWoodland:prepareWoodlandDetail,coast:s
 export async function prepareWorldVisuals(ctx:WorldVisualContext,jobs=defaultJobs){
  const {world,tex,preset,software,mapId}=ctx;
  jobs.prepareWoodland(world.group,preset,software);
- if(preset==='low')return;
+ if(preset==='low'||mapId==='meridian_court')return;
  const pending:Promise<unknown>[]=[];
  const install=(job:Promise<THREE.Object3D|null>,parent:THREE.Object3D,key:string,value:(o:THREE.Object3D)=>string,hideInAir:boolean)=>{
   pending.push(job.then(o=>{

@@ -73,3 +73,19 @@ test('actual arena client session rejoins the same room against existing local W
   const restored=messages.filter(m=>m.type==='state').at(-1);assert.equal(restored?.code,first.code);
  }finally{client.stop();for(const s of sockets)s.close();await new Promise<void>(r=>server.close(()=>r()));}
 });
+test('account arena handshake never reads or writes guest credentials and rejects silent guest downgrade',()=>{
+ const clock=fakeClock(),sockets:FakeSocket[]=[],messages:ClientMessage[]=[];
+ const token=createGuestTokenStore('guest',[]);
+ token.write('existing-guest');
+ const client=new ArenaClientSession({endpoint:'wss://local/arena',identity,token,account:true,clock,onStatus:()=>{},onMessage:m=>messages.push(m),
+  socket:()=>{const s=new FakeSocket();sockets.push(s);return s;}});
+ client.start();sockets[0].open();
+ assert.equal(sockets[0].sent[0].account,true);assert.ok(!('token' in sockets[0].sent[0]));
+ sockets[0].message({type:'welcome',id:'wrong-guest',token:'new-guest'});
+ assert.equal(client.send('create'),false);assert.equal(messages.length,0);
+ sockets[0].message({type:'welcome',id:'account:verified',authenticated:true});
+ assert.equal(client.state,'connected');assert.equal(client.send('create'),true);assert.equal(token.read(),'existing-guest');
+ client.stop();client.start();sockets[1].open();sockets[1].message({type:'authError',message:'expired'});
+ assert.equal(client.state,'unavailable');assert.equal(client.send('create'),false);clock.advance(20000);
+ assert.equal(sockets.length,2);assert.equal(token.read(),'existing-guest');client.stop();
+});

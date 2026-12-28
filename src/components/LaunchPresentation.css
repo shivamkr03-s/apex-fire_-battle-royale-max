@@ -41,3 +41,20 @@
 .launch-settings-grid select{color:#e8f4f9;min-height:36px;border:1px solid #9ac0cc40;border-radius:3px}
 .launch-settings button:focus-visible,.launch-settings input:focus-visible,.launch-settings select:focus-visible{outline:2px solid #a5f7f3;outline-offset:2px}
 @media(max-width:400px){.launch-settings{inset:8px}.launch-settings-grid{grid-template-columns:1fr}.launch-settings-presets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* BR arrival keeps the map name and loading state prominent and secondary
+   diagnostic copy behind a native accessible disclosure. */
+.match-launch-compact{background:radial-gradient(ellipse at 50% 48%,#173443,#07121e 68%);}
+.match-launch-compact .match-launch-main{width:min(100%,520px);gap:14px}
+.match-launch-compact .launch-progress{gap:8px}
+.match-launch-compact .launch-progress h1{font-size:clamp(26px,5vw,44px)}
+.match-launch-compact .launch-kicker,.match-launch-compact .launch-progress>p{color:#b2c3ca;opacity:.82;font-size:11px}
+.match-launch-compact .launch-progress>.launch-note{font-size:11px}
+.launch-optional-details{width:100%;color:#a7c2cb;font-size:11px}
+.launch-optional-details summary{cursor:pointer;min-height:35px;display:list-item;padding:9px 14px;opacity:.82;}
+.launch-optional-details[open]{background:#091b26b0;border:1px solid #6c9ca840;border-radius:5px;padding:5px}
+.launch-optional-details[open] .launch-note{margin:6px 0}
+.launch-optional-details summary:focus-visible{outline:2px solid #c6f5fa;outline-offset:2px}
+.match-launch-compact .launch-actions button{font-size:11px;min-height:44px;background:#0b202c9c;border-color:#81bfd244}
+@media(max-height:515px) and (min-aspect-ratio:11/10){.match-launch-compact .match-launch-main{gap:7px}.match-launch-compact .launch-progress h1{font-size:clamp(24px,6vh,36px)}}

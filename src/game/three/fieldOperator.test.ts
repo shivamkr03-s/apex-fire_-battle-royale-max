@@ -172,3 +172,45 @@ test('licensed visual palms follow their own animated prop-contact anchors durin
   }
  }
 });
+
+test('gallery posture uses the existing virtual prop and bends licensed visual fingers without changing model geometry or hand centers',async()=>{
+ const outfit=OUTFIT_BUNDLES.find(o=>o.id==='field_operator')!,prop=WEAPONS[0];
+ const cases=[
+  ['phantom','field-operator','field'],['kira','female-operator','female'],
+  ['titan','commander-operator','commander'],['sora','arctic-specter','specter'],
+  ['sora','ember-vanguard','vanguard']
+ ] as const;
+ const find=(model:THREE.Group,name:string)=>{const key=name.replace(/[^a-z0-9]/gi,'').toLowerCase();let result:THREE.Object3D|undefined;model.traverse(o=>{if(o.name.replace(/[^a-z0-9]/gi,'').toLowerCase()===key)result=o;});assert.ok(result,name);return result;};
+ for(const [id,asset,variant] of cases){
+  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(geometryOnlyGlb(fs.readFileSync('public/assets/characters/'+asset+'.glb')),'');
+  const chosenOutfit=OUTFIT_BUNDLES.find(o=>o.id===(variant==='specter'?'arctic_specter':variant==='vanguard'?'ember_vanguard':'field_operator'))??outfit;
+  const hero=CHARACTERS.find(h=>h.id===id)!;
+  const normal=buildHumanRig(hero,chosenOutfit,prop,1,{realistic:false,detailed:false});
+  const gallery=buildHumanRig(hero,chosenOutfit,prop,1,{realistic:false,detailed:false,gallery:true});
+  const scene=new THREE.Group();scene.add(normal.root,gallery.root);
+  const defaultSkin=bindFieldOperator(normal,gltf.scene,variant),displaySkin=bindFieldOperator(gallery,gltf.scene,variant);
+  assert.ok(defaultSkin&&displaySkin,asset);
+  const pose={time:1.2,moveSpeed:0,isAiming:false,isCrouching:false,isJumping:false,isKnocked:false,fireKick:0};
+  animateHumanRig(normal,pose);animateHumanRig(gallery,pose);scene.updateMatrixWorld(true);
+  assert.ok(gallery.hips.position.x>.015&&Math.abs(gallery.hips.rotation.z)>.02);
+  assert.ok(gallery.torso.rotation.z!==normal.torso.rotation.z);
+  // The local virtual prop transform, anchor definitions and mesh geometry
+  // remain the original preset; no simulation data or equipment is altered.
+  assert.ok(normal.weaponMount.position.distanceTo(gallery.weaponMount.position)<1e-9);
+  assert.ok(normal.weaponMount.quaternion.angleTo(gallery.weaponMount.quaternion)<1e-6);
+  assert.deepEqual(normal.weaponMount.userData,gallery.weaponMount.userData);
+  const curl=find(displaySkin,'Bip01 L Finger21'),rest=find(defaultSkin,'Bip01 L Finger21');
+  assert.ok(curl.quaternion.angleTo(rest.quaternion)>.2,'gallery cosmetic finger bend');
+  const palm=(hand:THREE.Object3D,finger:THREE.Object3D)=>hand.getWorldPosition(new THREE.Vector3()).lerp(finger.getWorldPosition(new THREE.Vector3()),.5);
+  for(let i=0;i<12;i++){
+   animateHumanRig(gallery,{...pose,time:pose.time+i/30});scene.updateMatrixWorld(true);
+   const left=gallery.weaponMount.localToWorld(new THREE.Vector3(gallery.weaponMount.userData.support,gallery.weaponMount.userData.lift,0)),right=gallery.weaponMount.getWorldPosition(new THREE.Vector3());
+   const error=Math.max(palm(find(displaySkin,'Bip01 L Hand'),find(displaySkin,'Bip01 L Finger2')).distanceTo(left),
+     palm(find(displaySkin,'Bip01 R Hand'),find(displaySkin,'Bip01 R Finger2')).distanceTo(right));
+   assert.ok(error<.045,asset+' cosmetic palm reference error: '+error);
+  }
+  animateHumanRig(gallery,{...pose,time:2,emote:'heart',emotePhase:.5,emoteElapsed:1,emoteWeight:1});
+  assert.ok(!gallery.weaponMount.visible);
+  assert.ok(curl.quaternion.angleTo(rest.quaternion)<1e-6,'no cumulative finger deformation during emote');
+ }
+});

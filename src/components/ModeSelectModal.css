@@ -50,3 +50,16 @@
  .mode-footer{padding:5px 10px}.mode-footer strong{font-size:12px}.mode-confirm{min-height:32px;padding:5px 9px;font-size:10px}
 }
 @media(max-width:360px) and (orientation:portrait){.mode-offline{display:none}.mode-card-foot{font-size:9px}.mode-selected{font-size:8px}.mode-confirm{font-size:9px}}
+
+
+/* De-emphasize repetitive catalogue labels in BR without hiding selection,
+   local-play disclosure or the map preview controls. */
+.mode-shell-compact .mode-kicker,.mode-shell-compact .mode-section-heading>small,
+.mode-shell-compact .mode-card-top,.mode-shell-compact .mode-map-source,
+.mode-shell-compact .mode-inspector-title>div>span,.mode-shell-compact .mode-footer>div>span{opacity:.76}
+.mode-shell-compact .mode-card-main small,.mode-shell-compact .mode-map-info p,
+.mode-shell-compact .mode-card-foot{opacity:.82}
+.mode-shell-compact .mode-map-info p{display:none}
+.mode-map-disclosure summary{font-size:11px;color:#b8c8cc;cursor:pointer;padding:4px 2px}
+.mode-map-disclosure strong,.mode-map-disclosure small{display:block;margin-top:7px}
+.mode-map-disclosure summary:focus-visible{outline:2px solid #f3c782;outline-offset:3px}

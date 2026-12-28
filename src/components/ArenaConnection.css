@@ -6,3 +6,15 @@
 .arena-reconnect-overlay button{min-height:44px;background:#ffc479;padding:8px 14px;color:#11232d;font-weight:800;border-radius:4px;margin-bottom:8px;cursor:pointer}
 .arena-reconnect-overlay button:focus-visible{outline:2px solid #b9f7fc;outline-offset:3px}
 .arena button:disabled{opacity:.48;cursor:not-allowed}
+.online-account-panel{border:1px solid #36798488;border-left:3px solid #62e0ee;padding:12px 14px;border-radius:5px;background:linear-gradient(115deg,#15303c,#081824);color:#e1f4f6;display:grid;gap:8px;text-align:left}
+.online-account-panel small{font-size:10px;letter-spacing:.06em;color:#b4d4df;line-height:1.45}
+.online-account-panel h3{color:#ffcb87;font-weight:850;font-size:17px;margin:0}
+.online-account-panel p{font-size:12px;color:#c7e1e7;line-height:1.45;margin:0}
+.online-account-panel form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.online-account-panel label{display:grid;gap:4px;font-size:11px;color:#b9e3e9;min-width:0}
+.online-account-panel input{padding:8px 9px;min-width:0;width:100%;background:#071821;border:1px solid #366577;border-radius:4px;color:#edfafa;font-size:16px;min-height:44px}
+.online-account-panel button{padding:6px 10px;min-height:42px;border:1px solid #367984;border-radius:4px;background:#123643;color:#d4f8fa;font-size:11px;font-weight:800;cursor:pointer}
+.online-account-panel button[type=submit]{background:#ffc479;color:#14222d;border-color:#ffc479}
+.online-account-panel button:focus-visible,.online-account-panel input:focus-visible{outline:2px solid #b9f7fc;outline-offset:2px}
+@media(max-width:420px){.online-account-panel form{grid-template-columns:1fr}}
+.online-account-panel button.google-signin{background:#fff;color:#272727;border:1px solid #ddd;display:flex;gap:10px;align-items:center;justify-content:center;font-weight:600;font-size:13px;min-height:44px}

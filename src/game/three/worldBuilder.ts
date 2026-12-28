@@ -1,3 +1,4 @@
+import {buildMeridianCourt} from './meridianCourt';
 import {buildLootVisual} from './lootVisual';
 import { sunSites, addCoast, coastRadius, elevation, coastSites } from './coast';
 import {applyTerrainSurface} from './terrainSurface';
@@ -5,6 +6,7 @@ import {createCoastalWater} from './coastalWater';
 import {createShoreProfile,createShoreBeach} from './shorelineArt';
 import {centralPavement} from './centralPavement';
 import {buildTropicalStreetscape,streetscapeLayout} from './tropicalStreetscape';
+import {buildCoastalStreetFurniture,coastalStreetLayout} from './coastalStreetFurniture';
 import {buildCoastalTowerArt} from './coastalTowerArt';
 import {buildArchitecturalContact} from './architecturalContact';
 import {buildIslandRoadNetwork,islandRoadSegments} from './roadNetwork';
@@ -109,6 +111,7 @@ export function createLootMesh(kind: LootSpot['kind'], rarity: LootRarity): THRE
 }
 
 export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): BuiltWorld {
+  if(mapId==='meridian_court')return buildMeridianCourt(tex);
   const group = new THREE.Group();
   const obstacles: ObstacleBox[] = [];
   const lootSpots: LootSpot[] = [];
@@ -489,6 +492,7 @@ export function buildCombatWorld(mapId: MapId, tex: ProceduralTexturePack): Buil
   const streetscapeGroup=buildTropicalStreetscape(streetscape,tex);
   streetscapeGroup.userData.fernPlacements=streetscape.plants;
   group.add(streetscapeGroup);
+  group.add(buildCoastalStreetFurniture(coastalStreetLayout(streetscape)));
 
   return {
     group,

@@ -47,7 +47,7 @@ export function MapViewer({id,preset,update}:{id:MapId,preset:GraphicsPreset,upd
     const view=(key:MapId,index:number)=>{
       const area=sites(key)[index];
       const [,x,z]=area??['',0,0];
-      const d=area?70:key==='emerald_island'?86:43;
+      const d=area?70:key==='emerald_island'?86:key==='meridian_court'?99:43;
       controls.target.set(x,2,z+(area?19:0));
       camera.position.copy(controls.target).add(new T.Vector3(d*.49,d*.47,d*.72));
       controls.update();render();

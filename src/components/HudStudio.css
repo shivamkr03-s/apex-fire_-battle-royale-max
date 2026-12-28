@@ -1,0 +1,133 @@
+/* Apex's original field interface. Circular smoke-glass controls and a
+   compact dark command deck, without copying another game's art or layout. */
+.combat-hud.touch-hud .hud-action{
+  border-radius:50%;
+  border-width:1px;
+  border-color:rgba(185,229,237,.7);
+  background:radial-gradient(ellipse at 34% 20%,rgba(74,106,118,.48),rgba(8,21,31,.78) 76%);
+  box-shadow:inset 0 0 0 3px rgba(197,232,238,.05),0 3px 10px rgba(0,0,0,.4);
+  color:#eff9ff;
+}
+.combat-hud.touch-hud .hud-action:active{
+  border-color:#fff5d0;
+  background:rgba(43,81,94,.88);
+  box-shadow:inset 0 0 0 3px rgba(179,239,241,.18),0 0 9px rgba(145,231,238,.5);
+}
+.combat-hud.touch-hud .hud-fire{
+  border:2px solid rgba(255,224,189,.92);
+  background:radial-gradient(ellipse at center,rgba(216,111,69,.61),rgba(135,44,39,.86) 65%,rgba(105,29,29,.85));
+  box-shadow:inset 0 0 0 3px rgba(255,220,180,.13),0 3px 14px rgba(0,0,0,.5);
+}
+.combat-hud.touch-hud .hud-fire .fx-action-icon svg{width:22px;height:22px}
+.combat-hud.touch-hud .hud-run[aria-pressed=true]{border-color:#f7ce84;background:#735719ca;color:#fff1cc}
+.combat-hud.touch-hud .hud-scope{border-color:#a0deebc7}
+.combat-hud.touch-hud .hud-crouch .fx-action-icon small{font-size:7px}
+.combat-hud.touch-hud .fx-action-icon small{color:#dceaf4;text-shadow:0 1px 2px #02080e;letter-spacing:.035em}
+.combat-hud.touch-hud .hud-stick-visual{
+  border-color:#d7eef4a6;
+  background:radial-gradient(circle,transparent 37%,#122c3c7a 38%,#10273178 64%,#a5dbe73b 65%,#1022318a 68%);
+  box-shadow:inset 0 0 0 3px #d1f2ff10,0 4px 14px #06131c95;
+}
+.combat-hud.touch-hud .hud-stick-visual>div{
+  background:radial-gradient(circle at 36% 29%,#cce9edca,#6c9daabd 60%,#355d6bcf);
+  border-color:#e6f8ffb9;
+  box-shadow:0 3px 8px #06131c99;
+}
+.combat-hud.touch-hud .hud-utility button{
+  border-radius:9px;
+  border-color:#b4deea80;
+  background:linear-gradient(160deg,#183340d6,#0b1d28d3);
+  box-shadow:inset 0 0 0 1px #c7e9f514,0 3px 8px #020b14a1;
+}
+.combat-hud.touch-hud .hud-slots button{
+  border-radius:7px;
+  background:linear-gradient(160deg,#1b3341f0,#0c1a24e9);
+}
+.combat-hud.touch-hud .hud-slots button[class*="border-amber-400"]{
+  border-color:#f7d08bd6;
+  box-shadow:inset 0 -2px #f7d08bc0,0 4px 8px #01101b70;
+}
+.combat-hud.touch-hud .hud-health{border-radius:7px;border-color:#b2d4de62;background:#0d2636d6}
+.combat-hud.touch-hud .hud-health .h-full{border-radius:1px}
+
+/* Optional editor-only grid. It never draws input or receives events during play. */
+.combat-hud.hud-editing[data-hud-grid=true]::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:1;
+  background-image:linear-gradient(to right,#c3e9f41a 1px,transparent 1px),linear-gradient(to bottom,#c3e9f41a 1px,transparent 1px);
+  background-size:8px 8px;
+}
+.combat-hud .fx-hud-editor{
+  width:min(480px,calc(100% - 24px));
+  border-radius:13px;
+  border-color:#739aaab5;
+  box-shadow:0 12px 36px #02090ddd,inset 0 1px #d1e6f014;
+  background:linear-gradient(145deg,#142935fa,#081721fc);
+}
+.combat-hud .fx-hud-editor button,.combat-hud .fx-hud-editor select{
+  border-radius:5px;
+  min-height:30px;
+}
+.combat-hud .fx-hud-editor .fx-hud-head{gap:8px;background:#142935}
+.fx-hud-head-actions{display:flex;gap:5px;align-items:center;flex-shrink:0}
+.fx-hud-head-actions button{font-size:10px}
+.fx-hud-styles{display:grid;gap:4px}
+.fx-hud-styles>span{color:#9fc8d5;font:700 9px/1.2 monospace;letter-spacing:.07em}
+.fx-hud-styles>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.fx-hud-styles button{font-size:10px;white-space:normal;text-wrap:balance}
+.fx-hud-styles button:hover{border-color:#f8ce8b;color:#ffe4bd;background:#34414a}
+.fx-hud-layout-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;font-size:10px}
+.fx-hud-layout-tools label{display:flex;align-items:center;gap:5px;color:#c0dce6}
+.fx-hud-layout-tools span{font-family:ui-monospace,monospace;color:#d3e9f0;font-variant-numeric:tabular-nums}
+.fx-hud-layout-tools input{accent-color:#ffc76e}
+.fx-hud-fit-status{font-size:10px;color:#b6e4ce;background:#1e4b3e8f;border:1px solid #80c4a242;border-radius:5px;padding:4px 7px}
+.fx-hud-fit-status.fx-hud-fit-warning{color:#ffddb1;background:#553f2b98;border-color:#deb27861}
+.fx-hud-preview-actions{display:flex;gap:5px;align-items:center}
+.fx-hud-preview-actions button{flex:1}
+.combat-hud .fx-hud-editor .fx-hud-apply{background:#8bdbdf;color:#09212b;border-color:#b8f4f7}
+.combat-hud .fx-hud-editor.fx-hud-minimized{width:min(335px,calc(100% - 28px));max-height:none;top:8px;gap:3px;padding:5px 8px}
+.fx-hud-minimized .fx-hud-head{border-bottom:0;padding-bottom:0}
+.fx-hud-minimized .fx-hud-head strong{font-size:14px}
+.fx-hud-minimized .fx-hud-head span{font-size:8px}
+.fx-hud-mini-info{font-size:10px;color:#a8cbd5;text-align:center}
+@media(max-width:600px) and (orientation:portrait){
+  .combat-hud .fx-hud-editor:not(.fx-hud-minimized){width:calc(100% - 20px);top:72px;max-height:49dvh}
+  .combat-hud .fx-hud-editor.fx-hud-minimized{top:75px}
+}
+@media(max-height:470px) and (orientation:landscape){
+  .combat-hud .fx-hud-editor:not(.fx-hud-minimized){width:min(420px,calc(100% - 100px));max-height:68dvh;top:6px}
+  .combat-hud .fx-hud-editor.fx-hud-minimized{top:6px}
+}
+
+/* Quiet BR arrival display. One compact strip; no duplicated instructional
+   banners. Keep minimap, heading, alive/altitude, touch controls and actions. */
+.fx-drop-summary{width:max-content;max-width:100%;display:grid;gap:3px;padding:4px 7px;border:1px solid #b4dbe16e;border-radius:7px;background:#112c3ac0;box-shadow:0 3px 10px #04111a72;color:#e9f7fa}
+.fx-drop-metrics{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;text-align:center;line-height:1.05}
+.fx-drop-metrics span{display:grid;gap:2px;white-space:nowrap}
+.fx-drop-metrics strong{font:800 11px/1 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.fx-drop-metrics small{font:700 8px/1 ui-monospace,monospace;color:#cbdfe8}
+.fx-drop-metrics .fx-drop-phase{padding:0 6px;border-inline:1px solid #81afb74d}
+.fx-drop-phase strong{font-size:9px;color:#f9cc8f}
+.fx-drop-altitude strong{color:#8ae4f1}
+.fx-drop-progress{height:2px;border-radius:2px;background:#142a3b;overflow:hidden}
+.fx-drop-progress>div{height:100%;background:#9bdbe4;border-radius:2px}
+.hud-in-drop .drop-team-summary{display:flex}
+.combat-hud .fx-drop-action button{
+ display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;
+ border:1px solid #f7e2b0;border-radius:25px;padding:6px 19px;
+ background:linear-gradient(145deg,#f8d78b,#c99444);box-shadow:0 3px 14px #0b121ca8;color:#102029;
+ font:900 12px/1 var(--font-display,system-ui);letter-spacing:.09em;white-space:nowrap
+}
+.fx-drop-action button svg{width:18px;height:18px}
+.fx-drop-action button small{font-size:8px;padding:2px 3px;border:1px solid #233a4867;border-radius:3px}
+.hud-in-drop .hud-slots button:not([class*="border-amber-400"]){max-width:12vw}
+@media(max-width:600px) and (orientation:portrait){
+ .fx-drop-summary{padding:3px 5px}
+ .fx-drop-metrics{gap:4px}
+ .fx-drop-metrics .fx-drop-phase{padding:0 4px}
+ .fx-drop-metrics strong{font-size:10px}
+ .fx-drop-metrics small,.fx-drop-phase strong{font-size:8px}
+}

@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {CanvasTexture} from 'three';
 import {Arena,mapId,tick} from './arena';
 import {createRankingStore} from './ranking';
+import type {AccountAuthority} from './accounts';
 import {allowArenaOrigin,boundedPeerLimit,parseAllowedOrigins} from './endpoint';
 import {buildCombatWorld} from '../three/worldBuilder';
 
@@ -15,7 +16,7 @@ interface Peer {
   close():void;
   on(event:string,callback:(message:Buffer)=>void):void;
 }
-interface Session {hero?:string;outfit?:string;peer?:Peer;id:string;name:string;room?:Arena;last:number;latency:number;token:string}
+interface Session {hero?:string;outfit?:string;peer?:Peer;id:string;name:string;room?:Arena;last:number;latency:number;token?:string;accountSession?:string}
 interface Hub {
   handleUpgrade(req:IncomingMessage,socket:unknown,head:Buffer,done:(peer:Peer)=>void):void;
 }
@@ -26,7 +27,7 @@ function send(peer:Peer|undefined,msg:unknown){
   if(peer?.readyState===1 && peer.bufferedAmount<65536)peer.send(JSON.stringify(msg));
 }
 
-export function installRooms(server:Server,dbPath:string,options:{allowedOrigins?:string;maxConnections?:number}={}) {
+export function installRooms(server:Server,dbPath:string,options:{allowedOrigins?:string;maxConnections?:number;accounts?:AccountAuthority}={}) {
   const db=new DatabaseSync(dbPath);
   const ranking=createRankingStore(db);
   const ws=new WebSocketServer({noServer:true,maxPayload:1024});
@@ -56,6 +57,12 @@ export function installRooms(server:Server,dbPath:string,options:{allowedOrigins
       if(queue===room)queue=undefined;
     }
   }
+  function revokeAccount(value:string){
+    for(const user of sessions.values())if(user.accountSession===value){
+      leave(user);user.peer?.close();user.peer=undefined;sessions.delete(user.id);
+    }
+  }
+  const unsubscribe=options.accounts?.onRevoke(revokeAccount);
   server.on('upgrade',(req,socket,head)=>{
     if(req.url!=='/arena')return;
     if(!allowArenaOrigin(req.headers.origin,req.headers.host,allowedOrigins)||peers.size>=maxPeers){socket.destroy();return;}
@@ -79,21 +86,33 @@ export function installRooms(server:Server,dbPath:string,options:{allowedOrigins
         try{
           const m=JSON.parse(bytes.toString());
           if(m?.type==='hello' && !user){
-            let token=typeof m.token==='string'?m.token:'';
-            const row=db.prepare('SELECT id FROM players WHERE digest=?').get(hash(token));
-            const id=String(row?.id??random(8));
-            const name=String(m.name??'').trim().slice(0,20)||'Guest '+id.slice(0,4);
-            if(!row){
-              token=random(32);
-              db.prepare('INSERT INTO players(id,digest,name) VALUES(?,?,?)').run(id,hash(token),name);
-            }else db.prepare('UPDATE players SET name=? WHERE id=?').run(name,id);
+            let id:string,name:string,token:string|undefined,accountSession:string|undefined;
+            if(m.account===true){
+              const account=options.accounts?.authenticate(req);
+              if(!account){send(peer,{type:'authError',message:'Sign in again to restore your online account.'});peer.close();return;}
+              id='account:'+account.id;name=account.handle;accountSession=account.digest;
+              // Account players have a server-generated opaque placeholder digest.
+              // It is never issued to the client and guest lookup excludes them.
+              db.prepare('INSERT OR IGNORE INTO players(id,digest,name) VALUES(?,?,?)').run(id,hash(random(32)),name);
+              db.prepare('UPDATE players SET name=? WHERE id=?').run(name,id);
+            }else{
+              const guestToken=typeof m.token==='string'?m.token:'';token=guestToken;
+              const row=db.prepare("SELECT id FROM players WHERE digest=? AND substr(id,1,8)!='account:'").get(hash(guestToken));
+              id=String(row?.id??random(8));
+              name=String(m.name??'').trim().slice(0,20)||'Guest '+id.slice(0,4);
+              if(!row){
+                token=random(32);
+                db.prepare('INSERT INTO players(id,digest,name) VALUES(?,?,?)').run(id,hash(token),name);
+              }else db.prepare('UPDATE players SET name=? WHERE id=?').run(name,id);
+            }
             user=sessions.get(id)??{id,name,token,last:Date.now(),latency:0};
+            user.accountSession=accountSession;user.token=token;
             const old=user.peer;
             user.hero=typeof m.hero==='string'?m.hero.slice(0,48):undefined;
             user.outfit=typeof m.outfit==='string'?m.outfit.slice(0,48):undefined;
             user.peer=peer;user.name=name;sessions.set(id,user);
             old?.close();
-            send(peer,{type:'welcome',token,id,leaders:leaderboard(),rank:ranking.profile(id),rejoined:!!user.room});
+            send(peer,{type:'welcome',...(accountSession?{authenticated:true}:{token}),id,leaders:leaderboard(),rank:ranking.profile(id),rejoined:!!user.room});
             return;
           }
           if(!user || user.peer!==peer)return;
@@ -128,6 +147,7 @@ export function installRooms(server:Server,dbPath:string,options:{allowedOrigins
   const interval=setInterval(()=>{
     frame++;
     for(const user of sessions.values()){
+      if(frame%50===0&&user.accountSession&&!options.accounts?.active(user.accountSession)){revokeAccount(user.accountSession);continue;}
       if(!user.peer && Date.now()-user.last>15000){leave(user);sessions.delete(user.id);}
       else if(user.peer && Date.now()-user.last>10000)user.peer.close();
       else if(user.peer && Date.now()-user.last>600)user.room?.release(user.id);
@@ -153,6 +173,6 @@ export function installRooms(server:Server,dbPath:string,options:{allowedOrigins
       }
     }
   },tick*1000);
-  server.on('close',()=>{clearInterval(interval);for(const peer of peers)peer.close();peers.clear();db.close();});
+  server.on('close',()=>{unsubscribe?.();clearInterval(interval);for(const peer of peers)peer.close();peers.clear();db.close();});
   return ()=>({ok:true,playersOnline:[...sessions.values()].filter(u=>u.peer).length,rooms:rooms.size});
 }

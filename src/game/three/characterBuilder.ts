@@ -1,6 +1,7 @@
 import { disposeTree } from '../animation/skin';
 import { Motion } from '../animation/Motion';
-import {groundCadence,groundGait} from '../animation/groundGait';
+import {blendGroundDirection,groundCadence,groundGait} from '../animation/groundGait';
+import {galleryPosture} from '../animation/galleryPosture';
 import { createBody } from './operator';
 import {attachFieldOperator,fieldVariantFor} from './fieldOperator';
 import { Surface } from './modeling';
@@ -30,6 +31,10 @@ export interface HumanRig {
   stride: number;
   lastPoseTime?: number;
   aim: number;
+  gallery: boolean;
+  galleryHandWeight: number;
+  walkForward: number;
+  walkStrafe: number;
   contactShadow?: THREE.Mesh;
   headWorldAnchor: THREE.Object3D;
   visualPose?:()=>void;
@@ -62,7 +67,7 @@ export function buildHumanRig(
   outfit: OutfitBundle,
   weapon: WeaponDef | null,
   evoLevel: number = 7,
-  options?: { contactShadowTex?: THREE.Texture; detailed?: boolean; realistic?:boolean },
+  options?: { contactShadowTex?: THREE.Texture; detailed?: boolean; realistic?:boolean; gallery?:boolean },
 ): HumanRig {
   const root = new THREE.Group();
   root.name = `char_${hero.id}_${outfit.id}`;
@@ -94,6 +99,7 @@ export function buildHumanRig(
   torso.add(weaponMount);
   const rig:HumanRig = {
     root, hips, torso, weaponMount, contactShadow, motion: new Motion(hips, hips.animations.length ? hips.animations : undefined), stride: 0, aim: 0,
+    gallery:options?.gallery===true,galleryHandWeight:0,walkForward:1,walkStrafe:0,
     head: joint('head'), headWorldAnchor: joint('headWorldAnchor'),
     leftArm: joint('leftArm'), rightArm: joint('rightArm'),
     leftForearm: joint('leftForearm'), rightForearm: joint('rightForearm'),
@@ -152,6 +158,20 @@ function blendedEmotePose(rig:HumanRig,pose:RigPoseInput){
 export function animateHumanRig(rig:HumanRig,pose:RigPoseInput):void{
   if(pose.emote)blendedEmotePose(rig,pose);
   else animateHumanRigControls(rig,pose);
+  // Only gallery avatars receive the gentle display-hand silhouette.
+  // Existing action, hold anchors and virtual prop geometry do not change.
+  if(rig.gallery){
+    rig.galleryHandWeight=rig.weaponMount.children.length===0?0:rig.weaponMount.visible
+      ?1:pose.emote?1-THREE.MathUtils.clamp(pose.emoteWeight??1,0,1):0;
+    if(rig.galleryHandWeight>0){
+      for(const side of ['left','right'] as const){
+        for(let i=0;i<4;i++){
+          const finger=rig.hips.getObjectByName(side+'Grip'+i);
+          if(finger)finger.rotation.x=THREE.MathUtils.lerp(-.23-.032*i,-.39-.08*i,rig.galleryHandWeight);
+        }
+      }
+    }
+  }
   rig.visualPose?.();
 }
 function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
@@ -326,26 +346,30 @@ function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
   const speed = Math.min(1.45, Math.max(0, motion.speed));
   const crouch = motion.crouch;
   rig.stride = (rig.stride + dt * groundCadence(speed,crouch)) % (Math.PI*2);
-  const gait=groundGait(rig.stride,speed,crouch,pose.forward??1,pose.strafe??0);
+  const direction=blendGroundDirection(rig.walkForward,rig.walkStrafe,pose.forward??1,pose.strafe??0,dt);
+  rig.walkForward=direction.forward;rig.walkStrafe=direction.strafe;
+  const gait=groundGait(rig.stride,speed,crouch,direction.forward,direction.strafe);
+  const gallery=rig.gallery&&!isJumping&&speed<.015&&!isCrouching&&!isAiming?galleryPosture(time):null;
   const {weight:walk,reach:step,run}=gait,breath=Math.sin(time*1.85);
-  rig.hips.position.set(isJumping?0:gait.sway,.898-crouch*.216,0);
-  rig.hips.rotation.y = gait.hipYaw;
-  rig.hips.rotation.z = isJumping?0:gait.hipRoll;
+  rig.hips.position.set(isJumping?0:gait.sway+(gallery?.hipX??0),.898-crouch*.216,0);
+  rig.hips.rotation.y = gait.hipYaw+(gallery?.hipYaw??0);
+  rig.hips.rotation.z = isJumping?0:gait.hipRoll+(gallery?.hipRoll??0);
   let supportHeight=0;
   for (const [index,s] of ([-1,1] as const).entries()) {
     const leg = s === 1 ? rig.leftLeg : rig.rightLeg;
     const shin = s === 1 ? rig.leftShin : rig.rightShin;
     const ankle = s === 1 ? rig.leftAnkle : rig.rightAnkle;
     const stride=gait.legs[index];
-    leg.rotation.set(isJumping ? -.38-s*.46 : stride.hipPitch,0,stride.hipRoll);
+    leg.rotation.set(isJumping ? -.38-s*.46 : stride.hipPitch+s*(gallery?.footPitch??0),0,stride.hipRoll);
     shin.rotation.set(isJumping ? .84 : stride.knee,0,0);
     if (!isJumping) {
       ankle.rotation.set(-leg.rotation.x-shin.rotation.x+stride.toe,s*.12,-leg.rotation.z);
       // Keep the lower ankle supported as the visual pelvis shifts its weight.
       // Use the existing virtual rig's floor reference; no collision change.
-      target.set(0,-.345,0).applyQuaternion(shin.quaternion).add(shin.position)
+      target.set(0,-.119,0).applyQuaternion(ankle.quaternion).add(ankle.position)
+        .applyQuaternion(shin.quaternion).add(shin.position)
         .applyQuaternion(leg.quaternion).add(leg.position).applyQuaternion(rig.hips.quaternion);
-      supportHeight=Math.max(supportHeight,.119-target.y);
+      supportHeight=Math.max(supportHeight,-target.y);
     }
   }
   if(!isJumping) rig.hips.position.y=supportHeight;
@@ -354,7 +378,12 @@ function animateHumanRigControls(rig: HumanRig, pose: RigPoseInput): void {
   const sway = walk * step * (1 - a);
   rig.torso.rotation.set(.04 + .18 * crouch + .13 * speed - .55 * pitch - a * .035 - fireKick * .041 + breath * .01,
     -.09 - .36 * a - .145 * step * walk + breath * .014, sway * .028 - gait.hipRoll*.72);
-  rig.head.rotation.set(-rig.torso.rotation.x - pitch, .09 + .36 * a + .07 * Math.sin(time * .92), -.037);
+  if(gallery){
+    rig.torso.rotation.x+=gallery.torsoPitch;
+    rig.torso.rotation.y+=gallery.torsoYaw;
+    rig.torso.rotation.z+=gallery.torsoRoll;
+  }
+  rig.head.rotation.set(-rig.torso.rotation.x - pitch, .09 + .36 * a + .07 * Math.sin(time * .92)+(gallery?.headYaw??0), -.037+(gallery?.headRoll??0));
   const mount = rig.weaponMount;
   mount.position.set(-.082 + .07 * a, .249 + .169 * a + breath * .005 + sway * .018, .251 + .009 * a - fireKick * .047);
   mount.rotation.set(0, -.53, -.36 + sway * .07, 'YXZ');

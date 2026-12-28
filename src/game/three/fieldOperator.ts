@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import type {HumanRig} from './characterBuilder';
+import {galleryFingerCurl} from '../animation/galleryPosture';
 export type FieldVariant='field'|'ranger'|'female'|'breacher'|'scout'|'commander'|'female-ranger'|'specter'|'vanguard';
 const modelUrls:Record<FieldVariant,string>={field:'/assets/characters/field-operator.glb',ranger:'/assets/characters/coast-ranger.glb',female:'/assets/characters/female-operator.glb',breacher:'/assets/characters/breacher-operator.glb',scout:'/assets/characters/scout-operator.glb',commander:'/assets/characters/commander-operator.glb','female-ranger':'/assets/characters/female-ranger.glb',specter:'/assets/characters/arctic-specter.glb',vanguard:'/assets/characters/ember-vanguard.glb'};
 const pending=new Map<FieldVariant,Promise<THREE.Group|null>>();
@@ -97,6 +98,16 @@ export function bindFieldOperator(rig:HumanRig,template:THREE.Group,variant:Fiel
       if(!source||!forearm||!hand||!finger)return [];
       return [{source,forearm,hand,finger,forearmRest:forearm.position.clone(),handRest:hand.position.clone()}];
     });
+    // Most licensed models preserve the original loose, almost straight
+    // finger silhouette. Retain every local rest rotation, and give the
+    // gallery a subtle cosmetic hand animation independent of its prop.
+    const galleryDigits=rig.gallery?(['L','R'] as const).flatMap(side=>
+      Array.from({length:5},(_,digit)=>Array.from({length:3},(_,segment)=>{
+        const name='Bip01 '+side+' Finger'+digit+(segment||'');
+        const bone=find(name);
+        return bone?{bone,rest:bone.quaternion.clone(),digit,segment}:null;
+      }).filter((x):x is NonNullable<typeof x>=>!!x)).flat()):[];
+    const fingerAxis=new THREE.Vector3(0,0,1),fingerRotation=new THREE.Quaternion();
     const palm=new THREE.Vector3(),delta=new THREE.Vector3(),temp=new THREE.Vector3();
     const translateJoint=(joint:THREE.Object3D,offset:THREE.Vector3,fraction:number)=>{
       joint.getWorldPosition(temp).addScaledVector(offset,fraction);
@@ -124,6 +135,10 @@ export function bindFieldOperator(rig:HumanRig,template:THREE.Group,variant:Fiel
         bone.parent!.getWorldQuaternion(parentQ).invert();
         bone.quaternion.copy(parentQ.multiply(desired));
         bone.updateMatrixWorld(true);
+      }
+      for(const link of galleryDigits){
+        link.bone.quaternion.copy(link.rest).multiply(
+          fingerRotation.setFromAxisAngle(fingerAxis,galleryFingerCurl(link.digit,link.segment,rig.galleryHandWeight)));
       }
       if(rig.weaponMount.visible&&rig.weaponMount.children.some(child=>child.visible)){
         for(const {source,forearm,hand,finger} of contactPairs){

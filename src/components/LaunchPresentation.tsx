@@ -5,7 +5,7 @@ import type { BrSquadMode, SettingsState } from '../game/types';
 export function launchDetails(mode:GameModeId,map:MapId,squad:BrSquadMode,settings:SettingsState){
   const route=GAME_MODES.find(item=>item.id===mode)??GAME_MODES[0];
   const region=MAPS_INFO[map];
-  return { mode:route.name, map:region.name, region:region.region, description:region.description,
+  return { mode:route.name, compact:mode.startsWith('br_'), map:region.name, region:region.region, description:region.description,
     format:mode.startsWith('br_')?squad.toUpperCase():'LOCAL SESSION',
     quality:settings.graphicsPreset.toUpperCase(),
     controls:({auto:'Auto detect',pc:'Keyboard',touch:'Touch controls'} as const)[settings.controlScheme],
@@ -22,14 +22,16 @@ export function SessionBrief({details}:{details:ReturnType<typeof launchDetails>
 }
 
 export function MatchLoading({details,onReturn,onLow,low}:{details:ReturnType<typeof launchDetails>;onReturn:()=>void;onLow:()=>void;low:boolean}){
-  return <section className="match-launch" aria-label="Preparing local match">
-    <header><LaunchIdentity/><div className="launch-local"><ShieldCheck size={16}/> Local bot session</div></header>
+  return <section className={'match-launch'+(details.compact?' match-launch-compact':'')} aria-label="Preparing local match">
+    <header><LaunchIdentity/><div className="launch-local"><ShieldCheck size={16}/> Local bots</div></header>
     <main className="match-launch-main">
-      <div className="launch-compass" aria-hidden="true"><Compass size={96} strokeWidth={0.7}/></div>
-      <div role="status" aria-live="polite" className="launch-progress"><div className="launch-kicker"><i/> PREPARING MATCH</div><h1>{details.map}</h1><p>{details.region} · {details.mode} · {details.format}</p><div className="launch-indeterminate" aria-hidden="true"><span/></div><p className="launch-note">Creating the local 3D scene. The match opens when its first game-state update arrives; no estimated percentage is available.</p></div>
-      <SessionBrief details={details}/>
+      {!details.compact&&<div className="launch-compass" aria-hidden="true"><Compass size={96} strokeWidth={0.7}/></div>}
+      <div role="status" aria-live="polite" className="launch-progress"><div className="launch-kicker"><i/> PREPARING MATCH</div><h1>{details.map}</h1><p>{details.compact?details.mode+' · '+details.format:details.region+' · '+details.mode+' · '+details.format}</p><div className="launch-indeterminate" aria-hidden="true"><span/></div>
+        {details.compact?<p className="launch-note">Loading local match…</p>:<p className="launch-note">Creating the local 3D scene. The match opens when its first game-state update arrives; no estimated percentage is available.</p>}
+      </div>
+      {details.compact?<details className="launch-optional-details"><summary>Match details</summary><SessionBrief details={details}/><p className="launch-note">Render resolution: {details.resolution} · Frame limit: {details.frameLimit}</p><p className="launch-note">Starts when the first game-state update arrives; no estimated percentage.</p></details>:<SessionBrief details={details}/>}
       <div className="launch-actions"><button type="button" onClick={onReturn}><ArrowLeft size={18}/> Return to lobby</button>{!low&&<button type="button" onClick={onLow}><Smartphone size={18}/> Retry on Low <ArrowRight size={17}/></button>}</div>
     </main>
-    <footer><span>Render resolution: {details.resolution} · Frame limit: {details.frameLimit}</span><span>Local match / No online queue</span></footer>
+    {!details.compact&&<footer><span>Render resolution: {details.resolution} · Frame limit: {details.frameLimit}</span><span>Local match / No online queue</span></footer>}
   </section>;
 }

@@ -7,8 +7,14 @@ import {soundEngine} from '../game/audio';
 import {ArenaClientSession,createGuestTokenStore,type ArenaClientStatus} from '../game/networking/clientSession';
 import {rankDivision,type RankSummary,type LeaderboardEntry} from '../game/networking/ranking';
 import {currentArenaEndpoint,arenaGuestKey} from '../game/networking/endpoint';
+import {accountApiBase} from '../game/networking/accountClient';
+import {OnlineAccountPanel,useOnlineAccount} from './OnlineAccountPanel';
 
 export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero:string;outfit:string;settings:SettingsState;close:()=>void}){
+  const endpoint=currentArenaEndpoint();
+  const accountBase=typeof window==='undefined'?null:accountApiBase(window.location,endpoint,window.__apexOffline);
+  const account=useOnlineAccount(accountBase);
+  const accountId=account.state.account?.id;
   const session=useRef<ArenaClientSession|null>(null);
   const activeViewCode=useRef('');
   const host=useRef<HTMLDivElement|null>(null);
@@ -21,17 +27,18 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
   const [leaders,setLeaders]=useState<LeaderboardEntry[]>([]);
   const [rank,setRank]=useState<RankSummary>();
   const [connection,setConnection]=useState<ArenaClientStatus>('connecting');
-  const connected=connection==='connected';
+  const connected=connection==='connected'&&!account.busy&&account.state.phase!=='checking';
   const [mayRetry,setMayRetry]=useState(false);
   const fireOwner=useRef(new TouchOwner());
   const unavailable=connection==='unavailable';
   const send=(type:string,data={})=>session.current?.send(type,data)??false;
   useEffect(()=>{
-    const endpoint=currentArenaEndpoint();
+    setConnection('connecting');setStatus('Connecting…');setPing(undefined);update(undefined);identify('');setLeaders([]);setRank(undefined);
+    if(account.state.phase==='checking'){setStatus('Checking account server…');return;}
     if(!endpoint){setConnection('unavailable');setStatus('This static release has no live arena server. Local bot matches are available.');return;}
     setMayRetry(true);
     const token=createGuestTokenStore(arenaGuestKey(endpoint,window.location.host),[()=>window.sessionStorage,()=>window.localStorage]);
-    const client=new ArenaClientSession({endpoint,identity:{name,hero,outfit},token,
+    const client=new ArenaClientSession({endpoint,identity:{name,hero,outfit},token,account:!!accountId,
       onStatus:next=>{
         setConnection(next);if(next!=='connected'){view.current?.setConnectionActive(false);fireOwner.current.reset();setPing(undefined);if(document.pointerLockElement&&host.current?.contains(document.pointerLockElement))document.exitPointerLock();}
         setStatus(({connecting:'Connecting…',syncing:'Restoring room state…',connected:'Connected',reconnecting:'Connection lost. Reconnecting…',unavailable:'Online arena unavailable. A live arena server is required.'})[next]);
@@ -52,7 +59,7 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
     });
     session.current=client;client.start();
     return ()=>{client.stop();session.current=null;};
-  },[]);
+  },[endpoint,account.state.phase,accountId]);
   const retry=()=>{update(undefined);setPing(undefined);setStatus('Connecting…');session.current?.start();};
   const playing=state?.phase==='playing' && !unavailable;
   useEffect(()=>{
@@ -95,8 +102,9 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
       <button className="float-right" onClick={close}>Lobby</button>
       <h2 className="text-2xl font-black uppercase italic">Online arena</h2>
       <p role="status" aria-live="polite" className="text-cyan-200 text-sm">{status} {ping!=null && connected && ' · '+ping+' ms'}</p>
+      {!state&&<OnlineAccountPanel {...account}/>}
       {unavailable ? <div role="alert" className="rounded border border-amber-400/30 p-4 text-sm">Online rooms are not available on this connection. Your local bot matches still work. {mayRetry&&<button className="mt-3 block font-bold text-cyan-300" onClick={retry}>Retry connection</button>} <button className="mt-3 block font-bold text-amber-300" onClick={close}>Return to lobby</button></div> : !state ? <>
-        <p>Mill Yard · First team to win two rounds. Ranked quick duel pairs two guests; private rooms are casual and do not change rating.</p>
+        <p>Mill Yard · First team to win two rounds. Ranked quick duel pairs two online players; private rooms are casual and do not change rating.</p>
         {rank&&<div className="rounded-lg border border-cyan-800 bg-slate-950 p-3"><span className="text-xs uppercase tracking-[.18em] text-cyan-300">Online skill rating</span><div className="text-xl font-bold">{rankDivision(rank.rating,rank.rankedMatches)} · {rank.rating}</div><div className="text-xs text-slate-400">{rank.rankedMatches} ranked duels · {rank.matches} total matches</div></div>}
         <div className="flex gap-2"><button disabled={!connected} onClick={()=>send('quick')}>Ranked quick duel</button>
         <button disabled={!connected} onClick={()=>send('create')}>Create private room</button></div>
@@ -109,7 +117,7 @@ export function NetworkPanel({name,settings,close,hero,outfit}:{name:string;hero
           {leaders.map((l,i)=><div key={i} className="flex justify-between gap-2 border-b border-slate-800 py-2 text-sm"><span>{i+1}. {l.name}<small className="block text-slate-400">{l.wins} wins · {l.rankedMatches??0} ranked</small></span><span className="text-right text-cyan-200">{rankDivision(l.rating??1000,l.rankedMatches??0)}<small className="block">{l.rating??1000}</small></span></div>)}</>}
       </> : <>
         <h3 className="text-amber-300 text-xl font-bold">{state.winner?state.winner+' wins · '+state.score.Amber+' – '+state.score.Cyan:'Room '+state.code}</h3>
-        {!state.winner && <p>Waiting for players. Share the code with guests on this server. On mobile, drag left to move and right to look.</p>}
+        {!state.winner && <p>Waiting for players. Share the code with players on this server. On mobile, drag left to move and right to look.</p>}
         {state.winner&&rank&&<p className="text-cyan-200">Online rating: {rank.rating} · {rankDivision(rank.rating,rank.rankedMatches)}</p>}
         {state.players.map(p=><div key={p.id}>{p.team} · {p.name}{p.id===id?' (you)':''} · {p.kills} kills · {p.damage} damage</div>)}
         {state.host===id && !state.winner && <button disabled={state.players.length<2 || !connected} onClick={()=>send('start')}>Start round</button>}

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./components/ModeSelectModal.css";
+@import "./components/HudStudio.css";
 
 @layer base {
   :root {

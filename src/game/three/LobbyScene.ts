@@ -348,6 +348,7 @@ export class LobbyScene {
     this.heroRig = buildHumanRig(hero, outfit, weapon, state.evoLevel, {
       contactShadowTex: this.tex.contactShadow,
       detailed: high,
+      gallery: true,
     });
     this.heroRig.root.rotation.y = this.userYaw;
     this.heroGroup.add(this.heroRig.root);
@@ -368,7 +369,7 @@ export class LobbyScene {
       const mHero = CHARACTERS.find((c) => c.id === member.characterId) || CHARACTERS[1];
       const mOutfit = OUTFIT_BUNDLES.find((o) => o.id === member.outfitId) || OUTFIT_BUNDLES[7];
       const mWep = WEAPONS.find((w) => w.id === member.weaponId) || WEAPONS[1];
-      const rig = buildHumanRig(mHero, mOutfit, mWep, 7, { contactShadowTex: this.tex.contactShadow });
+      const rig = buildHumanRig(mHero, mOutfit, mWep, 7, { contactShadowTex: this.tex.contactShadow, gallery: true });
       rig.root.position.copy(offsets[idx]);
       rig.root.rotation.y = idx === 0 ? 0.35 : -0.35;
       this.heroGroup.add(rig.root);

@@ -1,5 +1,8 @@
-import {TouchOwner,MovementStick,calibratedTouchLook,dragBounds,boundedDrag,getTouchViewportSnapshot,subscribeTouchViewport,PointerDrag} from '../game/touchInput';
-import {applyHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot,HUD_CONTROLS,HUD_CONTROL_NAMES,nudgeHudControl,hudControlOpacity} from '../game/hudLayoutPresets';
+import {TouchOwner,MovementStick,calibratedTouchLook,getTouchViewportSnapshot,subscribeTouchViewport,PointerDrag} from '../game/touchInput';
+import {applyHudLayout,cloneHudLayout,exportHudLayout,importHudLayout,normalizeHudSlots,saveHudSlot,HUD_CONTROLS,HUD_CONTROL_NAMES,HUD_STYLE_OPTIONS,hudStyleTemplate,hudControlOpacity} from '../game/hudLayoutPresets';
+import {nearestHudPosition,projectHudLayout,scaleHudRect,snapHudOffset,type HudMeasurement,type HudOffset} from '../game/hudLayoutGeometry';
+import type {Rect} from '../game/touchInput';
+import {conciseHudBanner} from '../game/hudDropPresentation';
 import {isIsland,islandScale,islandPoint} from '../game/mapCartography';
 import {IslandChart} from './IslandChart';
 import { keyLabel } from '../game/controls';
@@ -53,6 +56,17 @@ interface CombatHUDProps {
   onOpenCareer?:()=>void;
 }
 
+const sameLayout=(a:HudLayoutConfig,b:HudLayoutConfig)=>JSON.stringify(a)===JSON.stringify(b);
+const controlRectangles=(root:HTMLElement,except?:HudControlKey)=>[...root.querySelectorAll<HTMLElement>('[data-hud-control],[data-hud-protected]')]
+ .filter(el=>!except||el.dataset.hudControl!==except)
+ .map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+const protectedRects=(root:HTMLElement)=>[...root.querySelectorAll<HTMLElement>('[data-hud-protected]')].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+const projectedLayout=(layout:HudLayoutConfig,offsets:Partial<Record<HudControlKey,HudOffset>>):HudLayoutConfig=>{
+ const next=cloneHudLayout(layout);
+ for(const key of HUD_CONTROLS)if(offsets[key])next[key]={...next[key],...offsets[key]};
+ return next;
+};
+
 const RARITY_STYLES: Record<LootRarity, string> = {
   common: 'border-slate-500 text-slate-200',
   rare: 'border-cyan-400 text-cyan-300',
@@ -90,13 +104,16 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const [layoutEditMode, setLayoutEditMode] = useState(false);
   const [selectedControl, setSelectedControl] = useState<HudControlKey>('fire');
   const [preciseNudge,setPreciseNudge]=useState(false);
+  const [snapGrid,setSnapGrid]=useState(false);
+  const [studioMinimized,setStudioMinimized]=useState(false);
+  const [undoLayout,setUndoLayout]=useState<HudLayoutConfig|null>(null);
   const [selectedHudSlot,setSelectedHudSlot]=useState<0|1|2>(0);
   const [hudLayoutPreview,setHudLayoutPreview]=useState<HudLayoutConfig|null>(null);
   const [hudTransfer,setHudTransfer]=useState('');
   const [hudTransferMessage,setHudTransferMessage]=useState('');
   const hudSlots=useMemo(()=>normalizeHudSlots(settings.hudLayoutSlots,settings.hudLayout),[settings.hudLayoutSlots,settings.hudLayout]);
   const displayedLayout=(layoutEditMode&&hudLayoutPreview)||settings.hudLayout;
-  useEffect(()=>{if(!layoutEditMode){setHudLayoutPreview(null);setHudTransferMessage('');}},[layoutEditMode]);
+  useEffect(()=>{if(!layoutEditMode){setHudLayoutPreview(null);setHudTransferMessage('');setStudioMinimized(false);setUndoLayout(null);}},[layoutEditMode]);
   useEffect(()=>{
     const engine=engineRef.current;engine?.setHudEditing(layoutEditMode);
     return ()=>{engine?.setHudEditing(false);};
@@ -109,9 +126,15 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const movementStick=useRef(new MovementStick());const lookOwner=useRef(new TouchOwner());const fireOwner=useRef(new TouchOwner());const fireDrag=useRef(new PointerDrag());const dragOwner=useRef(new TouchOwner());
   const lookOriginRef = useRef<{ x: number; y: number } | null>(null);
   const hudRoot=useRef<HTMLDivElement|null>(null);
-  const [displayOffsets,setDisplayOffsets]=useState<Partial<Record<HudControlKey,{dx:number;dy:number}>>>({});
+  const [displayOffsets,setDisplayOffsets]=useState<Partial<Record<HudControlKey,HudOffset>>>({});
+  const [layoutConflicts,setLayoutConflicts]=useState<HudControlKey[]>([]);
+  const [hudViewportRevision,setHudViewportRevision]=useState(0);
   const [dragPreview,setDragPreview]=useState<{key:HudControlKey;dx:number;dy:number}|null>(null);
-  const dragControlRef = useRef<{ key: HudControlKey; startX: number; startY: number; origDx: number; origDy: number; bounds:ReturnType<typeof dragBounds>; dx:number;dy:number } | null>(null);
+  const dragControlRef=useRef<{measurement:HudMeasurement;outer:Rect;blockers:Rect[];startX:number;startY:number;offset:HudOffset;moved:boolean;blocked:boolean}|null>(null);
+  const commitLayout=(next:HudLayoutConfig)=>{
+    if(sameLayout(settings.hudLayout,next))return;
+    setUndoLayout(cloneHudLayout(settings.hudLayout));onUpdateSettings(applyHudLayout(settings,next));
+  };
   const resetInputs=()=>{movementStick.current.reset();lookOwner.current.reset();fireOwner.current.reset();fireDrag.current.reset();dragOwner.current.reset();lookOriginRef.current=null;dragControlRef.current=null;setDragPreview(null);setJoyOffset({x:0,y:0});setJoyAnchor({x:0,y:0});setRunEnabled(false);engineRef.current?.setTouchRun(false);engineRef.current?.setTouchMove(0,0);engineRef.current?.setTouchFire(false);};
   useEffect(()=>{resetInputs();},[hud.inVehicle,splitDriving]);
   const capture=(element:HTMLElement,id:number)=>{try{element.setPointerCapture(id);}catch{/* pointer may already be lost */}};
@@ -164,18 +187,34 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   useLayoutEffect(()=>{
     const project=()=>{
       const root=hudRoot.current;if(!root||dragControlRef.current)return;
-      const outer=root.getBoundingClientRect(),next:Partial<Record<HudControlKey,{dx:number;dy:number}>>={};
+      const measurements:HudMeasurement[]=[];
       for(const el of root.querySelectorAll<HTMLElement>('[data-hud-control]')){
-        const key=el.dataset.hudControl as HudControlKey;const saved=displayedLayout[key];if(!saved)continue;
-        const applied=displayOffsets[key]??saved,bounds=dragBounds(outer,el.getBoundingClientRect(),applied.dx,applied.dy);
-        const dx=Math.round(boundedDrag(saved.dx,bounds.minX,bounds.maxX)*10)/10,dy=Math.round(boundedDrag(saved.dy,bounds.minY,bounds.maxY)*10)/10;
-        if(Math.abs(dx-saved.dx)>.5||Math.abs(dy-saved.dy)>.5)next[key]={dx,dy};
+        const key=el.dataset.hudControl as HudControlKey,saved=displayedLayout[key];
+        if(saved)measurements.push({key,rect:el.getBoundingClientRect(),applied:displayOffsets[key]??saved});
+      }
+      const {offsets,unresolved}=projectHudLayout(root.getBoundingClientRect(),measurements,displayedLayout,protectedRects(root),showTouchControls||layoutEditMode);
+      const next:Partial<Record<HudControlKey,HudOffset>>={};
+      for(const key of HUD_CONTROLS){
+        const placed=offsets[key],saved=displayedLayout[key];if(!placed||!saved)continue;
+        const dx=Math.round(placed.dx*10)/10,dy=Math.round(placed.dy*10)/10;
+        if(Math.abs(dx-saved.dx)>.15||Math.abs(dy-saved.dy)>.15)next[key]={dx,dy};
       }
       setDisplayOffsets(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
+      setLayoutConflicts(old=>JSON.stringify(old)===JSON.stringify(unresolved)?old:unresolved);
     };
-    project();window.addEventListener('resize',project);
-    return ()=>window.removeEventListener('resize',project);
-  },[displayedLayout,displayOffsets,showTouchControls,hud.phase,isPaused,mapOpen,backpackOpen,layoutEditMode]);
+    const refit=()=>{
+      if(dragControlRef.current){
+        dragOwner.current.reset();dragControlRef.current=null;setDragPreview(null);
+        // Wait for React to remove the transient drag transform before
+        // measuring the new orientation; never commit a partial gesture.
+        setHudViewportRevision(v=>v+1);
+      }else project();
+    };
+    project();window.addEventListener('resize',refit);window.addEventListener('orientationchange',refit);
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(project);
+    if(observer&&hudRoot.current){observer.observe(hudRoot.current);for(const el of hudRoot.current.querySelectorAll<HTMLElement>('[data-hud-control]'))observer.observe(el);}
+    return ()=>{observer?.disconnect();window.removeEventListener('resize',refit);window.removeEventListener('orientationchange',refit);};
+  },[displayedLayout,displayOffsets,showTouchControls,hud.phase,isPaused,mapOpen,backpackOpen,layoutEditMode,splitDriving,hudViewportRevision]);
 
   const applyMovement=(v:NonNullable<ReturnType<MovementStick['move']>>)=>{
     setJoyOffset({x:v.knobX,y:v.knobY});setJoyAnchor({x:v.anchorX,y:v.anchorY});
@@ -208,21 +247,27 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
   const startLayoutDrag = (key: HudControlKey, e: React.PointerEvent<HTMLElement>) => {
     if (!layoutEditMode||hudLayoutPreview||!dragOwner.current.begin(e.pointerId))return;
     e.stopPropagation();capture(e.currentTarget,e.pointerId);setSelectedControl(key);
-    const saved=settings.hudLayout[key]||defaultHudLayout[key];const cur={...saved,...displayOffsets[key]};
-    const outer=e.currentTarget.closest('.combat-hud')?.getBoundingClientRect()??{left:0,top:0,right:window.innerWidth,bottom:window.innerHeight};
-    const bounds=dragBounds(outer,e.currentTarget.getBoundingClientRect(),cur.dx,cur.dy);
-    dragControlRef.current={key,startX:e.clientX,startY:e.clientY,origDx:cur.dx,origDy:cur.dy,bounds,dx:cur.dx,dy:cur.dy};
+    const saved=settings.hudLayout[key]||defaultHudLayout[key],applied=displayOffsets[key]??saved;
+    const root=hudRoot.current;if(!root){dragOwner.current.end(e.pointerId);return;}
+    dragControlRef.current={measurement:{key,rect:e.currentTarget.getBoundingClientRect(),applied},outer:root.getBoundingClientRect(),blockers:controlRectangles(root,key),startX:e.clientX,startY:e.clientY,offset:{dx:applied.dx,dy:applied.dy},moved:false,blocked:false};
   };
   const moveLayoutDrag=(e:React.PointerEvent<HTMLElement>)=>{
     const d=dragControlRef.current;if(!layoutEditMode||!d||!dragOwner.current.owns(e.pointerId))return;
-    d.dx=boundedDrag(d.origDx+e.clientX-d.startX,d.bounds.minX,d.bounds.maxX);
-    d.dy=boundedDrag(d.origDy+e.clientY-d.startY,d.bounds.minY,d.bounds.maxY);
-    setDragPreview({key:d.key,dx:d.dx,dy:d.dy});
+    if(!d.moved&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<2)return;
+    d.moved=true;
+    const desired=snapHudOffset({dx:d.measurement.applied.dx+e.clientX-d.startX,dy:d.measurement.applied.dy+e.clientY-d.startY},snapGrid);
+    const fit=nearestHudPosition(d.outer,d.measurement,desired,d.blockers);
+    if(fit){d.offset=fit;d.blocked=Math.hypot(fit.dx-desired.dx,fit.dy-desired.dy)>.5;}
+    else d.blocked=true;
+    setDragPreview({key:d.measurement.key,...d.offset});
   };
   const endLayoutDrag=(e:React.PointerEvent<HTMLElement>,save=true)=>{
     if(!dragOwner.current.end(e.pointerId))return;
     const d=dragControlRef.current;dragControlRef.current=null;setDragPreview(null);
-    if(save&&d)onUpdateSettings({...settings,hudLayout:{...settings.hudLayout,[d.key]:{...settings.hudLayout[d.key],dx:d.dx,dy:d.dy}}});
+    if(save&&d?.moved){
+      const key=d.measurement.key;commitLayout({...settings.hudLayout,[key]:{...settings.hudLayout[key],...d.offset}});
+      if(d.blocked)setHudTransferMessage('Position fitted to keep nearby controls accessible.');
+    }
   };
   const handleLookEnd=(e:React.PointerEvent<HTMLElement>)=>{if(lookOwner.current.end(e.pointerId))lookOriginRef.current=null;};
   const handleFireEnd=(e:React.PointerEvent<HTMLElement>)=>{if(fireOwner.current.end(e.pointerId)){fireDrag.current.end(e.pointerId);engineRef.current?.setTouchFire(false);}};
@@ -250,14 +295,45 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
   const patchControl=(key:HudControlKey,patch:Partial<HudControlPos>)=>{
     if(hudLayoutPreview)return;
-    onUpdateSettings({...settings,hudLayout:{...settings.hudLayout,[key]:{...settings.hudLayout[key],...patch}}});
+    const saved=settings.hudLayout[key];let next={...saved,...patch};
+    if(patch.dx!==undefined||patch.dy!==undefined||patch.scale!==undefined){
+      const root=hudRoot.current,el=root?.querySelector<HTMLElement>('[data-hud-control="'+key+'"]');
+      if(root&&el){
+        const applied=displayOffsets[key]??saved;
+        const ratio=next.scale/saved.scale,outer=root.getBoundingClientRect();
+        let rect=scaleHudRect(el.getBoundingClientRect(),ratio);
+        // In narrow portrait the panel's CSS reduces its unscaled width as
+        // the user enlarges it; account for that actual responsive limit.
+        if((key==='slots'||key==='vitals')&&outer.right-outer.left<=600&&outer.bottom-outer.top>=500){
+          const mid=(rect.left+rect.right)/2,half=Math.min((rect.right-rect.left)/2,(outer.right-outer.left-16)/2);
+          rect={...rect,left:mid-half,right:mid+half};
+        }
+        const desired={dx:patch.dx??applied.dx,dy:patch.dy??applied.dy};
+        const fit=nearestHudPosition(outer,{key,rect,applied},desired,controlRectangles(root,key));
+        if(!fit){setHudTransferMessage('Not enough room here. Move nearby controls or choose a smaller size.');return;}
+        next={...next,...fit};
+        if(Math.hypot(fit.dx-desired.dx,fit.dy-desired.dy)>.5)setHudTransferMessage('Position fitted to keep nearby controls accessible.');
+      }
+    }
+    commitLayout({...settings.hudLayout,[key]:next});
   };
   const nudgeSelected=(x:number,y:number)=>{
     if(hudLayoutPreview)return;
-    const root=hudRoot.current,el=root?.querySelector<HTMLElement>('[data-hud-control="'+selectedControl+'"]');
-    if(!root||!el)return;
-    const current={...settings.hudLayout[selectedControl],...displayOffsets[selectedControl]};
-    patchControl(selectedControl,nudgeHudControl(current,root.getBoundingClientRect(),el.getBoundingClientRect(),x*(preciseNudge?1:4),y*(preciseNudge?1:4)));
+    const current=displayOffsets[selectedControl]??settings.hudLayout[selectedControl];
+    const step=preciseNudge?1:4;
+    patchControl(selectedControl,{dx:current.dx+x*step,dy:current.dy+y*step});
+  };
+  const previewStyles=(id:typeof HUD_STYLE_OPTIONS[number]['id'])=>{
+    setHudLayoutPreview(hudStyleTemplate(id,defaultHudLayout));setHudTransferMessage('Style preview only. Apply to keep the fitted layout.');
+  };
+  const applyFitted=()=>{
+    if(layoutConflicts.length){setHudTransferMessage('Some controls cannot fit. Choose a smaller style or adjust the current layout.');return;}
+    commitLayout(projectedLayout(displayedLayout,displayOffsets));setHudLayoutPreview(null);setHudTransferMessage('Visible positions applied.');
+  };
+  const restoreActive=()=>{setHudLayoutPreview(null);setHudTransferMessage('Current layout restored');};
+  const undoLast=()=>{
+    if(!undoLayout||hudLayoutPreview)return;
+    onUpdateSettings(applyHudLayout(settings,undoLayout));setUndoLayout(null);setHudTransferMessage('Previous layout restored.');
   };
   const utilityLayout=(key:HudControlKey)=>({
     'data-hud-control':key,'data-hud-selected':layoutEditMode&&selectedControl===key?'true':undefined,
@@ -286,11 +362,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
     !isInsideSafeZone(hud.playerPos.x, hud.playerPos.z, hud.safeZone);
 
   const inDropPhase = hud.phase === 'plane' || hud.phase === 'freefall' || hud.phase === 'parachuting';
+  const banner=conciseHudBanner(hud.mode,hud.phase,hud.bannerText);
   const active=hud.slots[hud.activeSlot],scope=virtualScope(active?.category,active?.attachments.scope);
   const scopeVisible=scope!=='open'&&hud.phase==='active'&&hud.isAiming&&!hud.inVehicle&&!hud.isKnocked&&hud.hp>0&&!isPaused&&!backpackOpen&&!mapOpen&&!layoutEditMode;
 
   return (
-    <div ref={hudRoot} className={'combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden'+(showTouchControls?' touch-hud':'')+(layoutEditMode?' hud-editing':'')}>
+    <div ref={hudRoot} className={'combat-hud fixed inset-0 z-20 pointer-events-none select-none overflow-hidden'+(showTouchControls||layoutEditMode?' touch-hud':'')+(layoutEditMode?' hud-editing':'')+(inDropPhase?' hud-in-drop':'')} data-hud-grid={layoutEditMode&&snapGrid?'true':undefined}>
       {scopeVisible&&<VirtualScopeView mode={scope}/>}
       {/* Touch Camera Look Zone (Right half behind buttons) */}
       {showTouchControls && !layoutEditMode && !backpackOpen && !mapOpen && !isPaused && (hud.phase === 'active' || hud.phase === 'freefall' || hud.phase === 'parachuting') && (
@@ -430,12 +507,12 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
           )}
 
           {/* Actual allied status is also visible on compact touch viewports. */}
-          {hud.teammates.length>0&&<div className="round-mobile-team sm:hidden" aria-label="Allied bots status">
+          {hud.teammates.length>0&&<div className={'round-mobile-team'+(inDropPhase?' drop-team-summary':' sm:hidden')} aria-label="Allied bots status">
             <span>{hud.teammates.filter(t=>t.alive&&!t.knocked).length}/{hud.teammates.length} ready</span>
             {hud.teammates.some(t=>t.alive&&t.knocked)&&<span className="round-mobile-knocked">{hud.teammates.filter(t=>t.alive&&t.knocked).length} down</span>}
           </div>}
           {/* Teammate Status Stack */}
-          {hud.teammates.length > 0 && (
+          {hud.teammates.length > 0 && !inDropPhase && (
             <div className="hidden sm:flex flex-col gap-1 w-44">
               {hud.teammates.map((tm) => (
                 <div key={tm.id} className="bg-slate-950/80 border border-slate-800 px-2 py-1">
@@ -459,43 +536,36 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
         {/* Top-Center Score / Alive Counter + Banner */}
         <div className="flex flex-col items-center gap-1 min-w-0">
-          <div className={hud.mode.startsWith('br_')||hud.mode==='training'?"bg-slate-950/90 border border-amber-500/60 px-2 sm:px-4 py-1 sm:py-1.5 flex items-center gap-2 sm:gap-4":"min-w-0"}>
+          {inDropPhase?<div className="fx-drop-summary" role="group" aria-label="Drop telemetry">
+            <div className="fx-drop-metrics">
+              <span className="fx-drop-alive" aria-label={'Alive '+hud.aliveCount+' of '+hud.totalCount}><strong>{hud.aliveCount}</strong><small>ALIVE</small></span>
+              <span className="fx-drop-phase"><strong>{hud.phase==='plane'?'TRANSPORT':hud.phase==='freefall'?'FREE FALL':'GLIDE'}</strong><small>{hud.phase==='plane'?Math.round(hud.planeProgress*100)+'%':hud.descentSpeed.toFixed(1)+' m/s ↓'}</small></span>
+              <span className="fx-drop-altitude" title="Altitude above ground"><strong>{hud.altitude}m</strong><small>AGL</small></span>
+            </div>
+            <div className="fx-drop-progress" aria-hidden="true"><div style={{width:Math.max(0,Math.min(100,hud.phase==='plane'?hud.planeProgress*100:100*hud.altitude/Math.max(1,hud.planePath?.altitude??68)))+'%'}}/></div>
+          </div>:<div className={hud.mode.startsWith('br_')||hud.mode==='training'?"bg-slate-950/90 border border-amber-500/60 px-2 sm:px-4 py-1 sm:py-1.5 flex items-center gap-2 sm:gap-4":"min-w-0"}>
             {hud.mode.startsWith('br_') || hud.mode === 'training' ? (
               <>
                 <div className="text-center">
                   <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">ALIVE</div>
-                  <div className="font-display font-bold text-xs sm:text-base text-amber-400 tabular-nums">
-                    {hud.aliveCount}/{hud.totalCount}
-                  </div>
+                  <div className="font-display font-bold text-xs sm:text-base text-amber-400 tabular-nums">{hud.aliveCount}/{hud.totalCount}</div>
                 </div>
                 <div className="text-center">
                   <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">KILLS</div>
                   <div className="font-display font-bold text-xs sm:text-base text-red-400 tabular-nums">{hud.kills}</div>
                 </div>
-                {inDropPhase && (
-                  <div className="text-center">
-                    <div className="text-[8px] sm:text-[9px] font-mono text-slate-400">AGL</div>
-                    <div className="font-display font-bold text-xs sm:text-base text-cyan-300 tabular-nums">{hud.altitude}m</div>
-                  </div>
-                )}
               </>
-            ) : (
-              <RoundScore hud={hud}/>
-            )}
-          </div>
+            ) : <RoundScore hud={hud}/>}
+          </div>}
 
           <div className="bearing">{['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]} · {String(heading).padStart(3,'0')}°</div>
-          {inDropPhase && !mapOpen && <div className="w-full max-w-[170px] rounded-sm border border-cyan-100/30 bg-slate-950/85 px-2 py-1 text-[9px] sm:text-[10px] text-cyan-100 text-center font-mono leading-tight" aria-label="Drop telemetry">
-            <div className="flex items-center justify-between gap-2"><span className="font-bold text-amber-300">{hud.phase==='plane'?'TRANSPORT':hud.phase==='freefall'?'FREE FALL':'GLIDE'}</span><span className="tabular-nums">{hud.phase==='plane'?Math.round(hud.planeProgress*100)+'%':hud.descentSpeed.toFixed(1)+' m/s ↓'}</span></div>
-            <div className="mt-1 h-[3px] overflow-hidden bg-slate-700 rounded"><div className="h-full bg-cyan-300 transition-[width] duration-100" style={{width:Math.max(0,Math.min(100,hud.phase==='plane'?hud.planeProgress*100:100*hud.altitude/Math.max(1,hud.planePath?.altitude??68)))+'%'}}/></div>
-          </div>}
           {hud.mode==='training'&&hud.phase==='active'&&<div className={mapOpen||backpackOpen||layoutEditMode||isPaused?'hidden':''}><PracticeGuide data={observedPractice(hud.trainingPractice,practiceMapOpened,practiceBagOpened)} touch={showTouchControls} bindings={settings.bindings}/></div>}
           {hud.mode==='training'&&hud.phase==='active'&&!isPaused&&!layoutEditMode&&!mapOpen&&!backpackOpen&&!hud.inVehicle&&active?.category!=='melee'&&!hud.isAiming&&<PracticeScopeSelector selected={scope} onSelect={mode=>engineRef.current?.selectPracticeScope(mode)}/>}
           {settings.telemetry && !isPaused && <GraphicsDiagnostics sample={hud.diagnostics}/>}
           {settings.matchCaptions&&<MatchCaptionRail {...captions} visuallyHidden={isPaused||mapOpen||backpackOpen||layoutEditMode||hud.phase==='match_end'}/>}
-          {hud.bannerText && hud.phase!=='round_end' && !backpackOpen && !layoutEditMode && (
+          {banner && hud.phase!=='round_end' && !backpackOpen && !layoutEditMode && (
             <div className="mt-1 px-3 sm:px-5 py-1 sm:py-1.5 bg-amber-500 text-slate-950 font-display font-bold text-[11px] sm:text-sm tracking-wider sm:tracking-widest uppercase border border-amber-200 shadow-lg text-center max-w-[230px] sm:max-w-none">
-              {hud.bannerText}
+              {banner}
             </div>
           )}
         </div>
@@ -506,7 +576,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <button
               type="button"
               onClick={() => !layoutEditMode&&onUpdateSettings({ ...settings, autoFire: !settings.autoFire })}
-              title="Toggle Auto-Fire"
+              data-hud-protected="autofire" title="Toggle Auto-Fire"
               className={`px-1.5 sm:px-2 py-1.5 text-[9px] sm:text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
                 hud.autoFire
                   ? 'bg-emerald-500 text-slate-950 border-emerald-300'
@@ -519,7 +589,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <button
               type="button"
               onClick={() => setLayoutEditMode((v) => !v)}
-              aria-label="Customize HUD Layout"
+              data-hud-protected="editor" aria-label="Customize HUD Layout"
               title="Customize HUD Layout"
               className={`p-1.5 sm:p-2 border cursor-pointer ${
                 layoutEditMode
@@ -532,19 +602,19 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
             <button
               type="button"
               onClick={()=>{setLayoutEditMode(false);onTogglePause();}}
-              aria-label="Pause Game"
+              data-hud-protected="pause" aria-label="Pause Game"
               className="p-1.5 sm:p-2 bg-slate-950/90 hover:bg-slate-800 border border-slate-600 text-white cursor-pointer"
             >
               <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1.5 bg-slate-950/85 border border-slate-700 px-2.5 py-1 text-xs font-mono text-white tabular-nums">
+          {!inDropPhase&&<div className="hidden sm:flex items-center gap-1.5 bg-slate-950/85 border border-slate-700 px-2.5 py-1 text-xs font-mono text-white tabular-nums">
             <Skull className="w-3.5 h-3.5 text-red-400" /> {hud.kills} · {hud.damageDealt} DMG
-          </div>
+          </div>}
 
           <div className="flex flex-col items-end gap-1">
-            {hud.killFeed.map((kf) => (
+            {(inDropPhase?hud.killFeed.slice(0,2):hud.killFeed).map((kf) => (
               <div
                 key={kf.id}
                 className="bg-slate-950/85 border-r-2 border-amber-400 px-2.5 py-1 text-[11px] font-semibold text-white flex items-center gap-1.5"
@@ -593,13 +663,14 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
       {/* PLANE / FREEFALL JUMP & DEPLOY CHUTE BUTTON */}
       {(hud.phase === 'plane' || hud.phase === 'freefall') && !isPaused && !backpackOpen && !layoutEditMode && (
-        <div className="hud-context-call absolute bottom-56 sm:bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto">
-          <button
-            type="button"
+        <div className="hud-context-call fx-drop-action absolute bottom-56 sm:bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto" data-hud-protected="drop">
+          <button type="button"
+            aria-label={hud.phase==='plane'?'JUMP FROM PLANE':'OPEN PARACHUTE'}
+            title={hud.phase==='plane'?'Jump from plane':'Open parachute'}
             onClick={() => (hud.phase === 'plane' ? engineRef.current?.triggerJump() : engineRef.current?.deployParachute())}
-            className="px-5 sm:px-7 py-2.5 sm:py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-display font-bold text-xs sm:text-base tracking-widest border-2 border-amber-200 shadow-xl cursor-pointer whitespace-nowrap"
           >
-            {!showTouchControls && '['+label('Space')+'] '}{hud.phase === 'plane' ? 'JUMP FROM PLANE' : 'OPEN PARACHUTE'}
+            <ArrowDown aria-hidden="true"/>{!showTouchControls && <small>{label('Space')}</small>}
+            {hud.phase === 'plane' ? 'JUMP' : 'PARACHUTE'}
           </button>
         </div>
       )}
@@ -747,11 +818,19 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
 
       {/* HUD LAYOUT CUSTOMIZER BAR */}
       {layoutEditMode && (
-        <section className="fx-hud-editor" aria-label="Custom HUD editor">
+        <section className={"fx-hud-editor"+(studioMinimized?" fx-hud-minimized":"")} aria-label="Custom HUD editor">
           <header className="fx-hud-head">
             <div><span>CONTROL STUDIO · LOCAL MATCH FROZEN</span><strong>{hudLayoutPreview?'PREVIEW ONLY':'CUSTOM HUD'}</strong></div>
-            <button type="button" onClick={()=>setLayoutEditMode(false)} className="fx-hud-done">DONE</button>
+            <div className="fx-hud-head-actions">
+              <button type="button" aria-label={studioMinimized?'Show HUD settings panel':'Minimize HUD settings panel'} aria-expanded={!studioMinimized} onClick={()=>setStudioMinimized(v=>!v)}>{studioMinimized?'EDIT':'CANVAS'}</button>
+              <button type="button" onClick={()=>setLayoutEditMode(false)} className="fx-hud-done">DONE</button>
+            </div>
           </header>
+          {studioMinimized?<div className="fx-hud-mini-info">{HUD_CONTROL_NAMES[selectedControl]} · {layoutConflicts.length?'Crowded layout; reopen editor':hudLayoutPreview?'Preview only':'Drag controls in the field'}</div>:<>
+          <div className="fx-hud-styles" aria-label="HUD display templates">
+            <span>QUICK STYLE · PREVIEW FIRST</span>
+            <div>{HUD_STYLE_OPTIONS.map(option=><button type="button" key={option.id} title={option.description} onClick={()=>previewStyles(option.id)}>{option.name}</button>)}</div>
+          </div>
           <div className="fx-hud-control-row">
             <label>EDIT CONTROL<select aria-label="Select HUD control" value={selectedControl} onChange={e=>setSelectedControl(e.target.value as HudControlKey)}>{HUD_CONTROLS.map(key=><option key={key} value={key}>{HUD_CONTROL_NAMES[key]}</option>)}</select></label>
             <button type="button" disabled={!!hudLayoutPreview} onClick={()=>patchControl(selectedControl,{...defaultHudLayout[selectedControl],opacity:undefined})}>RESET SELECTED</button>
@@ -768,29 +847,40 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               <label><input type="checkbox" checked={preciseNudge} onChange={e=>setPreciseNudge(e.target.checked)}/> 1 px precision</label>
             </div>
           </div>
-          <div className="fx-hud-hint">Drag controls directly on the field. Changes are saved locally; slot previews need Apply.</div>
-          <button type="button" disabled={!!hudLayoutPreview} onClick={()=>{setHudLayoutPreview(null);onUpdateSettings({...settings,hudLayout:defaultHudLayout});}} className="fx-hud-reset">RESET ALL CONTROLS</button>
+          <div className="fx-hud-layout-tools">
+            <label><input type="checkbox" checked={snapGrid} onChange={e=>setSnapGrid(e.target.checked)}/> 8 px snap grid</label>
+            <span title="Coordinates follow the safe viewport">X {Math.round(dragPreview?.key===selectedControl?dragPreview.dx:(displayOffsets[selectedControl]??displayedLayout[selectedControl]).dx)} · Y {Math.round(dragPreview?.key===selectedControl?dragPreview.dy:(displayOffsets[selectedControl]??displayedLayout[selectedControl]).dy)}</span>
+            <button type="button" disabled={!undoLayout||!!hudLayoutPreview} onClick={undoLast}>UNDO</button>
+          </div>
+          <div className="fx-hud-hint">Drag controls on the field. Safe placement avoids covered buttons; your saved layout is not changed by screen rotation. Select CANVAS for more room.</div>
+          <div className={'fx-hud-fit-status'+(layoutConflicts.length?' fx-hud-fit-warning':'')} role="status">{layoutConflicts.length?'Crowded view: '+layoutConflicts.map(k=>HUD_CONTROL_NAMES[k]).join(', '):'Controls fitted to this viewport.'}</div>
+          <div className="fx-hud-layout-tools">
+            <button type="button" disabled={!!hudLayoutPreview} onClick={()=>{setHudLayoutPreview(null);commitLayout(defaultHudLayout);}} className="fx-hud-reset">RESET ALL CONTROLS</button>
+            <button type="button" onClick={applyFitted} disabled={!!hudLayoutPreview||layoutConflicts.length>0||!Object.keys(displayOffsets).length}>KEEP FITTED POSITIONS</button>
+          </div>
           <div className="w-full flex flex-wrap items-center gap-1 text-[10px] sm:text-xs font-mono">
             {([0,1,2] as const).map(i=><button type="button" key={i} aria-pressed={i===selectedHudSlot} onClick={()=>{setSelectedHudSlot(i);setHudLayoutPreview(null);setHudTransferMessage('');}}
               className={'px-2 py-1 border cursor-pointer '+(selectedHudSlot===i?'bg-amber-400 text-slate-950 border-amber-300':'border-slate-600 text-slate-200')}>HUD {i+1} · {hudSlots[i]?'SAVED':'EMPTY'}</button>)}
             <button type="button" disabled={!!hudLayoutPreview} onClick={()=>{onUpdateSettings(saveHudSlot({...settings,hudLayoutSlots:hudSlots},selectedHudSlot));setHudTransferMessage('Current layout stored in HUD '+(selectedHudSlot+1));}} className="px-2 py-1 border border-slate-500 text-slate-100 disabled:opacity-40">STORE HUD {selectedHudSlot+1}</button>
             <button type="button" disabled={!hudSlots[selectedHudSlot]} onClick={()=>{setHudLayoutPreview(hudSlots[selectedHudSlot]);setHudTransferMessage('Preview only, choose Apply to use it');}} className="px-2 py-1 border border-cyan-400 text-cyan-300 disabled:opacity-40">PREVIEW SLOT</button>
-            {hudLayoutPreview&&<>
-              <button type="button" onClick={()=>{onUpdateSettings(applyHudLayout(settings,hudLayoutPreview));setHudLayoutPreview(null);setHudTransferMessage('Layout applied');}} className="px-2 py-1 bg-cyan-300 text-slate-950 font-bold">APPLY PREVIEW</button>
-              <button type="button" onClick={()=>{setHudLayoutPreview(null);setHudTransferMessage('Current layout restored');}} className="px-2 py-1 border border-slate-500 text-white">RESTORE CURRENT</button>
-            </>}
+
           </div>
           <details className="w-full text-[11px] text-slate-200">
             <summary className="cursor-pointer font-mono text-cyan-300">IMPORT / EXPORT LAYOUT</summary>
             <div className="mt-1 grid gap-1">
               <textarea aria-label="HUD layout transfer JSON" className="h-14 w-full bg-slate-900 border border-slate-600 p-1 font-mono text-[10px] text-white" maxLength={12000} value={hudTransfer} onChange={e=>setHudTransfer(e.target.value)} placeholder="Paste exported Apex HUD JSON"/>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={()=>{setHudTransfer(exportHudLayout(displayedLayout));setHudTransferMessage('Copy the JSON above to back up this layout');}} className="border border-slate-500 px-2 py-1">EXPORT SHOWN</button>
+                <button type="button" onClick={()=>{setHudTransfer(exportHudLayout(projectedLayout(displayedLayout,displayOffsets)));setHudTransferMessage('Copy the JSON above to back up this layout');}} className="border border-slate-500 px-2 py-1">EXPORT SHOWN</button>
                 <button type="button" onClick={()=>{const imported=importHudLayout(hudTransfer);if(imported){setHudLayoutPreview(imported);setHudTransferMessage('Import preview; Apply to use');}else setHudTransferMessage('Invalid Apex HUD layout (complete v1, v2, v3 or v4 required)');}} className="border border-slate-500 px-2 py-1">IMPORT PREVIEW</button>
               </div>
             </div>
           </details>
-          {hudTransferMessage&&<div className="w-full text-[10px] text-cyan-100" role="status">{hudTransferMessage}</div>}
+          </>}
+          {hudLayoutPreview&&<div className="fx-hud-preview-actions">
+            <button type="button" onClick={applyFitted} disabled={layoutConflicts.length>0} className="fx-hud-apply">APPLY PREVIEW</button>
+            <button type="button" onClick={restoreActive}>RESTORE CURRENT</button>
+          </div>}
+          {hudTransferMessage&&!studioMinimized&&<div className="w-full text-[10px] text-cyan-100" role="status">{hudTransferMessage}</div>}
         </section>
       )}
 
@@ -970,6 +1060,8 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               <button
                 key={`${s.id}_${idx}`}
                 type="button"
+                aria-label={'Slot '+(idx+1)+': '+s.name+(active?' (equipped)':'')}
+                title={s.name}
                 onClick={() => !layoutEditMode&&engineRef.current?.switchWeaponSlot(idx as 0 | 1 | 2)}
                 className={`px-2 py-1.5 border text-left cursor-pointer ${
                   active
@@ -978,7 +1070,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
                 }`}
               >
                 <div className={`text-[10px] font-mono truncate ${active ? 'text-amber-300 font-bold' : 'text-slate-400'}`}>
-                  [{idx + 1}] {s.name}
+                  [{idx + 1}] {inDropPhase&&!active&&!layoutEditMode?'':s.name}
                 </div>
                 <div className="font-mono font-bold text-xs text-white tabular-nums">
                   {s.category === 'melee' ? 'MELEE' : hud.isReloading && active ? 'RELOAD...' : `${s.mag}/${s.reserve}`}
@@ -1108,7 +1200,7 @@ export const CombatHUD: React.FC<CombatHUDProps> = ({
               layoutEditMode && selectedControl === 'fire' ? 'border-amber-300' : 'border-white'
             }`}
           >
-            <Crosshair className="w-5 h-5" />
+            <span className="fx-action-icon"><Crosshair aria-hidden="true"/><small>FIRE</small></span>
           </button>
           </>}
           </>}
