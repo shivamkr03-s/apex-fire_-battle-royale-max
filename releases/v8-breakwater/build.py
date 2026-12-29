@@ -111,6 +111,10 @@ edit('  v7Weather(env7)\n  let p', '  v7Weather(env7)\n  env7.matchGpu=createMat
 edit('frameV6(env7);a.render(s,c);te=requestAnimationFrame(ne)','renderMatchPresentation(env7);frameV6(env7);te=requestAnimationFrame(ne)')
 edit('ck(s), f.dispose(), l.dispose(), ek(a)','env7.matchGpu?.close(),ck(s), f.dispose(), l.dispose(), ek(a)')
 
+# Public online host: the static release links to the verified same-origin service;
+# its hosted copy opens the normal in-game online flow. Offline modes stay local.
+edit('Q.jsxs(`button`,{onClick:()=>s(`online`),children:[Q.jsx(tR,{size:17}),window.__apexOffline?`Online setup`:`Play online`','Q.jsxs(`button`,{onClick:()=>window.__apexOffline?location.assign("https://apex-fire-online-production.up.railway.app/"):s(`online`),children:[Q.jsx(tR,{size:17}),`Play online`')
+edit('Q.jsx(`small`,{children:`For private rooms and real opponents, start the server from the full project.`})','Q.jsx(`a`,{href:"https://apex-fire-online-production.up.railway.app/",children:`PLAY ONLINE • PRIVATE ROOMS`})')
 s=s.replace('V8 Breakwater','V8.4 GPU Preview')
 
 h=P('live.html').read_text().replace('V4 Visual Preview','V8.4 GPU Preview').replace('6bc0e101872219cb','gpupreview84').replace('V6 • Alpine','V8.4 • GPU Preview')
