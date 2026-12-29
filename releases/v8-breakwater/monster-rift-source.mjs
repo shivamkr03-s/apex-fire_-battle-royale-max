@@ -5,25 +5,32 @@ const $=id=>document.getElementById(id)
 const stage=$('stage'),overlay=$('overlay'),launch=$('launch'),notice=$('notice')
 const touch=matchMedia('(pointer:coarse)').matches
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-const input={x:0,z:0,fire:false,lightning:false,dodge:false},keys=new Set,buttons=new Set
+const input={x:0,z:0,fire:false,lightning:false,dodge:false},keys=new Set,buttons=new Map,buttonKeys=new Set,pending=new Set
 let state=newRift(),paused=false,ready=false,renderer,scene,camera,hero,mixer,idle,walk,castTimer=0,castKind='fire',castBones=[],last=0,loop,dead=false
 let actors=new Map,fx=[],seen=0,frame=0,joy=null,joyAxis={x:0,z:0},damageFlashUntil=0
 const loader=new GLTFLoader(),castQ=new T.Quaternion(),castEuler=new T.Euler()
-function clearInput(){keys.clear();buttons.clear();joy=null;joyAxis={x:0,z:0};$('knob').style.transform='translate(-50%,-50%)'}
+function clearInput(){keys.clear();buttons.clear();buttonKeys.clear();pending.clear();joy=null;joyAxis={x:0,z:0};$('knob').style.transform='translate(-50%,-50%)'}
 function syncInput(){
  let x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)
  let z=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)
  input.x=clamp(x+joyAxis.x,-1,1);input.z=clamp(z+joyAxis.z,-1,1)
- input.fire=keys.has('q')||keys.has('1')||buttons.has('fire');input.lightning=keys.has('e')||keys.has('2')||buttons.has('lightning');input.dodge=keys.has(' ')||buttons.has('dodge')
+ // Keep a tap until the next simulation step, even when press and release
+ // both occur between rendered frames. Holding still repeats by cooldown.
+ input.fire=keys.has('q')||keys.has('1')||buttons.has('fire')||buttonKeys.has('fire')||pending.has('fire')
+ input.lightning=keys.has('e')||keys.has('2')||buttons.has('lightning')||buttonKeys.has('lightning')||pending.has('lightning')
+ input.dodge=keys.has(' ')||buttons.has('dodge')||buttonKeys.has('dodge')||pending.has('dodge')
+ pending.clear()
 }
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e','1','2',' ','escape'].includes(k))e.preventDefault();if(k==='escape'&&!e.repeat){togglePause();return}keys.add(k)})
+const spellKeys={'q':'fire','1':'fire','e':'lightning','2':'lightning',' ':'dodge'}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e','1','2',' ','escape'].includes(k))e.preventDefault();if(k==='escape'&&!e.repeat){togglePause();return}if(spellKeys[k]&&!keys.has(k))pending.add(spellKeys[k]);keys.add(k)})
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
-addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{clearInput();if(document.hidden&&state.phase==='active'&&!paused)togglePause()})
+addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{clearInput();if(document.hidden&&['active','reward'].includes(state.phase)&&!paused)togglePause()})
 for(const k of ['fire','lightning','dodge']){
- const el=$(k);el.addEventListener('pointerdown',e=>{e.preventDefault();buttons.add(k);el.setPointerCapture?.(e.pointerId)})
- const stop=()=>buttons.delete(k);el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);el.addEventListener('lostpointercapture',stop)
- el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();buttons.add(k)}})
- el.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' ')stop()});el.addEventListener('blur',stop)
+ const el=$(k);el.addEventListener('pointerdown',e=>{e.preventDefault();if(buttons.has(k))return;buttons.set(k,e.pointerId);pending.add(k);el.setPointerCapture?.(e.pointerId)})
+ const stop=(e,cancel=false)=>{if(buttons.get(k)!==e.pointerId)return;buttons.delete(k);if(cancel)pending.delete(k)}
+ el.addEventListener('pointerup',e=>stop(e));el.addEventListener('pointercancel',e=>stop(e,true));el.addEventListener('lostpointercapture',e=>stop(e,true))
+ el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!buttonKeys.has(k))pending.add(k);buttonKeys.add(k)}})
+ el.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();buttonKeys.delete(k)}});el.addEventListener('blur',()=>buttonKeys.delete(k))
 }
 const joyEl=$('joy')
 function moveJoy(e){
@@ -32,7 +39,7 @@ function moveJoy(e){
  joyAxis={x:m?dx/Math.max(limit,m):0,z:m?dz/Math.max(limit,m):0}
  $('knob').style.transform='translate(calc(-50% + '+joyAxis.x*limit+'px),calc(-50% + '+joyAxis.z*limit+'px))'
 }
-joyEl.addEventListener('pointerdown',e=>{e.preventDefault();joy=e.pointerId;joyEl.setPointerCapture?.(joy);moveJoy(e)})
+joyEl.addEventListener('pointerdown',e=>{e.preventDefault();if(joy!==null)return;joy=e.pointerId;joyEl.setPointerCapture?.(joy);moveJoy(e)})
 joyEl.addEventListener('pointermove',moveJoy)
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joyEl.addEventListener(type,e=>{if(joy===e.pointerId){joy=null;joyAxis={x:0,z:0};$('knob').style.transform='translate(-50%,-50%)'}})
 function show(title,text,label,sub,kicker='ORIGINAL APEX FIRE PVE MODE'){
@@ -363,4 +370,4 @@ async function boot(){
  }catch(err){show('3D UNAVAILABLE','Your browser could not start WebGL2. Try a recent Chrome or Edge browser with hardware acceleration enabled.','3D REQUIRED','Return to the Apex Fire lobby.');launch.disabled=true;document.body.dataset.error='true';console.error(err)}
 }
 boot()
-addEventListener('pagehide',()=>{dead=true;clearInput();cancelAnimationFrame(loop);mixer?.stopAllAction();resetWorld();for(const x of [...geometries,...materials,...textures])x.dispose();scene?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))for(const m of o.material)m.dispose();else o.material?.dispose()}});renderer?.dispose()},{once:true})
+addEventListener('pagehide',e=>{if(e.persisted){clearInput();if(!paused&&['active','reward'].includes(state.phase))togglePause();return}dead=true;clearInput();cancelAnimationFrame(loop);mixer?.stopAllAction();resetWorld();for(const x of [...geometries,...materials,...textures])x.dispose();scene?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))for(const m of o.material)m.dispose();else o.material?.dispose()}});renderer?.dispose()})
