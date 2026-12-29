@@ -95,9 +95,25 @@ s=P('decorPhysics.js').read_text()+'\n'+s
 edit('this.setupMatch(),this.attachEvents()','this.setupMatch(),this.decorPhysics=new ApexDecorPhysics(this),this.attachEvents()')
 edit('stepSimulation(e,t){','stepSimulation(e,t){this.decorPhysics?.step(e);')
 edit('dispose(){this.motion8?.();','dispose(){this.decorPhysics?.close();this.motion8?.();')
-s=s.replace('V8 Breakwater','V8.3 Touch Strike')
+# Opt-in actual match-scene WebGPU presentation. The stable WebGL renderer
+# continues to own all input and startup/fallback.
+s=P('match-gpu-adapter.mjs').read_text().replace('export function ','function ')+'\n'+s
+edit('this.decorPhysics=new ApexDecorPhysics(this),this.attachEvents()','this.decorPhysics=new ApexDecorPhysics(this),this.matchGpu=createMatchGpuPresentation(this),this.attachEvents()')
+edit('this.renderer.domElement.dataset.operatorVisual=r),this.renderer.render(this.scene,this.camera),frameV6(this)','this.renderer.domElement.dataset.operatorVisual=r),renderMatchPresentation(this),frameV6(this)')
+edit('this.disposed||(this.renderer.render(this.scene,this.camera),this.preparing=!1','this.disposed||(renderMatchPresentation(this),this.preparing=!1')
+edit('this.paused&&!this.preparing&&this.renderer.render(this.scene,this.camera)','this.paused&&!this.preparing&&renderMatchPresentation(this)')
+edit('e&&!this.visibilitySuspended&&this.renderer.render(this.scene,this.camera)','e&&!this.visibilitySuspended&&renderMatchPresentation(this)')
+edit('this.renderer.render(this.scene,this.camera),this.renderer.domElement.toBlob','renderMatchPresentation(this),matchPresentationCanvas(this).toBlob')
+edit('this.renderer.domElement.captureStream(30)','matchPresentationCanvas(this).captureStream(30)')
+edit('let{render:n,memory:r}=this.renderer.info','let{render:n,memory:r}=matchPresentationInfo(this)')
+edit('dispose(){this.decorPhysics?.close();','dispose(){this.matchGpu?.close();this.decorPhysics?.close();')
+edit('  v7Weather(env7)\n  let p', '  v7Weather(env7)\n  env7.matchGpu=createMatchGpuPresentation(env7)\n  let p')
+edit('frameV6(env7);a.render(s,c);te=requestAnimationFrame(ne)','renderMatchPresentation(env7);frameV6(env7);te=requestAnimationFrame(ne)')
+edit('ck(s), f.dispose(), l.dispose(), ek(a)','env7.matchGpu?.close(),ck(s), f.dispose(), l.dispose(), ek(a)')
 
-h=P('live.html').read_text().replace('V4 Visual Preview','V8.3 Touch Strike').replace('6bc0e101872219cb','touchstrike83').replace('V6 • Alpine','V8.3 • Touch Strike')
+s=s.replace('V8 Breakwater','V8.4 GPU Preview')
+
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.4 GPU Preview').replace('6bc0e101872219cb','gpupreview84').replace('V6 • Alpine','V8.4 • GPU Preview')
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
 h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+'</style>',h)
 P('ApexV8Web.html').write_text(h)

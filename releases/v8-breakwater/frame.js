@@ -10,7 +10,8 @@ function frameV6(stage){
  if(stage.drift&&!stage.player.vehicleId){stage.drift.mesh.visible=false;for(const slot of stage.drift.slots)slot.life=0}
  const renderer=stage.renderer,screen=renderer.domElement,time=performance.now()
  const interval=stage.forgedReflectionInterval??60
- if(!stage.reflectFrame||time-stage.reflectFrame>=interval){stage.v7Reflect?.(time);stage.reflectFrame=time}
+ if(stage.matchGpu?.active)screen.dataset.reflection='webgpu-environment'
+ else if(!stage.reflectFrame||time-stage.reflectFrame>=interval){stage.v7Reflect?.(time);stage.reflectFrame=time}
  if(stage.downpour)stage.downpour.position.set(stage.camera.position.x,-((time*.014)%18),stage.camera.position.z)
  if(!stage.cadence){
   const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
@@ -25,7 +26,8 @@ function frameV6(stage){
  const a=m.times.slice().sort((a,b)=>a-b),med=a[Math.floor(a.length*.5)],p95=a[Math.floor(a.length*.95)]
  stage.forgedReflectionInterval=med>39?160:med>29?100:60
  screen.dataset.reflectionInterval=String(stage.forgedReflectionInterval)
- const line=m.gpu+'\n'+screen.width+' × '+screen.height+'   '+(1000/med).toFixed(1)+' median FPS   p95 '+p95.toFixed(1)+' ms\n'+renderer.info.render.calls+' draws   '+renderer.info.render.triangles+' triangles'
+ const gpu=stage.matchGpu?.stats,render=matchPresentationInfo(stage).render
+ const line=(gpu?'WebGPU · '+gpu.adapter:m.gpu)+'\n'+(gpu?.width??screen.width)+' × '+(gpu?.height??screen.height)+'   '+(1000/med).toFixed(1)+' median FPS   p95 '+p95.toFixed(1)+' ms\n'+render.calls+' draws   '+render.triangles+' triangles'
  screen.dataset.performance=line
  if(!showMeter)return
  let box=document.getElementById('v6-meter')
