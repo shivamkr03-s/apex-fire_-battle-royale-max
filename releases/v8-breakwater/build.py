@@ -1,5 +1,5 @@
 from pathlib import Path as P
-import base64,re,mimetypes
+import base64,re,mimetypes,hashlib,os
 from restore_assets import restore
 restore()
 d=P('web-assets')
@@ -84,9 +84,22 @@ from patch7 import upgrade
 s=upgrade(s)
 from patch8 import upgrade8
 s=upgrade8(s)
+from motion85 import upgrade_motion85
+s=upgrade_motion85(s)
+from patchloot83 import upgradeLoot83
+s=upgradeLoot83(s)
 # Surface-aware original movement foley; preserve the existing audio mix and input cadence.
 s=P('immersiveAudio.mjs').read_text().replace('export function ','function ')+'\n'+s
 edit('pM.playFootstep(),e.lastFoot=this.stepTime+(a?.26:.38)','footFoley(pM,this.config.mapId,e.position.y,a),e.lastFoot=this.stepTime+(a?.26:.38)')
+# Original fictional-game audio cues and clear account form copy; no music changes.
+s=P('actionAudio85.mjs').read_text().replace('export function ','function ')+'\n'+s
+edit('let s=this.nextCueVariant++%3;this.nextCueVariant%=3','let s=this.nextCueVariant++%5;this.nextCueVariant%=5')
+edit('let t=rM(e,i.sampleRate,s);','let t=arcadeActionCue85(e,i.sampleRate,s);')
+edit('Play as a guest below or sign in to keep your wins.','Create a game username and a separate game password. Do not use your Gmail address or Gmail password.')
+edit('children:[`Player handle`,Q.jsx(`input`,{name:`username`','children:[`Player username (not email)`,Q.jsx(`input`,{title:`3–20 letters, numbers or underscores. Example: Player123. Do not enter an email address.`,placeholder:`Example: Player123`,onInvalid:e=>e.target.setCustomValidity(`Use a username (3–20 letters, numbers or underscores), not an email address.`),name:`username`')
+edit('value:s,onChange:e=>c(e.target.value),required:!0,disabled:n','value:s,onChange:e=>{e.target.setCustomValidity(``);c(e.target.value)},required:!0,disabled:n')
+edit('children:[`Password`,Q.jsx(`input`,{type:`password`','children:[`Game password`,Q.jsx(`input`,{placeholder:`At least 10 characters`,type:`password`')
+edit('Handle 3–20 letters, numbers or _. Password 10–128 characters. No password recovery.','Username: 3–20 letters, numbers or _. Separate game password: 10–128 characters. Google sign-in requires setup; password recovery is not available yet.')
 # Keep the validated V8 logic and use only original cosmetic/lighting additions.
 s=P('forgedVisuals.js').read_text()+'\n'+s
 edit('a.position.copy(i8),e.add(i,a,a.target),{hemi:i,sun:a}','a.position.copy(i8),e.add(i,a,a.target),breakwaterRim(e,t),{hemi:i,sun:a}')
@@ -115,9 +128,11 @@ edit('ck(s), f.dispose(), l.dispose(), ek(a)','env7.matchGpu?.close(),ck(s), f.d
 # its hosted copy opens the normal in-game online flow. Offline modes stay local.
 edit('Q.jsxs(`button`,{onClick:()=>s(`online`),children:[Q.jsx(tR,{size:17}),window.__apexOffline?`Online setup`:`Play online`','Q.jsxs(`button`,{onClick:()=>window.__apexOffline?location.assign("https://apex-fire-online-production.up.railway.app/"):s(`online`),children:[Q.jsx(tR,{size:17}),`Play online`')
 edit('Q.jsx(`small`,{children:`For private rooms and real opponents, start the server from the full project.`})','Q.jsx(`a`,{href:"https://apex-fire-online-production.up.railway.app/",children:`PLAY ONLINE • PRIVATE ROOMS`})')
-s=s.replace('V8 Breakwater','V8.4.1 GPU Preview')
+s=s.replace('V8 Breakwater','V8.5 ClearView')
 
-h=P('live.html').read_text().replace('V4 Visual Preview','V8.4.1 GPU Preview').replace('6bc0e101872219cb','gpupreview841').replace('V6 • Alpine','V8.4.1 • GPU Preview')
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.5 ClearView').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.5 • ClearView')
+if re.fullmatch(r'[0-9a-f]{40}',os.getenv('RAILWAY_GIT_COMMIT_SHA','')):
+ h=h.replace('da4f1faa8ecb01afcbc249d172a481f852945985',os.environ['RAILWAY_GIT_COMMIT_SHA'])
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
 h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+'</style>',h)
 P('ApexV8Web.html').write_text(h)

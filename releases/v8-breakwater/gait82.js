@@ -31,3 +31,108 @@ function fieldGait82(phase,speed,crouch,forward=1,strafe=0){
  return {legs,run,weight,reach:wave,sway:.018*support*weight*(1-.4*crouch),
    hipRoll:.019*support*weight*(1-.45*crouch),hipYaw:.078*wave*weight*(1-.35*run)}
 }
+
+// Motion 8.5: visual-only foot cycle with travel-linked stance duration.
+// This operates on animation values and never changes avatar velocity or contact physics.
+function fieldTravel85(speed,crouch){
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:0))
+ const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)}
+ const metres=5.5*clamp(speed,0,1.45),kneel=clamp(crouch,0,1)
+ const jogging=smooth((metres-1.7)/3.0)*(1-kneel)
+ const sprint=smooth((metres-5.7)/2.275)*(1-kneel)
+ const duty=.63-.24*jogging-.06*sprint+.035*kneel
+ const reach=.76+.34*jogging-.1*kneel
+ const cadence=Math.max(.55+metres*.24+.15*jogging,metres*duty/reach)*smooth(metres/.35)
+ return {metres,duty,cadence,travel:cadence>1e-5?Math.min(reach,metres*duty/cadence):0,jogging,sprint}
+}
+function fieldFoot85(phase,side,speed,crouch,forward=1,strafe=0){
+ const q=fieldTravel85(speed,crouch)
+ const norm=Math.max(1,Math.hypot(forward,strafe))
+ const p=((phase/(Math.PI*2)+(side===-1?.5:0))%1+1)%1
+ const stance=p<q.duty,t=stance?p/q.duty:(p-q.duty)/(1-q.duty)
+ const half=q.travel*.5
+ // Stance travels backward at avatar-relative speed. Hermite swing returns
+ // the foot and matches the stance velocity at toe-off and touchdown.
+ const slope=-q.travel*(1-q.duty)/q.duty
+ const path=stance?half-q.travel*t:
+   (2*t*t*t-3*t*t+1)*(-half)+(t*t*t-2*t*t+t)*slope+
+   (-2*t*t*t+3*t*t)*(half)+(t*t*t-t*t)*slope
+ const arc=(u,a,b)=>u<=a||u>=b?0:Math.sin(Math.PI*(u-a)/(b-a))**2
+ const clear=stance?0:Math.sin(Math.PI*t)**1.6*(.075+.13*q.jogging+.05*q.sprint)
+ const toe=stance?-.075*arc(t,0,.23)+(.11+.06*q.jogging)*arc(t,.68,1):
+   (.16+.06*q.jogging)*arc(t,0,.48)-.10*arc(t,.60,1)
+ return {x:path*strafe/norm,z:path*forward/norm,clearance:clear,toe,stance}
+}
+
+// Analytic two-segment IK in pelvis coordinates. Pole chooses anatomical
+// forward knee bend; segment lengths come from the current rig's real bones.
+function fieldLeg85(target,l1,l2){
+ const min=Math.max(.005,Math.abs(l1-l2)+.003),max=Math.max(min,l1+l2-.004)
+ const len=Math.hypot(target[0],target[1],target[2])
+ const u=len>1e-8?target.map(x=>x/len):[0,-1,0]
+ const d=Math.max(min,Math.min(max,len))
+ const a=(l1*l1-l2*l2+d*d)/(2*d)
+ const bend=Math.sqrt(Math.max(0,l1*l1-a*a))
+ // Project the +Z pole into the plane perpendicular to the target.
+ const pole=Math.abs(u[2])<.94?[0,0,1]:[1,0,0]
+ let v=pole.map((x,i)=>x-u[i]*(pole[0]*u[0]+pole[1]*u[1]+pole[2]*u[2]))
+ const vl=Math.max(1e-8,Math.hypot(...v));v=v.map(x=>x/vl)
+ const first=u.map((x,i)=>x*a+v[i]*bend)
+ const second=u.map((x,i)=>x*d-first[i])
+ return {first,second,clamped:Math.abs(d-len)>1e-6}
+}
+
+// The static level plane is the existing rig's root contact plane. Ground
+// collision, navigation and weapon mounts are not read or changed here.
+let fieldScratch85
+function fieldPlant85(rig,gait,crouch,phase,speed,forward,strafe){
+ const w=gait.weight
+ if(w<.015)return
+ const feet=[[-1,rig.rightLeg,rig.rightShin,rig.rightAnkle],[1,rig.leftLeg,rig.leftShin,rig.leftAnkle]]
+ if(feet.some(([,l,k,a])=>!l||!k||!a||k.position.length()<.1||a.position.length()<.1))return
+ const target=feet.map(([side,l,k,a])=>{
+  const foot=fieldFoot85(phase,side,speed,crouch,forward,strafe)
+  const x=l.position.x+Math.sign(l.position.x||side)*.025+foot.x,z=l.position.z+foot.z
+  const y=.119*Math.cos(foot.toe)+foot.clearance
+  const reach=k.position.length()+a.position.length()-.025
+  const horiz=Math.hypot(x-l.position.x-rig.hips.position.x,z-l.position.z)
+  const height=y+Math.sqrt(Math.max(.13,reach*reach-horiz*horiz))-l.position.y
+  return {x,y,z,height,foot}
+ })
+ const base=.895-.215*crouch
+ const height=Math.min(base,target[0].height,target[1].height)
+ rig.hips.position.y += (height-rig.hips.position.y)*w
+ const tmp=fieldScratch85??=( {ankle:new U(),v1:new U(),v2:new U(),rest:new U(),rest2:new U(),q1:new ns(),q2:new ns(),qa:new ns(),qr:new ns(),qp:new ns(),inv:new ns(),x:new U(1,0,0),y:new U(0,1,0)} )
+ const inv=tmp.inv.copy(rig.hips.quaternion).invert()
+ for(let j=0;j<feet.length;j++){
+  const [side,leg,shin,ankle]=feet[j],p=target[j]
+  tmp.ankle.set(p.x,p.y,p.z).sub(rig.hips.position).applyQuaternion(inv).sub(leg.position)
+  const a=shin.position.length(),b=ankle.position.length()
+  const sol=fieldLeg85([tmp.ankle.x,tmp.ankle.y,tmp.ankle.z],a,b)
+  tmp.rest.copy(shin.position).normalize();tmp.rest2.copy(ankle.position).normalize()
+  tmp.v1.set(...sol.first).normalize();tmp.v2.set(...sol.second).normalize()
+  tmp.q1.setFromUnitVectors(tmp.rest,tmp.v1)
+  tmp.v2.applyQuaternion(tmp.qr.copy(tmp.q1).invert())
+  tmp.q2.setFromUnitVectors(tmp.rest2,tmp.v2)
+  leg.quaternion.slerp(tmp.q1,w)
+  shin.quaternion.slerp(tmp.q2,w)
+  // Set boot orientation relative to the actual blended parent pose.
+  tmp.qa.setFromAxisAngle(tmp.x,p.foot.toe).multiply(tmp.qr.setFromAxisAngle(tmp.y,side*.10))
+  tmp.qp.copy(rig.hips.quaternion).multiply(leg.quaternion).multiply(shin.quaternion).invert()
+  ankle.quaternion.slerp(tmp.qp.multiply(tmp.qa),w)
+ }
+}
+
+// Generic animation accent only: use the existing fictional action envelope
+// and a small smooth body follow-through. No change to held prop, aim, timing,
+// trajectory, controls, damage, hit tests or any real firearm mechanics.
+function fieldAction85(rig,amount,dt){
+ const x=Math.min(1,Math.max(0,Number.isFinite(amount)?amount:0))
+ const t=Math.max(0,Math.min(.08,Number.isFinite(dt)?dt:0))
+ const prev=Number.isFinite(rig.actionVisual85)?rig.actionVisual85:0
+ const value=prev+(x-prev)*(1-Math.exp(-(x>prev?25:13)*t))
+ const tail=Number.isFinite(rig.actionFollow85)?rig.actionFollow85:0
+ rig.actionVisual85=value
+ rig.actionFollow85=tail+(value-tail)*(1-Math.exp(-9*t))
+ return {body:value,follow:value-rig.actionFollow85}
+}

@@ -1,6 +1,6 @@
 // V7 fixed-step simulation. Shares the client's movement and ray tests.
 import {boxes,move,intercept,tick,guns} from './rules.mjs'
-import {modes8,shop8,dist8,inside8,wall8,island8} from './field.mjs'
+import {modes8,shop8,dist8,inside8,wall8,island8,BR_START_WALLS83,BR_WALL_CAP83} from './field.mjs'
 export {tick}
 function spawn(user,index,round){
  const team=index%2?'Cyan':'Amber',side=(index%2?-1:1)*(round%2?1:-1)
@@ -74,7 +74,7 @@ export class Match{
   s.players=s.players.map((p,i)=>{
    const q={...spawn(p,i%8,s.round),team:this.team(i),connected:p.connected,ready:true,vest:0,walls:cs?0:2,meds:cs?0:2,rifle:!cs&&!s.br,cash:cs?Math.min(1900,(p.cash||0)+(s.round===1?900:1150)):0}
    if(!q.rifle){q.slot=1;q.ammo[0]=q.reserve[0]=0}
-   if(s.br)Object.assign(q,{x:0,y:45,z:s.plane,yaw:0,air:'plane',walls:1,meds:1,car:null})
+   if(s.br)Object.assign(q,{x:0,y:45,z:s.plane,yaw:0,air:'plane',walls:BR_START_WALLS83,meds:1,car:null})
    if(this.absent.has(p.id))q.hp=0
    return q
   })
@@ -83,7 +83,7 @@ export class Match{
   if(item==='rifle'){p.rifle=true;p.ammo[0]=guns[0].magSize;p.reserve[0]=guns[0].reserveAmmo;p.slot=0;p.reload=0}
   if(item==='vest')p.vest=80
   if(item==='kit')p.meds=Math.min(4,p.meds+1)
-  if(item==='wall')p.walls=Math.min(4,p.walls+1)
+  if(item==='wall')p.walls=Math.min(this.s.br?BR_WALL_CAP83:4,p.walls+1)
  }
  exit(p){const v=this.s.vehicles?.find(v=>v.driver===p.id);if(v){v.speed=0;v.driver=null}p.car=null}
  action(id,m){
@@ -105,11 +105,19 @@ export class Match{
    if(p.car){this.exit(p);return}
    const mate=s.players.find(q=>q.team===p.team&&q.down&&q.hp&&dist8(q,p)<3)
    if(mate){p.help=mate.id;p.revive=3;return}
-   const pick=s.loot.findIndex(q=>dist8(q,p)<3.5)
+   // Look for the nearest usable pickup. A full wall inventory should
+   // not consume a scarce pickup or block another nearby item.
+   let pick=-1,nearest=3.5,fullWall=false
+   for(let i=0;i<s.loot.length;i++){
+    const q=s.loot[i],distance=dist8(q,p)
+    if(distance>=3.5)continue
+    if(q.type==='wall'&&p.walls>=BR_WALL_CAP83){fullWall=true;continue}
+    if(distance<nearest){pick=i;nearest=distance}
+   }
    if(pick>=0){this.equip(p,s.loot.splice(pick,1)[0].type);return}
    const v=s.vehicles.find(q=>!q.driver&&dist8(q,p)<4)
    if(v){v.driver=id;p.car=v.id;p.healing=p.reload=0;return}
-   return 'Move closer'
+   return fullWall?'Wall inventory full':'Move closer'
   }
   if(m.type==='wall'){
    if(!p.walls||p.y>.2||p.car)return 'Wall unavailable'

@@ -42,7 +42,7 @@ function vehicles8(scene){
  const plane=air.build('Supply flight',new X({metalness:.41,roughness:.51}))
  const ring=new J(new um(1,1,10,100,1,true),new yd({side:2,transparent:true,color:0x44def4,opacity:.19,depthWrite:false}))
  ring.position.y=5
- const loot=new rp(new Y(.67,.64,.67),new X({color:0xe6ba64,emissive:0x874309}),40),pose=new wc()
+ const loot=new rp(new Y(.67,.64,.67),new X({color:0xe6ba64,emissive:0x874309}),island8().loot.length),pose=new wc()
  const cars=island8().vehicles.map(()=>{
   const g=new G(),b=new x9()
   b.box(0,.82,0,1.8,.68,3.45,0x646a43);b.box(0,1.43,-.43,1.7,.78,1.8,0x23323e);b.box(0,1.9,-.43,1.86,.15,2.2,0x8b794e);b.box(0,.78,1.78,1.4,.38,.12,0x25292e)

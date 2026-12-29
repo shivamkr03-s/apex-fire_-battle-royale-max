@@ -183,3 +183,60 @@
 .arena8 .online-touch-actions button .onlineCount83{font:700 10px/1 system-ui}
 .arena8 .online-touch-actions button.wall83{border:1px solid #afe6fd;background:#0b3549d2}
 .arena8 .online-touch-actions button.med83{border:1px solid #8cf1c8;background:#0b3928d0}
+
+/* Compact match telemetry: two recent events, visually separated from action pads. */
+.combat-hud .hud83-feed,.arena8 .feed8{
+ box-sizing:border-box;display:grid;gap:2px;width:min(24vw,176px);max-width:176px;
+ font:600 10px/1.15 system-ui;color:#d3e0e9;opacity:.72;pointer-events:none;
+}
+.hud83-feed-line{
+ min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:3px;
+ max-width:100%;background:#07131d80;border-radius:3px;padding:2px 4px;overflow:hidden;text-shadow:0 1px 2px #000
+}
+.hud83-feed-line>span:not(.hud83-feed-arrow){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud83-feed-arrow{color:#b2c0ca;font-size:10px}
+.hud83-feed-ally{color:#a5d8e0}.hud83-feed-rival{color:#e6a2a4}
+.combat-hud .hud83-zone{background:#0a1b28a3;border-color:#81929d40;color:#bfced8;opacity:.78;font-size:10px;padding:3px 5px}
+.combat-hud .hud83-zone[data-zone-danger=true]{background:#431414de;border-color:#e78c77c2;color:#fff0df;opacity:1}
+.combat-hud .hud83-banner{background:#22343adc;border:1px solid #b5b7a24d;color:#e7dfc2;box-shadow:none;border-radius:4px;opacity:.83;font:650 11px/1.25 system-ui;letter-spacing:.02em;padding:4px 8px;max-width:min(40vw,230px)}
+.combat-hud .hud83-vehicle{background:#071b25b5;border-color:#91c2d15e;opacity:.84;padding:3px 7px;gap:8px;font-size:10px;white-space:nowrap;border-radius:4px;pointer-events:none}
+.combat-hud .hud83-center .bearing{opacity:.65;font-size:10px;padding:2px 8px;background:#081722a0}
+.arena8 .score8{background:#071625bb;gap:8px;padding:5px 10px;font:650 13px/1.1 system-ui}
+.arena8 .score8 small{font-size:9px;opacity:.8}
+.arena8 .warn8{padding:4px 8px;font-size:11px;line-height:1.15;max-width:min(46vw,220px);text-align:center;opacity:.92}
+.arena8 .feed8{opacity:.72}
+@media (orientation:landscape) and (max-height:620px){
+ .combat-hud .hud83-feed,.arena8 .feed8{
+  position:fixed;top:max(8px,env(safe-area-inset-top));right:auto;
+  left:calc(max(12px,env(safe-area-inset-left)) + 134px);width:min(20vw,150px);max-height:32px;overflow:hidden;
+  font-size:9px;line-height:1.1;gap:2px;z-index:9
+ }
+ .arena8 .feed8{left:calc(max(10px,env(safe-area-inset-left)) + clamp(64px,18dvh,123px) + 7px)}
+ .combat-hud .hud83-feed-line,.arena8 .feed8 .hud83-feed-line{height:14px;padding:1px 4px}
+ .combat-hud .hud83-center .round-score{padding:4px 6px;gap:5px;background:#081a24c4;box-shadow:none}
+ .combat-hud .hud83-center .round-track strong{font-size:14px}
+ .combat-hud .hud83-center .round-score-clock strong{font-size:12px}
+ .combat-hud .hud83-center .round-score-clock span{font-size:8px;opacity:.84}
+ .combat-hud .hud83-zone{font-size:9px;line-height:1.1}
+ .combat-hud .hud83-vehicle{font-size:9px}
+ .combat-hud .hud83-banner{font-size:10px;line-height:1.15;max-width:min(32vw,185px)}
+ .arena8 .score8{padding:4px 7px;font-size:12px;gap:6px}
+ .arena8 .score8 small{font-size:8px}
+}
+@media (orientation:landscape) and (max-height:540px){
+ .combat-hud .hud83-feed{left:calc(max(12px,env(safe-area-inset-left)) + 74px)}
+}
+
+/* Small, subdued vehicle-exit visual with a full accessible touch hit area. */
+.combat-hud .hud-context-call button.hud83-exit,.arena8 .tools8 button.hud83-exit{
+ position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;
+ min-width:44px;min-height:44px;padding:0 9px;background:transparent;border:0;border-radius:7px;
+ color:#eff6fa;box-shadow:none;font:650 10px/1.1 system-ui;letter-spacing:.015em;white-space:nowrap;
+ opacity:.78;text-shadow:0 1px 2px #000;
+}
+.combat-hud .hud-context-call button.hud83-exit::before,.arena8 .tools8 button.hud83-exit::before{
+ content:"";position:absolute;inset:9px 2px;z-index:-1;border:1px solid #c4d4e180;
+ background:#102734aa;border-radius:5px;pointer-events:none;
+}
+.combat-hud .hud-context-call button.hud83-exit:active,.arena8 .tools8 button.hud83-exit:active,
+.combat-hud .hud-context-call button.hud83-exit:focus-visible,.arena8 .tools8 button.hud83-exit:focus-visible{opacity:1;outline:1px solid #d1e7f3}
