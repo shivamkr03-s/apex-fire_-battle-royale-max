@@ -1,0 +1,85 @@
+from pathlib import Path as P
+import base64,re,mimetypes
+d=P('web-assets')
+j=next(d.glob('*.js')); c=next(d.glob('*.css'))
+s=j.read_text()
+def edit(a,b):
+ global s
+ assert s.count(a)==1,a
+ s=s.replace(a,b)
+edit('this.aimRay(e,n.range,a,o);','this.aimRay(e,n.range,a,o);if(e.isPlayer&&n.category!=="melee")(this.brass??=new MeridianBrass(this.scene)).emit(e,n.category);')
+edit('for(let t=this.tracers.length-1;', 'this.brass?.step(e);for(let t=this.tracers.length-1;')
+edit('dispose(){this.recording?.state','dispose(){this.brass?.close();this.recording?.state')
+edit('let i=new J(SF,EF(n));','let i=(this.freeLines??=[]).pop()??new J(SF,EF(n));i.material=EF(n);')
+edit('this.tracers.splice(t,1)','this.freeLines.push(this.tracers[t].mesh),this.tracers.splice(t,1)')
+edit('if(this.sparks.length>48)return;let r=eI(t);','n=Math.min(n,48-this.sparks.length);if(n<=0)return;let r=eI(t);')
+edit('let t=new J(CF,r);t.position.copy(e)','let t=(this.freeEmbers??=[]).pop()??new J(CF,r);t.material=r;t.position.copy(e)')
+edit('this.sparks.splice(t,1)','this.freeEmbers.push(n.mesh),this.sparks.splice(t,1)')
+edit('this.scene.add(this.dust),this.scene.add(this.heroGroup)','this.scene.add(this.dust),this.scene.add(this.heroGroup),this.polar=polarDeck(this)')
+edit('this.animateAura(r);','this.animateAura(r);this.polar?.(n);')
+s=P('aurora.js').read_text()+'\n'+s
+edit('setTitle(e){this.title=e}frameBackdrop','setTitle(e){this.title=e;if(!e)this.framing=0}frameBackdrop')
+edit('10/this.camera.aspect):4.14','10/this.camera.aspect):4.46')
+edit('a?8690090:0xf6b974','a?0x789ace:0x87bfe2')
+edit('a?0xffe6d0:0xffc58a','a?0xffe6d0:0xffebdc')
+edit('a?0xa4cfff:0xffe4cb','a?0x88dcff:0x96ddff')
+edit('color:0xa1adb0,map:this.tex.tarmac','color:0x35668a,map:this.tex.tarmac')
+edit('roughness:.9,metalness:.12','roughness:.34,metalness:.38')
+s=P('combat.js').read_text()+'\n'+s
+edit('function iF(e,t=`standard`,n=!0)','function originalPanel(e,t=`standard`,n=!0)')
+edit('this.world.obstacles.push(d),this.space.insert(d)','d.startCharge=d.hp,this.world.obstacles.push(d),this.space.insert(d)')
+edit('l.hp-=t.damage/i,','l.hp-=t.damage/i,chargeLevel(l),')
+edit('n.add(p);let m=new J(new Y(d*.85','n.add(p);forgeRail(n,e,d,f);let m=new J(new Y(d*.85')
+edit('e.root.add(r),e.hips.traverse','sentinelGear(e,n),fieldFinish(r),e.root.add(r),e.hips.traverse')
+edit('this.camera.lookAt(p)}emitHud','this.camera.lookAt(p);combatLens(this,i,e)}emitHud')
+edit('this.skyTime=T7(this.scene,t.mapId)','fieldDressing(this),this.skyTime=T7(this.scene,t.mapId)')
+s=P('nightfall.js').read_text()+'\n'+s
+edit('badge:`S36`,defaultMap:`coastal_village`','badge:`S36`,defaultMap:`meridian_court`')
+edit('Meridian Fight Court','Meridian College')
+edit('Meridian Exhibition District','North Quadrangle')
+edit('Original urban arena · weathered paver forecourt, paneled exhibition halls and a city skyline.', 'Brick arcades, blue cargo cover and a central courtyard.')
+edit('MERIDIAN COURT','MERIDIAN COLLEGE')
+edit('EXHIBITION DISTRICT  •  04','NORTH CAMPUS  •  05')
+edit('a.steel.vertexColors=!1;let o=new x9','a.white=a.blue=brickwork();a.steel.vertexColors=!1;let o=new x9')
+edit('t.userData.originalMeridianCourt=!0','campusCourt(t,n,a.white),t.userData.originalMeridianCourt=!0')
+edit('this.shoulder*(i.isAiming?.8:1.02)','this.shoulder*(i.isAiming?.88:1.34)')
+edit('i.isAiming?2.15:3.5','i.isAiming?1.73:2.66')
+edit('Visual Preview / V4','Alpine / V6')
+edit('APEX FIRE / V4','APEX FIRE / V6')
+assert s.count('V4 Visual Preview')==2
+s=s.replace('V4 Visual Preview','V6 Alpine')
+s=P('college.js').read_text()+'\n'+s
+edit('[-6,-2,2,6].map(t=>new U(t,0,e*29))','[-8,-1.5,1.5,8].map(t=>new U(t,0,e*29))')
+edit('l=this.space.near(r,i,2.1);if(Math.hypot(r,i)>','l=this.space.near(r,i,2.1);const obstructed=()=>Math.hypot(r,i)>')
+edit('Math.abs(e.position.y-c)<2.3)){e.isPlayer&&this.showBanner',"""Math.abs(e.position.y-c)<2.3);
+if(e.isPlayer&&this.world.group.userData.college&&obstructed()){
+ for(const [dist,offset] of [[2.1,0],[1.55,0],[2.45,.65],[2.45,-.65],[1.85,1],[1.85,-1]]){
+ r=e.position.x+t*dist+n*offset;i=e.position.z+n*dist-t*offset;
+ c=this.world.groundHeightAt(r,i);l=this.space.near(r,i,2.1);
+ if(!obstructed())break
+ }}
+if(obstructed()){e.isPlayer&&this.showBanner""")
+edit('let g=e=>{c(!1),p.current?.setAutoRotate(!1)',"""const [wear,setWear]=_.useState(1);
+_.useEffect(()=>{const mesh=p.current?.model?.root;if(mesh)chargeLevel({id:'gloo_preview',hp:320*wear,startCharge:320,mesh})},[wear,a,t,n]);
+let g=e=>{c(!1),p.current?.setAutoRotate(!1)""")
+edit('Q.jsx(`span`,{children:`Same 3D model in local matches`})',"""Q.jsx('button',{className:'wear-toggle',disabled:!d,onClick:()=>setWear(wear<=.25?1:wear-.25),children:'Integrity '+Math.round(wear*100)+'%  ↻'})""")
+edit('this.space.insert(d),this.presentationFx?.deploy(u.position',"""this.space.insert(d),e.isPlayer&&(this.renderer.domElement.dataset.wall=u.userData.fluxSkinId,this.renderer.domElement.dataset.placed=String(this.glooUsedCount)),this.presentationFx?.deploy(u.position""")
+edit('for(let e of b9){','for(let e of b9){if(e.style===`service`&&e.id.startsWith(`meridian-service-`))continue;')
+edit('this.recordRenderDiagnostics(performance.now())','frameV6(this),this.recordRenderDiagnostics(performance.now())')
+edit('let f=this.loopEpoch,p=()', 'frameV6(this);let f=this.loopEpoch,p=()')
+edit('let u=new J(new Y(.14,.016,.05),s);return','let u=new J(new Y(.14,.016,.05),s);blueSteel(n,.247);return')
+edit('i.vehicleId?6.8','i.vehicleId?5.95')
+edit('i.vehicleId?2.6','i.vehicleId?2.29')
+edit('Mill & Factory Yard','Monsoon Docks')
+edit('Ochre warehouses, shipping containers, overhead gantry, and tight CQB lanes.','Rain, overhead cranes and close-range freight lanes.')
+edit('mill_yard:{horizon:0xc3c2b7,zenith:4549769,hemi:0xc0d5e7,ground:9603702,sun:0xffe1c3,density:.009,intensity:2.65','mill_yard:{horizon:0x8195aa,zenith:0x243d5a,hemi:0x92b5d1,ground:0x475961,sun:0xb4cee5,density:.016,intensity:1.8')
+edit('t.group.rotation.y=t.yaw,t.driverId===this.player.id','t.group.rotation.y=t.yaw,t.driverId===this.player.id&&driveTrail(this,t,e),t.driverId===this.player.id')
+edit('suryagarh:{horizon:0xd7c8b5,zenith:3693434,hemi:0xc7deed,ground:0x9c875c,sun:0xffe1bf,density:.00105','suryagarh:{horizon:0xc8dae1,zenith:0x1e6099,hemi:0xc7deed,ground:0x9c875c,sun:0xffe1bf,density:.00068')
+s='\n'.join(P(name).read_text() for name in ['coast.js','frame.js','alpine.js','district.js'])+'\n'+s
+h=P('live.html').read_text().replace('V4 Visual Preview','V6 Alpine').replace('6bc0e101872219cb','alpine6-local')
+h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
+h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+'</style>',h)
+def asset(m):
+ f=P(m[0][1:]);mime=mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
+ return 'data:'+mime+';base64,'+base64.b64encode(f.read_bytes()).decode()
+P('Apex-Fire-V6-Ultra.html').write_text(re.sub(r'/web-assets/[\w.-]+',asset,h))
