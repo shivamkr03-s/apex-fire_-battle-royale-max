@@ -9,20 +9,22 @@ window.addEventListener('keydown',e=>{
 function frameV6(stage){
  if(stage.drift&&!stage.player.vehicleId){stage.drift.mesh.visible=false;for(const slot of stage.drift.slots)slot.life=0}
  const renderer=stage.renderer,screen=renderer.domElement,time=performance.now()
- stage.v7Reflect?.(time)
+ const interval=stage.forgedReflectionInterval??60
+ if(!stage.reflectFrame||time-stage.reflectFrame>=interval){stage.v7Reflect?.(time);stage.reflectFrame=time}
  if(stage.downpour)stage.downpour.position.set(stage.camera.position.x,-((time*.014)%18),stage.camera.position.z)
- if(!showMeter&&!window.__measureV6)return
  if(!stage.cadence){
   const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
   stage.cadence={gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),times:[],stamp:time,paint:0}
  }
  const m=stage.cadence
- if(time>m.stamp)m.times.push(time-m.stamp)
+ if(time>m.stamp&&time-m.stamp<500)m.times.push(time-m.stamp)
  if(m.times.length>120)m.times.shift()
  m.stamp=time
  if(m.paint+400>time||m.times.length<2)return
  m.paint=time
  const a=m.times.slice().sort((a,b)=>a-b),med=a[Math.floor(a.length*.5)],p95=a[Math.floor(a.length*.95)]
+ stage.forgedReflectionInterval=med>39?160:med>29?100:60
+ screen.dataset.reflectionInterval=String(stage.forgedReflectionInterval)
  const line=m.gpu+'\n'+screen.width+' × '+screen.height+'   '+(1000/med).toFixed(1)+' median FPS   p95 '+p95.toFixed(1)+' ms\n'+renderer.info.render.calls+' draws   '+renderer.info.render.triangles+' triangles'
  screen.dataset.performance=line
  if(!showMeter)return

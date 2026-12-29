@@ -1,2 +1,5 @@
 # V8 Breakwater source release
 The supplied ZIP uses an embedded generated HTML to recover missing assets. This repository contains all 65 source assets instead. From this directory run `python build.py` to regenerate both original HTML files, followed by `python validate.py`. The rebuilt offline file SHA-256 is 1b0a53f277590b675f846b430d2001c2da9c3228eefcdf8bed09fdcccecb3a1e. Then run `node server/start.mjs` locally with Node.js 24+. No account database or credentials are published. The static Vercel release supports offline/bot modes; the WebSocket server requires a separate reviewed persistent host. Original README and asset notices retained.
+
+## V8.1 Forged Breakwater
+Original Blender GLB vest attaches to field operator torso pivot and default Phantom lobby when eligible; existing fallback remains. Restrained PBR cloth response, cinematic bounce light, and frame-cadence-driven planar reflection throttling. Existing match rules, local login/room server, HUD and asset notices preserved. ApexV8Web.html is the unembedded deployment intermediate and ApexV8.html remains the offline single file; regenerate both via build.py.

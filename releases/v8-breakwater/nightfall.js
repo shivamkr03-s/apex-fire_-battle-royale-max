@@ -57,7 +57,7 @@ function fieldFinish(model){
     if(!mat?.isMeshStandardMaterial||mat.userData.fieldFinish)continue
     mat.userData.fieldFinish=true
     if(mat.name==='hardware'){mat.roughness=.39;mat.metalness=.45}
-    else if(mat.name!=='complexion'){mat.color.multiply(new K(0x95a9c0));mat.roughness=.84}
+    else if(mat.name!=='complexion'){mat.color.multiply(new K(0xb8c3cf));mat.roughness=.78}
     if(mat.map)mat.map.anisotropy=4
     mat.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -66,7 +66,7 @@ function fieldFinish(model){
          vec2 thread=vMapUv*920.;
          float closeUp=1.-smoothstep(.3,1.2,length(fwidth(thread)));
          float weave=sin(thread.x*3.14)*sin(thread.y*3.14);
-         diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(.001)),vec3(1.12))*(.92+.085*weave*closeUp);
+         diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(.001)),vec3(1.045))*(.95+.05*weave*closeUp);
        #endif`)
     }
     mat.needsUpdate=true
@@ -136,7 +136,8 @@ function duskStage(stage){
 }
 function sentinelGear(rig,variant){
  expeditionKit(rig,variant)
- if(variant!=='field'||rig.head.getObjectByName('Sentinel visor'))return
+ if(variant!=='field'){breakwaterVest(rig,variant);return}
+ if(rig.head.getObjectByName('Sentinel visor'))return
  const steel=0x293945,black=0x101820,silver=0x718594,amber=0xef7529
  const h=new tS(16),v=new tS(16),a=new tS(10)
  h.oval(black,0,.044,.079,.109,.097,.08)
@@ -170,5 +171,5 @@ function sentinelGear(rig,variant){
  const lens=v.mesh(rig.head,.2,.21)
  lens.position.copy(guard.position);lens.scale.copy(guard.scale);lens.material.emissive.setHex(0xff4d08)
  lens.material.emissiveIntensity=1.35
- const armor=a.mesh(rig.torso,.36,.5);armor.name='Sentinel carrier';armor.position.set(0,.024,.033)
+ const armor=a.mesh(rig.torso,.36,.5);armor.name='Sentinel carrier';armor.position.set(0,.024,.033);breakwaterVest(rig,variant)
 }

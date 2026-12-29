@@ -20,7 +20,7 @@ function polarDeck(stage){
    if(i%4===0)place(markers,i/4,1.55,.02,.032,.003,.114)
  }
  const center=new J(new um(1.37,1.37,.012,96),new X({
-  color:0x3b5260,metalness:.52,roughness:.21,envMapIntensity:1.38,
+  color:0x3b5260,metalness:.52,roughness:.28,envMapIntensity:1.38,
   normalMap:stage.tex.photo?.tarmac?.normalMap,normalScale:new H(.085,.085)
  }))
  center.position.y=.001;center.receiveShadow=true

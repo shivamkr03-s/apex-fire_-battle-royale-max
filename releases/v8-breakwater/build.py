@@ -84,9 +84,15 @@ from patch7 import upgrade
 s=upgrade(s)
 from patch8 import upgrade8
 s=upgrade8(s)
-h=P('live.html').read_text().replace('V4 Visual Preview','V8 Breakwater').replace('6bc0e101872219cb','breakwater8').replace('V6 • Alpine','V8 • Breakwater')
+# Keep the validated V8 logic and use only original cosmetic/lighting additions.
+s=P('forgedVisuals.js').read_text()+'\n'+s
+edit('a.position.copy(i8),e.add(i,a,a.target),{hemi:i,sun:a}','a.position.copy(i8),e.add(i,a,a.target),breakwaterRim(e,t),{hemi:i,sun:a}')
+s=s.replace('V8 Breakwater','V8.1 Forged Breakwater')
+
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.1 Forged Breakwater').replace('6bc0e101872219cb','breakwater81').replace('V6 • Alpine','V8.1 • Forged Breakwater')
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
 h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+'</style>',h)
+P('ApexV8Web.html').write_text(h)
 def asset(m):
  f=P(m[0][1:]);mime=mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
  return 'data:'+mime+';base64,'+base64.b64encode(f.read_bytes()).decode()
