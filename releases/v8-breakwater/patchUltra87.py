@@ -1,0 +1,53 @@
+"""V8.7 default Ultra details, safely adaptive automatic resolution."""
+
+_HELPER='''
+function graphicsDefault87(settings){return {...settings,graphicsPreset:'ultra',resolutionScale:0}}
+// Start at a modest pixel density on high-DPI touch devices; keep Ultra material
+// and lighting detail. The local and network match controllers can raise it
+// toward the device/preset ceiling after stable frames.
+function initialPixelRatio87(renderer,preset,manual,software,pixelRatio,touch){
+ const dpr=Number.isFinite(pixelRatio)&&pixelRatio>0?pixelRatio:1;
+ const bound=preset==='low'?1:preset==='medium'?1.25:preset==='high'?1.6:2;
+ const max=manual>0?Math.min(3,dpr*manual):software?1:Math.min(dpr,bound);
+ renderer.apexAutoRatioMax87=max;
+ return !manual&&!software&&touch&&preset==='ultra'?Math.min(max,1.25):max;
+}
+// Presentation only: no simulation/network/weapon state is modified. Long gaps
+// (hidden tab, resumed phone, startup) are not interpreted as GPU pressure.
+function onlineResolution87(renderer,config,software){
+ let previous=NaN,elapsed=0,frames=0,quality=fP();
+ const max=renderer.apexAutoRatioMax87??renderer.getPixelRatio();
+ return (now,active=true)=>{
+  const delta=now-previous;previous=now;
+  if(config.resolutionScale>0||software||!active||!Number.isFinite(delta)||delta<=0||delta>500){elapsed=0;frames=0;quality=fP();return;}
+  elapsed+=delta;frames++;
+  if(elapsed<1000)return;
+  const change=pP(quality,renderer.getPixelRatio(),max,elapsed/frames,config.frameLimit||60,true);
+  quality=change.state;elapsed=0;frames=0;
+  if(change.changed)renderer.setPixelRatio(change.ratio);
+ }
+}
+'''
+
+def upgradeUltra87(s):
+    def edit(a,b):
+        nonlocal s
+        assert s.count(a)==1,(a,s.count(a))
+        s=s.replace(a,b)
+    edit('graphicsPreset:(Number.isFinite(e.cores)&&e.cores>0?e.cores:8)<=4?`low`:e.touch?`medium`:`high`,controlScheme:', 'graphicsPreset:`ultra`,resolutionScale:0,controlScheme:')
+    edit('i.setPixelRatio(n>0?Math.min(3,l*n):r?1:Math.min(window.devicePixelRatio||1,c))','i.setPixelRatio(initialPixelRatio87(i,t,n,r,l,typeof navigator!==`undefined`&&navigator.maxTouchPoints>0))')
+    edit('this.maxRatio=n.getPixelRatio(),this.scene.add(this.world.group)','this.maxRatio=n.apexAutoRatioMax87??n.getPixelRatio(),this.scene.add(this.world.group)')
+    # Previously Ultra specifically disabled adaptive rendering. Default Ultra is
+    # now adaptive whenever Auto resolution is selected; manual scale stays fixed.
+    edit('!this.config.resolutionScale&&this.config.graphicsPreset!==`ultra`&&!this.paused&&!this.overlay','!this.config.resolutionScale&&!this.paused&&!this.overlay&&!this.isSoftwareGl')
+    edit('this.config.resolutionScale||this.config.graphicsPreset===`ultra`?this.maxRatio:Math.min(this.maxRatio,.85)','this.config.resolutionScale?this.maxRatio:Math.min(this.maxRatio,.85)')
+    # The online renderer did not have the local match's frame sampling. Reuse
+    # the same quality controller and respect stored manual scale/target FPS.
+    edit('const guide=t.br?vehicles8(s):null','const autoResolution87=onlineResolution87(a,r,o)\n  const guide=t.br?vehicles8(s):null')
+    edit('if(o&&e-N<100){te=requestAnimationFrame(ne);return}\n    let t = Math.min(0.1, (e - N) / 1e3)','if(o&&e-N<100){te=requestAnimationFrame(ne);return}\n    autoResolution87(e,!document.hidden);\n    let t = Math.min(0.1, (e - N) / 1e3)')
+    # Existing settings normalization already honors saved explicit quality;
+    # an opt-in one-tap reset switches returning players without overwriting HUD,
+    # controls, sensitivity, sound, account, or manually selected FPS cap.
+    edit('ultra:`Max detail`}[n]','ultra:`Default · Max detail`}[n]')
+    edit('ultra:`Default · Max detail`}[n]})]},n))})]})','ultra:`Default · Max detail`}[n]})]},n))}),Q.jsx(`p`,{className:`text-xs text-slate-400 mt-2`,children:`Ultra uses full visual detail. Auto resolution adjusts to your device; you can lower quality anytime.`}),Q.jsx(`button`,{type:`button`,className:`mt-2 cursor-pointer text-cyan-300 text-xs`,onClick:()=>t(graphicsDefault87(e)),children:`Reset graphics: Ultra + Auto resolution`})]})')
+    return _HELPER+'\n'+s

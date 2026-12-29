@@ -1,0 +1,6 @@
+/* Only emote selection/preview; title and game HUD layout untouched. */
+.vault-emote-card{border-radius:9px;background:linear-gradient(110deg,#172d3b,#0a1823 78%);min-height:66px;transition:border-color .2s,background-color .2s}
+.vault-emote-card.playing{background:linear-gradient(110deg,#284956,#102f3e 78%);border-color:#7ff1e5;box-shadow:inset 0 0 18px #46b5d01d}
+.vault-emote-mark{border-radius:7px;box-shadow:inset 0 0 15px #50b7d12a}
+.vault-emote-replay87{font:700 11px/1.2 system-ui;text-transform:uppercase;letter-spacing:.09em;border:1px solid #5ea3af;color:#d8fff8;background:#153344;padding:8px;border-radius:5px;min-height:34px;cursor:pointer}
+.vault-emote-replay87:hover,.vault-emote-replay87:focus-visible{background:#22576b;border-color:#bbfff8}

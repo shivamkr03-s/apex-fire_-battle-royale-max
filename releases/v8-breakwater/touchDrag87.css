@@ -1,0 +1,10 @@
+/* UI-only feedback: held gesture, not automatic aim. Keep the custom position. */
+.hud-fire[data-fire-dragging=true],.arena8 .fire8[data-fire-dragging=true]{
+  outline:2px solid rgba(255,211,160,.82);
+  outline-offset:3px;
+  filter:brightness(1.12);
+}
+.hud-fire,.arena8 .fire8{touch-action:none;-webkit-user-select:none;user-select:none}
+@media (prefers-reduced-motion: no-preference){
+  .hud-fire,.arena8 .fire8{transition:filter .08s linear}
+}

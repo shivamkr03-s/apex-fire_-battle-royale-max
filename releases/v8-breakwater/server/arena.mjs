@@ -1,5 +1,6 @@
 // V7 fixed-step simulation. Shares the client's movement and ray tests.
 import {boxes,move,intercept,tick,guns} from './rules.mjs'
+import {brCombatDamage87} from './br-balance87.mjs'
 import {modes8,shop8,dist8,inside8,wall8,island8,BR_START_WALLS83,BR_WALL_CAP83} from './field.mjs'
 export {tick}
 function spawn(user,index,round){
@@ -220,9 +221,10 @@ export class Match{
    if(shot)hits.push(shot)
    p.ammo[p.slot]--;p.shots++
   }
-  for(const {shooter,victim,damage,ice,head} of hits){
+  for(const {shooter,victim,damage:baseDamage,ice,head} of hits){
    if(ice){ice.hp-=guns[shooter.slot].damage;continue}
    if(!victim.hp)continue
+   const damage=brCombatDamage87(baseDamage,s.br)
    const armor=Math.min(victim.vest,Math.floor(damage*.45));victim.vest-=armor
    const amount=Math.min(victim.hp,damage-armor)
    victim.hp-=amount;shooter.damage+=amount;victim.healing=victim.revive=0

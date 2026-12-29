@@ -130,13 +130,29 @@ edit('ck(s), f.dispose(), l.dispose(), ek(a)','env7.matchGpu?.close(),ck(s), f.d
 # its hosted copy opens the normal in-game online flow. Offline modes stay local.
 edit('Q.jsxs(`button`,{onClick:()=>s(`online`),children:[Q.jsx(tR,{size:17}),window.__apexOffline?`Online setup`:`Play online`','Q.jsxs(`button`,{onClick:()=>window.__apexOffline?location.assign("https://apex-fire-online-production.up.railway.app/"):s(`online`),children:[Q.jsx(tR,{size:17}),`Play online`')
 edit('Q.jsx(`small`,{children:`For private rooms and real opponents, start the server from the full project.`})','Q.jsx(`a`,{href:"https://apex-fire-online-production.up.railway.app/",children:`PLAY ONLINE • PRIVATE ROOMS`})')
-s=s.replace('V8 Breakwater','V8.6 Horizon')
+from patchTitle87 import upgradeTitle87
+s=upgradeTitle87(s)
+from patchEmote87 import upgradeEmote87
+s=upgradeEmote87(s)
+from patchCS87 import upgradeCS87
+s=upgradeCS87(s)
+from patchUltra87 import upgradeUltra87
+s=upgradeUltra87(s)
+from patchBR87 import upgradeBR87
+s=upgradeBR87(s)
+from patchDrag87 import upgradeDrag87
+s=upgradeDrag87(s)
+from patchBike87 import upgradeBike87
+s=upgradeBike87(s)
+from patchHorse87 import upgradeHorse87
+s=upgradeHorse87(s)
+s=s.replace('V8 Breakwater','V8.7 Stormlight')
 
-h=P('live.html').read_text().replace('V4 Visual Preview','V8.6 Horizon').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.6 • Horizon')
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.7 Stormlight').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.7 • Stormlight')
 if re.fullmatch(r'[0-9a-f]{40}',os.getenv('RAILWAY_GIT_COMMIT_SHA','')):
  h=h.replace('da4f1faa8ecb01afcbc249d172a481f852945985',os.environ['RAILWAY_GIT_COMMIT_SHA'])
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
-h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+'</style>',h)
+h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+P('title87.css').read_text()+P('emote87.css').read_text()+P('csShop87.css').read_text()+P('touchDrag87.css').read_text()+'</style>',h)
 P('ApexV8Web.html').write_text(h)
 def asset(m):
  f=P(m[0][1:]);mime=mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
