@@ -95,9 +95,9 @@ s=P('decorPhysics.js').read_text()+'\n'+s
 edit('this.setupMatch(),this.attachEvents()','this.setupMatch(),this.decorPhysics=new ApexDecorPhysics(this),this.attachEvents()')
 edit('stepSimulation(e,t){','stepSimulation(e,t){this.decorPhysics?.step(e);')
 edit('dispose(){this.motion8?.();','dispose(){this.decorPhysics?.close();this.motion8?.();')
-s=s.replace('V8 Breakwater','V8.2 Stormfront')
+s=s.replace('V8 Breakwater','V8.3 Touch Strike')
 
-h=P('live.html').read_text().replace('V4 Visual Preview','V8.2 Stormfront').replace('6bc0e101872219cb','stormfront82').replace('V6 • Alpine','V8.2 • Stormfront')
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.3 Touch Strike').replace('6bc0e101872219cb','touchstrike83').replace('V6 • Alpine','V8.3 • Touch Strike')
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
 h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+'</style>',h)
 P('ApexV8Web.html').write_text(h)

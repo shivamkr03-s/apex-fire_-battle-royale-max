@@ -1,20 +1,19 @@
 // Node 24+ single-process host. Only the public client is served.
 import {createServer} from 'node:http'
 import {createReadStream,statSync,mkdirSync} from 'node:fs'
-import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import {WebSocketServer} from './vendor/ws/wrapper.mjs'
 import {Match,tick} from './arena.mjs'
+import {hostSettings} from './host-config.mjs'
+import {publicFiles,servePublic} from './public-files.mjs'
 
-const port=Number(process.env.PORT||3077)
-const base=new URL(process.env.APEX_ORIGIN||'http://127.0.0.1:'+port)
-if(base.origin!=='http://127.0.0.1:'+port&&base.protocol!=='https:')throw Error('Remote play needs an HTTPS origin.')
+const {port,base,bind,data,railway}=hostSettings()
 const secure=base.protocol==='https:', key=secure?'__Host-af7':'af7'
-const page=new URL('public/index.html',import.meta.url),size=statSync(page).size
-const data=process.env.APEX_DATA||join(homedir(),'.apex-fire-v7')
+const root=new URL('public/',import.meta.url),page=new URL('index.html',root),size=statSync(page).size
+const files=publicFiles(root)
 mkdirSync(data,{recursive:true,mode:0o700})
 const db=new DatabaseSync(join(data,'arena.sqlite'))
 db.exec(`
@@ -77,14 +76,19 @@ async function auth(req,res,method,reply){
   success(a)
  }finally{busy--}
 }
-const server=createServer(async(req,res)=>{
+const server=createServer({requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:5000},async(req,res)=>{
  const reply=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Frame-Options','DENY')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Referrer-Policy','no-referrer')
- if(req.headers.host!==base.host)return reply(403,{error:'Wrong address.'})
  const path=req.url.split('?')[0]
+ // Railway uses this special host for startup health checks. It grants no
+ // access to assets, account APIs or WebSocket upgrades.
+ if(railway&&req.headers.host==='healthcheck.railway.app'&&path==='/api/health'&&req.method==='GET')
+  return reply(200,{ok:true})
+ if(req.headers.host!==base.host)return reply(403,{error:'Wrong address.'})
+ if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000')
  try{
   if(path.startsWith('/api/auth/'))return await auth(req,res,path.slice(10),reply)
   if(path==='/api/health')return reply(200,{ok:true,rooms:rooms.size})
@@ -94,6 +98,7 @@ const server=createServer(async(req,res)=>{
    if(req.method==='HEAD')return res.end()
    createReadStream(page).on('error',()=>res.destroy()).pipe(res);return
   }
+  if(servePublic(req,res,files,path))return
   reply(404,{error:'Unavailable'})
  }catch{if(!res.headersSent)reply(500,{error:'Please retry.'})}
 })
@@ -269,5 +274,5 @@ setInterval(()=>{
   for(const [k,v] of guests)if(v.until<=now)guests.delete(k)
  }
 },tick*1000)
-server.listen(port,'127.0.0.1',()=>console.log('Apex Fire V8   '+base.origin+'   •   Ctrl+C to stop'))
+server.listen(port,bind,()=>console.log('Apex Fire V8   '+base.origin+'   •   Ctrl+C to stop'))
 export {server}

@@ -12,7 +12,7 @@ import {WebSocket} from './vendor/ws/wrapper.mjs'
 const temp=mkdtempSync(join(tmpdir(),'af8-reconnect-'))
 const dir=join(temp,'server'),port=35993,base='http://127.0.0.1:'+port
 mkdirSync(join(dir,'public'),{recursive:true})
-for(const f of ['start.mjs','arena.mjs','rules.mjs','field.mjs','vendor'])cpSync(join(import.meta.dirname,f),join(dir,f),{recursive:true})
+for(const f of ['start.mjs','arena.mjs','rules.mjs','field.mjs','host-config.mjs','public-files.mjs','vendor'])cpSync(join(import.meta.dirname,f),join(dir,f),{recursive:true})
 writeFileSync(join(dir,'public/index.html'),'<!doctype html><title>Server test fixture</title>')
 const server=spawn(process.execPath,['start.mjs'],{cwd:dir,env:{...process.env,PORT:String(port),APEX_ORIGIN:base,APEX_DATA:join(temp,'data')},stdio:['ignore','pipe','inherit']})
 const peers=[]

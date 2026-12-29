@@ -195,9 +195,13 @@ function oN({ name: e, settings: t, close: n, hero: r, outfit: i }) {
     else if(name==='scope')P.aim=!P.aim
     else if(name==='run')P.run=!P.run
     else if(name==='crouch')P.crouch=!P.crouch
+    else if(name==='barrier')cmd('wall')
+    else if(name==='medkit')P.heal=true
     else P[name]=true
    }
-   return H('button',{key:name,'aria-label':layout8[name][2],disabled:!k,style:padStyle8(name,t),onPointerDown:press,onPointerUp:up,onPointerCancel:up,onLostPointerCapture:up,'aria-pressed':!!(name==='scope'&&P?.aim||name==='run'&&P?.run||name==='crouch'&&me.crouch)},name==='run'?'»':v7Icon(name))
+   const utility=name==='barrier'||name==='medkit',count=name==='barrier'?me.walls:me.meds
+   const label=name==='barrier'?'GLOO WALL':name==='medkit'?'MEDIKIT':name==='jump'?'JUMP':name==='run'?'RUN':null
+   return H('button',{key:name,className:name==='barrier'?'wall83':name==='medkit'?'med83':'', 'aria-label':layout8[name][2],disabled:!k||utility&&!count,style:padStyle8(name,t),onPointerDown:press,onPointerUp:up,onPointerCancel:up,onLostPointerCapture:up,'aria-pressed':!!(name==='scope'&&P?.aim||name==='run'&&P?.run||name==='crouch'&&me.crouch)},utility?H(_.Fragment,{},H('span',{className:'onlineLabel83'},label),H('span',{className:'onlineCount83'},count)):H(_.Fragment,{},name==='run'?'»':v7Icon(name),label&&H('span',{className:'onlineLabel83'},label)))
   }
   const outside=g.br&&!me.air&&Math.hypot(me.x,me.z)>g.zone,clock=Math.ceil(g.remaining)
   const hint=me.car?'Exit':me.revive?'Reviving':g.players.some(q=>q.team===me.team&&q.down&&q.hp&&dist8(q,me)<3)?'Revive':g.loot?.some(a=>dist8(me,a)<3.5)?'Loot':g.vehicles?.some(a=>!a.driver&&dist8(me,a)<4)?'Drive':null
@@ -217,8 +221,8 @@ function oN({ name: e, settings: t, close: n, hero: r, outfit: i }) {
     !me.hp&&H('div',{className:'spec8'},eye?B('Watching '+eye.name+' ›',()=>watch(z=>z+1)):'Eliminated'),
     g.buy>0&&H('div',{className:'buy8'},H('b',{},'₹ '+me.cash),Object.entries(shop8).map(([item,[label,cost]])=>B(label+' · '+cost,()=>N('buy',{item}),'',!!(cost>me.cash||item==='vest'&&me.vest||item==='rifle'&&me.rifle),{key:item}))),
     !!me.air&&me.air!=='chute'&&B(me.air==='plane'?'Jump':'Open',()=>cmd('drop'),'drop8 gold8',g.countdown>0),
-    !!me.hp&&!me.down&&!g.buy&&touch&&H('div',{className:'online-touch-actions'},H('div',{className:'v7-stick',style:padStyle8('joystick',t)}),!me.air&&!me.car&&H(_.Fragment,{},['scope','jump','crouch','run','reload'].map(pad),fire(),(pad8.left==='always'||pad8.left==='scoped'&&P?.aim)&&fire(true))),
-    !!me.hp&&!me.air&&!me.down&&!g.buy&&H('div',{className:'tools8'},!me.car&&B('❄ '+me.walls,()=>cmd('wall'),preview?'gold8':'',!me.walls,{'aria-label':'Ice wall'}),!me.car&&B('✚ '+me.meds,()=>{if(P)P.heal=true},'',!me.meds,{'aria-label':'Heal'}),preview&&B('Cancel',()=>pre(false)),hint&&B(hint,()=>cmd('use'),'gold8')))
+    !!me.hp&&!me.down&&!g.buy&&touch&&H('div',{className:'online-touch-actions'},H('div',{className:'v7-stick',style:padStyle8('joystick',t)}),!me.air&&!me.car&&H(_.Fragment,{},['scope','jump','crouch','run','reload','barrier','medkit'].map(pad),fire(),(pad8.left==='always'||pad8.left==='scoped'&&P?.aim)&&fire(true))),
+    !!me.hp&&!me.air&&!me.down&&!g.buy&&H('div',{className:'tools8'},!touch&&!me.car&&B('Gloo Wall '+me.walls,()=>cmd('wall'),preview?'gold8':'',!me.walls,{'aria-label':'Ice wall (Gloo Wall)'}),!touch&&!me.car&&B('Medikit '+me.meds,()=>{if(P)P.heal=true},'',!me.meds,{'aria-label':'Heal (Medikit)'}),!touch&&!me.car&&B('Jump',()=>{if(P)P.jump=true},'',!k,{'aria-label':'Jump'}),preview&&B('Cancel',()=>pre(false)),hint&&B(hint,()=>cmd('use'),'gold8')))
  }
  return H('section',{className:'arena arena8 fixed inset-0 z-50 grid place-items-center'},H('div',{ref:u,className:'absolute inset-0'}),ne&&me?play():menu(),info&&H('div',{className:'warn8'},info))
 }

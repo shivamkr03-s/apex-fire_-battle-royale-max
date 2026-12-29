@@ -18,6 +18,12 @@ for(const [w,h] of [[640,360],[740,360],[844,390],[915,412],[390,844],[360,740],
  }
 }
 assert.equal(run('valid8(default8()).fire[2]'),1);
+const utilityKeys=['barrier','medkit','bag','bandage','skill'];
+assert.equal(run('Object.keys(layout8).length'),13);
+const migrated=run(`(()=>{const o=default8();o.custom=true;o.fire=[11,22,.8,.7];o.jump=[78,81,1.3,.4];for(const k of ${JSON.stringify(utilityKeys)})delete o[k];return valid8(o)})()`);
+assert.deepEqual(Array.from(migrated.fire),[11,22,.8,.7]);assert.deepEqual(Array.from(migrated.jump),[78,81,1.3,.4]);
+for(const key of utilityKeys)assert(migrated[key].every(Number.isFinite),'legacy migration '+key);
+assert.equal(run('(()=>{const o=default8();o.medkit=[1,1,9,1];try{valid8(o);return false}catch{return true}})()'),true);
 assert.equal(run('(()=>{const o=default8();delete o.fire;try{valid8(o);return false}catch{return true}})()'),true);
 assert.equal(run('gain8(true,"4x",false)'),.5);
 assert.equal(run('gain8(false,"4x",true)'),1);

@@ -1,0 +1,10 @@
+.git
+**/__pycache__
+**/node_modules
+**/*.sqlite*
+**/*.zip
+.env
+.env.*
+ApexV8.html
+ApexV8Web.html
+server/public/

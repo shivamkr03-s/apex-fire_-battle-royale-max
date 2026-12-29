@@ -1,4 +1,4 @@
-const layout8={fire:[86.3,73.5,'Fire'],joystick:[18.6,70,'Move'],scope:[95,46,'Aim'],jump:[96,69,'Jump'],reload:[77.2,86,'Reload'],crouch:[93,90,'Crouch'],run:[24,46,'Run'],left:[30,34,'Left fire']}
+const layout8={fire:[86.3,73.5,'Fire'],joystick:[18.6,70,'Move'],scope:[95,46,'Aim'],jump:[96,69,'Jump'],reload:[77.2,86,'Reload'],crouch:[93,90,'Crouch'],run:[24,46,'Run'],left:[30,34,'Left fire'],barrier:[73,57,'Gloo Wall'],medkit:[68,76,'Medikit'],bag:[30,90,'Backpack'],bandage:[33,61,'Bandage'],skill:[40,77,'Skill']}
 function default8(n=2){
  const o={left:n>2?'always':'off',hold:false,gyro:false,haptic:false,preview:false,camera:1,drag:1,dot:.8,x2:.7,x4:.5,sniper:.34,custom:false,hand:false}
  for(const [key,[x,y]] of Object.entries(layout8))o[key]=[x,y,1,key==='fire'?.91:.83]
@@ -10,8 +10,10 @@ function valid8(v){
  const o=default8()
  for(const k in o){
   if(Array.isArray(o[k])){
+   // Old eight-pad files retain their original slots; add only new optional utility controls.
+   if(v[k]===undefined&&['barrier','medkit','bag','bandage','skill'].includes(k))continue
    if(!Array.isArray(v[k])||v[k].length!==4||v[k].some((n,i)=>!Number.isFinite(n)||n<[1,1,.68,.25][i]||n>[99,99,1.6,1][i]))throw Error()
-   o[k]=v[k]
+   o[k]=[...v[k]]
   }else if(typeof o[k]==='boolean')o[k]=v[k]===true
   else if(k==='left'){if(['always','scoped','off'].includes(v.left))o.left=v.left}
   else if(Number.isFinite(v[k]))o[k]=Math.min(2,Math.max(.1,v[k]))
@@ -22,7 +24,7 @@ let pad8=default8()
 try{pad8=valid8(JSON.parse(localStorage.getItem('af8')))}catch{}
 // Project normalized layouts into the usable viewport. Projection is visual only;
 // the saved coordinates remain untouched when the device rotates.
-const fitOrder8=['joystick','fire','scope','run','jump','reload','crouch','left']
+const fitOrder8=['joystick','fire','scope','run','jump','reload','crouch','barrier','medkit','bag','bandage','skill','left']
 const clamp8=(n,a,b)=>Math.min(Math.max(a,b),Math.max(a,n))
 const overlap8=(a,b,gap=5)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r+gap-1e-6
 function padRects8(o,w,h,insets={},fit=false){
@@ -197,7 +199,7 @@ function studio8(){
    draw()
   }catch{msg('Check device settings')}
  }
- window.addEventListener('resize',paint);draw()
+ window.addEventListener('resize',paint);if(paint())fitDraft();draw()
 }
 function hold8(g,e,on){
  if(!g||!pad8.hold)return

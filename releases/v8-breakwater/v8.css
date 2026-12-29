@@ -152,3 +152,34 @@
  #hud8 header,#hud8 #edit8 div,#hud8 #edit8 label{margin-bottom:4px}
  .combat-hud.touch-hud .hud-utility button{min-height:32px}
 }
+
+/* V8.3: direct thumb actions, retaining the existing game methods and counters. */
+.combat-hud .hud-utility button .actionLabel83{font:700 9px/1 system-ui;letter-spacing:.015em;white-space:nowrap}
+.combat-hud .hud-utility .actionCount83{font:700 11px/1 system-ui;font-variant-numeric:tabular-nums}
+.combat-hud .hud-utility button{touch-action:manipulation}
+.combat-hud .hud-input-mode83,.combat-hud .hud-desktop-jump83{pointer-events:auto;cursor:pointer;background:#081a27e8;border:1px solid #7ba5b5aa;color:#d8edf4;font:700 9px/1 system-ui;padding:6px 8px;white-space:nowrap;min-height:34px;display:flex;align-items:center;gap:4px}
+.combat-hud .hud-desktop-jump83 svg{width:17px;height:17px}
+.combat-hud.touch-hud .hud-utility button[data-hud-control=barrier],
+.combat-hud.touch-hud .hud-utility button[data-hud-control=medkit]{
+ position:fixed;z-index:24;right:auto;bottom:auto;width:var(--act,42px);height:var(--act,42px);border-radius:50%;
+ display:grid;place-content:center;justify-items:center;gap:1px;padding:1px;background:#092235ce;border:1px solid #b3e2ecce;
+ box-shadow:0 3px 10px #0009,inset 0 0 0 3px #96d9eb22;
+}
+.combat-hud.touch-hud .hud-utility button[data-hud-control=barrier]{left:calc(73% - var(--act,42px)/2);top:calc(57% - var(--act,42px)/2)}
+.combat-hud.touch-hud .hud-utility button[data-hud-control=medkit]{left:calc(68% - var(--act,42px)/2);top:calc(76% - var(--act,42px)/2);border-color:#7bdcb5;background:#103329dc}
+.combat-hud.touch-hud .hud-utility button[data-hud-control=barrier] svg,
+.combat-hud.touch-hud .hud-utility button[data-hud-control=medkit] svg{width:14px;height:14px}
+.combat-hud.touch-hud .hud-utility button[data-hud-control=barrier] .actionLabel83,
+.combat-hud.touch-hud .hud-utility button[data-hud-control=medkit] .actionLabel83{font-size:8px;white-space:normal;text-align:center;line-height:1}
+.combat-hud.touch-hud[data-hud8-modern=true] .hud-utility button[data-hud-control]{
+ position:fixed;z-index:24;right:auto;bottom:auto;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:1px;padding:1px
+}
+.combat-hud.touch-hud[data-hud8-modern=true] .hud-utility button[data-hud-control] svg{width:14px;height:14px}
+.combat-hud.touch-hud .hud-action .fx-action-icon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.combat-hud.touch-hud .hud-action .fx-action-icon small{display:block;font:700 clamp(7px,1.9dvh,10px)/1 system-ui;color:#f1fbff;white-space:nowrap;text-shadow:0 1px 3px #000}
+.combat-hud.touch-hud .hud-action .fx-action-icon svg{width:calc(var(--sz)*.43)!important;height:calc(var(--sz)*.43)!important}
+.combat-hud.touch-hud .hud-utility [data-hud-control=bandage] .actionLabel83{font-size:8px}
+.arena8 .online-touch-actions button .onlineLabel83{display:block;font:700 8px/1 system-ui;white-space:normal;text-align:center}
+.arena8 .online-touch-actions button .onlineCount83{font:700 10px/1 system-ui}
+.arena8 .online-touch-actions button.wall83{border:1px solid #afe6fd;background:#0b3549d2}
+.arena8 .online-touch-actions button.med83{border:1px solid #8cf1c8;background:#0b3928d0}
