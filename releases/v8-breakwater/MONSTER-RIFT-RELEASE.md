@@ -24,3 +24,5 @@ APEX_THREE_ROOT=/path/to/node_modules/three node rift-visual-test.mjs
 node --check web-assets/monster-rift.mjs
 ```
 Simulation cleared all five levels/14 monsters in 58.6 seconds using ordinary combat/movement input. Separate real Three CPU fixture checked desktop/touch input mapping, 341 environment meshes, five distinct monster assemblies, telegraphs, dynamic particle/spell geometry, cleanup and the real GLB skin/animation. Physical browser WebGL rendering and mobile FPS have not been independently measured (browser installer CDN returned HTTP 403).
+
+Live navigation QA: main title link opened Monster Rift. The cloud browser has WebGL disabled; a visible Back to Apex Fire action was added inside the overlay so users can leave start/pause/failure screens without relying on the obscured header.
