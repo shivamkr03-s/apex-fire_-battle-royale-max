@@ -116,3 +116,6 @@ Original Blender 4.3 Python-authored cosmetic graphite/ceramic vest: tools/forge
 - Original size **1,108,124 bytes**; SHA-256 `fae7a7ec91e0d6a33554efb896fac9c4e8c632644183bcb8cc962f673d3ce609`.
 - Derived `web-assets/quaternius-horse87-00433d6a01df850e.glb` is **388,132 bytes**, SHA-256 `00433d6a01df850e975d7dccda9641a970c87bd16773cb9aa1a4f333502dd37b`. Preserved source geometry (2,182 triangles), 50-joint skin, Idle, Walk, Eating clips. Removed unused and duplicate animation data and adjusted PBR metallic/roughness for coat, hooves, muzzle and eyes. No other copied assets or sound.
 - Apex Fire uses original non-combat wildlife placement, route planning and blending of existing CC0 clips. Brown horses wander and graze in the map, with distance-based rendering and animation budget. Not rideable; not synchronized gameplay entities and cannot be targeted or damaged. The source mesh is stylized/low-poly, not a photorealistic horse scan.
+
+## V8.8 Monster Rift
+Reuses the already credited Apex Fire original field operator, Poly Haven CC0 Red Sandstone Wall maps and Rock Face 02 scenery. All new arena geometry, elemental monsters, spell visuals and gameplay logic are original code. The standalone Three.js 0.187.0 MIT bundle uses the existing `graphics-lab-three-MIT.txt` notice. See `MONSTER-RIFT-RELEASE.md` for exact paths, credits and limitations.

@@ -12,10 +12,12 @@ lab=Path('graphics-lab.html')
 assert lab.is_file()
 shutil.copyfile(lab,public/lab.name)
 shutil.copyfile('privacy.html',public/'privacy.html')
-refs=set(re.findall(r'/web-assets/([\w.-]+)',page+lab.read_text()))
+shutil.copyfile('monster-rift.html',public/'monster-rift.html')
+refs=set(re.findall(r'/web-assets/([\w.-]+)',page+lab.read_text()+Path('monster-rift.html').read_text()))
 # The lab's JS bundle itself refers to the operator and HDR assets; collect
 # every explicit asset literal from that separately compiled entry point.
 refs.update(re.findall(r'/web-assets/([\w.-]+)',Path('graphics-lab-source.mjs').read_text()))
+refs.update(re.findall(r'/web-assets/([\w.-]+)',Path('monster-rift-source.mjs').read_text()))
 # WebGPU match branches can add assets in the same way through build.py.
 out=public/'web-assets';out.mkdir(exist_ok=True)
 for name in sorted(refs):

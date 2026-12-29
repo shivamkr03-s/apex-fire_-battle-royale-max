@@ -146,9 +146,11 @@ from patchBike87 import upgradeBike87
 s=upgradeBike87(s)
 from patchHorse87 import upgradeHorse87
 s=upgradeHorse87(s)
-s=s.replace('V8 Breakwater','V8.7 Stormlight')
+from patchRift88 import upgradeRift88
+s=upgradeRift88(s)
+s=s.replace('V8 Breakwater','V8.8 Monster Rift')
 
-h=P('live.html').read_text().replace('V4 Visual Preview','V8.7 Stormlight').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.7 • Stormlight')
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.8 Monster Rift').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.8 • Monster Rift')
 if re.fullmatch(r'[0-9a-f]{40}',os.getenv('RAILWAY_GIT_COMMIT_SHA','')):
  h=h.replace('da4f1faa8ecb01afcbc249d172a481f852945985',os.environ['RAILWAY_GIT_COMMIT_SHA'])
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)

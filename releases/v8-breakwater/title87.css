@@ -60,3 +60,18 @@
 .basecamp .player-card{border-color:#acc8cf62;background:linear-gradient(105deg,#0b1825e6,#182d3b95)}
 .basecamp nav>button{background:linear-gradient(98deg,#07131eef,#122b3ab8 80%,#122b3a05);border-left-color:#91c7d4}
 .basecamp .menu-kicker{color:#f5c785;letter-spacing:.15em}
+/* V8.8: secondary solo PvE entry without replacing the existing lobby. */
+.stormlight87-title .rift88-title-link{
+ pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:10px;
+ min-height:44px;width:min(330px,100%);padding:9px 14px;border:1px solid #91d9ec7a;border-radius:5px;
+ background:linear-gradient(110deg,#112b3ce8,#152a36b5);color:#c7f5ff;font:700 12px/1.2 system-ui;
+ text-transform:uppercase;letter-spacing:.06em;text-decoration:none;box-shadow:0 5px 16px #0008
+}
+.stormlight87-title .rift88-title-link svg:last-child{margin-left:auto}
+.stormlight87-title .rift88-title-link:hover,.stormlight87-title .rift88-title-link:focus-visible{outline:2px solid #f5c783;outline-offset:2px;background:#1d4154}
+.basecamp nav>button.rift88-nav{border-left-color:#bf9ced;color:#f5d9ff;background:linear-gradient(95deg,#231736e9,#342642a0 80%,transparent)}
+.basecamp nav>button.rift88-nav svg{color:#e9adff}
+@media(max-height:520px) and (orientation:landscape){
+ .stormlight87-title .rift88-title-link{min-height:36px;width:min(240px,100%);padding:5px 10px;font-size:10px;gap:6px}
+ .stormlight87-title .rift88-title-link svg{width:14px;height:14px}
+}
