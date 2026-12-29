@@ -62,20 +62,39 @@ function fixture(){
  const wet=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshStandardMaterial());wet.material.customProgramCacheKey=()=>'monsoon-7';scene.add(wet);const wmat=wet.material
  const geo=new THREE.BufferGeometry;for(let [name,n] of [['position',3],['fxColor',3],['fxAlpha',1],['fxSize',1]])geo.setAttribute(name,new THREE.BufferAttribute(new Float32Array(n*4),n));geo.setDrawRange(0,4)
  const particles=new THREE.Points(geo,new THREE.ShaderMaterial());particles.name='presentation-soft-particles';scene.add(particles)
- const light=new THREE.DirectionalLight;light.castShadow=true;scene.add(light);const sh=light.shadow
+ const lightGroup=new THREE.Group();lightGroup.position.set(5,2,9);scene.add(lightGroup)
+ const light=new THREE.DirectionalLight(0xffe9bc,2.1);light.name='sun';light.position.set(12,30,-3);light.castShadow=true;light.shadow.mapSize.set(1024,2048);light.shadow.bias=-.0001;light.shadow.normalBias=.02;light.shadow.camera.left=-48;light.shadow.camera.updateProjectionMatrix();lightGroup.add(light)
+ const sh=light.shadow
+ const targetGroup=new THREE.Group;targetGroup.position.set(-2,4,6);scene.add(targetGroup);targetGroup.add(light.target);light.target.position.set(1,-2,3)
+ const hemi=new THREE.HemisphereLight(0x96b4da,0x6b5948,.65);hemi.name='hemisphere';scene.add(hemi)
+ const point=new THREE.PointLight(0xffbf66,3.2,10,1.7);point.name='quay';point.position.set(3,7,8);scene.add(point)
+ const spot=new THREE.SpotLight(0xeeeeff,4.2,22,.5,.3,1.8);spot.name='spot';scene.add(spot)
  const m=new MatchMaterials(scene)
  function verify(){
   assert.equal(sky.material.isNodeMaterial,true);assert.equal(grass.material.isNodeMaterial,true);assert.equal(cloth.material.isNodeMaterial,true);assert.equal(wet.material.isNodeMaterial,true)
-  assert.equal(particles.visible,false);assert.equal(scene.getObjectByName('webgpu-soft-particles').count,4);assert.notEqual(light.shadow,sh)
+  assert.equal(particles.visible,false);assert.equal(scene.getObjectByName('webgpu-soft-particles').count,4)
+  const native=scene.getObjectByName('webgpu-native-light:sun'),skyLight=scene.getObjectByName('webgpu-native-light:hemisphere')
+  const light2=scene.getObjectByName('webgpu-native-light:quay'),light3=scene.getObjectByName('webgpu-native-light:spot')
+  // Independent Three-module constructors mimic the actual minified legacy classes.
+  assert.notEqual(native.constructor,light.constructor);assert.notEqual(skyLight.constructor,hemi.constructor)
+  assert.equal(native.isDirectionalLight,true);assert.equal(skyLight.isHemisphereLight,true)
+  assert.equal(native.parent,lightGroup);assert.deepEqual(native.position.toArray(),light.position.toArray())
+  assert.deepEqual(native.color.toArray(),light.color.toArray());assert.equal(native.intensity,light.intensity);assert.equal(native.castShadow,true)
+  assert.deepEqual(native.target.position.toArray(),light.target.getWorldPosition(new THREE.Vector3).toArray())
+  assert.notEqual(native.shadow,sh);assert.equal(native.shadow.camera.left,-48);assert.equal(native.shadow.bias,-.0001);assert.deepEqual(native.shadow.mapSize.toArray(),[1024,2048])
+  assert.equal(skyLight.intensity,hemi.intensity);assert.deepEqual(skyLight.groundColor.toArray(),hemi.groundColor.toArray())
+  assert.equal(light2.distance,10);assert.equal(light2.decay,1.7);assert.equal(light3.angle,.5);assert.equal(light3.penumbra,.3);assert.equal(light3.distance,22)
+  assert.equal(light.shadow,sh);for(const old of [light,hemi,point,spot])assert.equal(old.visible,false)
  }
  function restored(){
   assert.equal(sky.material,skyMat);assert.equal(grass.material,gmat);assert.equal(cloth.material,cmat);assert.equal(wet.material,wmat)
   assert.equal(particles.visible,true);assert.equal(scene.getObjectByName('webgpu-soft-particles'),undefined);assert.equal(light.shadow,sh);assert.equal(sky.scale.x,1)
+  for(const old of [light,hemi,point,spot]){assert.equal(old.visible,true);assert.equal(scene.getObjectByName('webgpu-native-light:'+old.name),undefined)}
  }
- m.draw(scene,camera,verify);restored();assert.deepEqual(m.lastStats,{sky:1,grass:1,cloth:1,wet:1,particles:1})
+ m.draw(scene,camera,verify);restored();assert.deepEqual(m.lastStats,{sky:1,grass:1,cloth:1,wet:1,particles:1,lights:4})
  assert.throws(()=>m.draw(scene,camera,()=>{verify();throw new Error('render failure')}),/render failure/);restored()
  const unknown=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.ShaderMaterial());scene.add(unknown)
  assert.throws(()=>m.draw(scene,camera,()=>{}),/Unsupported custom shader/);restored();m.dispose()
  count+=3
 }
-console.log('PASS',count,'WebGPU opt-in, legacy fallback, real scene reference, async activation, dispose race, material migration and restoration checks')
+console.log('PASS',count,'WebGPU opt-in, legacy fallback, real scene reference, async activation, dispose race, material/light migration and restoration checks')

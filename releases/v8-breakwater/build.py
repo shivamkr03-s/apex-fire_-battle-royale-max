@@ -115,9 +115,9 @@ edit('ck(s), f.dispose(), l.dispose(), ek(a)','env7.matchGpu?.close(),ck(s), f.d
 # its hosted copy opens the normal in-game online flow. Offline modes stay local.
 edit('Q.jsxs(`button`,{onClick:()=>s(`online`),children:[Q.jsx(tR,{size:17}),window.__apexOffline?`Online setup`:`Play online`','Q.jsxs(`button`,{onClick:()=>window.__apexOffline?location.assign("https://apex-fire-online-production.up.railway.app/"):s(`online`),children:[Q.jsx(tR,{size:17}),`Play online`')
 edit('Q.jsx(`small`,{children:`For private rooms and real opponents, start the server from the full project.`})','Q.jsx(`a`,{href:"https://apex-fire-online-production.up.railway.app/",children:`PLAY ONLINE • PRIVATE ROOMS`})')
-s=s.replace('V8 Breakwater','V8.4 GPU Preview')
+s=s.replace('V8 Breakwater','V8.4.1 GPU Preview')
 
-h=P('live.html').read_text().replace('V4 Visual Preview','V8.4 GPU Preview').replace('6bc0e101872219cb','gpupreview84').replace('V6 • Alpine','V8.4 • GPU Preview')
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.4.1 GPU Preview').replace('6bc0e101872219cb','gpupreview841').replace('V6 • Alpine','V8.4.1 • GPU Preview')
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
 h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+'</style>',h)
 P('ApexV8Web.html').write_text(h)

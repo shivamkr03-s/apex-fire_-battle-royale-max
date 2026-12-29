@@ -91,10 +91,47 @@ function makeParticles(source){
  }
  return {material:mat,sprite,sync}
 }
+// The WebGPU node light library is keyed by constructor identity. The
+// legacy game bundle uses its own minified Three classes even at r187;
+// create equivalent native lights for this renderer's transaction.
+function makeNativeLight(source){
+ if(source.isDirectionalLight)return new T.DirectionalLight()
+ if(source.isHemisphereLight)return new T.HemisphereLight()
+ if(source.isPointLight)return new T.PointLight()
+ if(source.isSpotLight)return new T.SpotLight()
+ if(source.isRectAreaLight)return new T.RectAreaLight()
+ if(source.isAmbientLight)return new T.AmbientLight()
+ if(source.isLightProbe)return new T.LightProbe()
+ throw Error('Unsupported WebGPU light '+(source.name||source.type||'unnamed'))
+}
+function syncNativeLight(source,light,shadowDue){
+ light.name='webgpu-native-light:'+source.name
+ light.position.copy(source.position);light.quaternion.copy(source.quaternion);light.scale.copy(source.scale);light.up.copy(source.up)
+ light.matrix.copy(source.matrix);light.matrixWorld.copy(source.matrixWorld)
+ light.matrixAutoUpdate=source.matrixAutoUpdate;light.matrixWorldAutoUpdate=source.matrixWorldAutoUpdate
+ light.layers.mask=source.layers.mask;light.renderOrder=source.renderOrder;light.castShadow=source.castShadow
+ light.color.copy(source.color);light.intensity=source.intensity
+ if(source.groundColor&&light.groundColor)light.groundColor.copy(source.groundColor)
+ for(const key of ['distance','decay','angle','penumbra','width','height','map','iesMap'])if(source[key]!==undefined&&key in light)light[key]=source[key]
+ if(source.sh&&light.sh)light.sh.copy(source.sh)
+ if(source.target&&light.target){
+  // Targets may have a different parent or be unparented. Native target
+  // remains separate from legacy ownership and uses the source world point.
+  source.target.getWorldPosition(light.target.position)
+  light.target.updateMatrixWorld(true)
+ }
+ if(source.shadow&&light.shadow){
+  const old=source.shadow,shadow=light.shadow
+  shadow.camera.copy(old.camera,false)
+  shadow.bias=old.bias;shadow.normalBias=old.normalBias;shadow.radius=old.radius
+  shadow.intensity=old.intensity;shadow.blurSamples=old.blurSamples;shadow.mapType=old.mapType
+  shadow.mapSize.copy(old.mapSize);shadow.autoUpdate=false;shadow.needsUpdate=!shadow.map||shadowDue
+ }
+}
 // These adapters create one GPU material per source material. They share
 // the original geometry and texture objects; only per-draw edits are temporary.
 export class MatchMaterials {
- constructor(scene){this.scene=scene;this.cache=new WeakMap;this.particles=new WeakMap;this.shadowMap=new WeakMap;this.owned=new Set;this.lastStats={sky:0,grass:0,cloth:0,wet:0,particles:0}}
+ constructor(scene){this.scene=scene;this.cache=new WeakMap;this.particles=new WeakMap;this.lights=new WeakMap;this.owned=new Set;this.lastStats={sky:0,grass:0,cloth:0,wet:0,particles:0,lights:0}}
  material(source,obj){
   if(!source)return null
   const kind=source.isShaderMaterial?(obj.name==='outdoor-sky'?'sky':'unknown'):
@@ -114,17 +151,18 @@ export class MatchMaterials {
  }
  draw(scene,camera,drawFrame,shadowDue=true){
   const restore=[],add=[]
-  this.lastStats={sky:0,grass:0,cloth:0,wet:0,particles:0}
+  this.lastStats={sky:0,grass:0,cloth:0,wet:0,particles:0,lights:0}
   try{
    scene.traverseVisible(obj=>{
-    if(obj.isLight&&obj.shadow){
-     const source=obj.shadow
-     let shadow=this.shadowMap.get(source)
-     if(!shadow){shadow=source.clone();this.shadowMap.set(source,shadow);this.owned.add({dispose:()=>shadow.map?.dispose()})}
-     // WebGPU stores its own shadow targets; never expose them to WebGL.
-     shadow.camera.copy(source.camera);shadow.bias=source.bias;shadow.normalBias=source.normalBias;shadow.radius=source.radius
-     shadow.mapSize.copy(source.mapSize);shadow.autoUpdate=false;shadow.needsUpdate=!shadow.map||shadowDue
-     obj.shadow=shadow;restore.push(()=>{obj.shadow=source})
+    if(obj.isLight&&obj.parent){
+     let light=this.lights.get(obj)
+     if(!light){light=makeNativeLight(obj);this.lights.set(obj,light);this.owned.add(light)}
+     syncNativeLight(obj,light,shadowDue)
+     this.lastStats.lights++
+     const visible=obj.visible
+     obj.visible=false;restore.push(()=>{obj.visible=visible})
+     add.push([obj.parent,light])
+     return
     }
     if(!obj.material)return
     if(obj.name==='presentation-soft-particles'&&obj.material.isShaderMaterial){
