@@ -1,0 +1,30 @@
+from pathlib import Path as P
+def upgrade8(s):
+ def edit(a,b):
+  nonlocal s
+  assert s.count(a)==1,(a,s.count(a))
+  s=s.replace(a,b)
+ def block(a,b,file):
+  nonlocal s
+  i=s.index(a);j=s.index(b,i)
+  s=s[:i]+P(file).read_text()+'\n'+s[j:]
+ block('function mM(','var hM=','scene8.js')
+ block('function oN(','function sN(','room8.js')
+ edit('APEX FIRE / V7','APEX FIRE')
+ edit('Monsoon / V7','Breakwater')
+ s=s.replace('V7 Monsoon','V8 Breakwater')
+ edit('`Deploy `,Q.jsx(CI','`Play `,Q.jsx(CI')
+ edit('Q.jsx(gU,{settings:e,onChange:t})','Q.jsx("button",{type:"button",className:"studioOpen8",onClick:studio8,children:"Controls · Custom HUD"}),Q.jsx(gU,{settings:e,onChange:t})')
+ edit('return{opacity:sn(t,e==="fire"?.91:n.opacity)','if(!D&&pad8.custom&&layout8[e])return padStyle8(e);return{opacity:sn(t,e==="fire"?.91:n.opacity)')
+ edit('t.current?.setTouchLook(i.dx,i.dy)','t.current?.setTouchLook(i.dx*gain8(e8aim(t),En,true),i.dy*gain8(e8aim(t),En,true))')
+ edit('t.current?.setTouchLook(a.dx,a.dy)','t.current?.setTouchLook(a.dx*gain8(e8aim(t),En,false),a.dy*gain8(e8aim(t),En,false))')
+ edit('!r||Ce.current','!r')
+ edit('t.current?.setTouchFire(!0))},onPointerMove:Et','buzz8(),t.current?.setTouchFire(!0))},onPointerMove:Et')
+ edit('onPointerDown:e=>vt(`scope`,e),onPointerMove:yt,onPointerUp:e=>bt(e),onPointerCancel:e=>bt(e,!1),onLostPointerCapture:e=>bt(e,!1),onClick:()=>!D&&t.current?.toggleAim()',"""onPointerDown:e=>D?vt(`scope`,e):hold8(t.current,e,true),onPointerMove:yt,onPointerUp:e=>D?bt(e):hold8(t.current,e,false),onPointerCancel:e=>D?bt(e,!1):hold8(t.current,e,false),onLostPointerCapture:e=>D?bt(e,!1):hold8(t.current,e,false),onClick:()=>!D&&!pad8.hold&&t.current?.toggleAim()""")
+ edit('v7Icon("fire"),Q.jsx(`small`,{children:`FIRE`})]})})]})','v7Icon("fire"),Q.jsx(`small`,{children:`FIRE`})]})}),!D&&left8(t,e.isAiming)]})')
+ edit('this.touchFire||','this.touchFire||this.second8||')
+ edit('this.touchFire=!1,this.touchRun=!1','this.touchFire=!1,this.second8=false,this.touchRun=!1')
+ edit('v7Weather(this),this.setupMatch()','v7Weather(this),this.motion8=gyro8((x,y)=>this.setTouchLook(x,y)),this.setupMatch()')
+ edit('dispose(){this.brass?.close();','dispose(){this.motion8?.();this.brass?.close();')
+ edit('n,39,e.y)','n,n.limit??39,e.y)')
+ return '\n'.join(['function e8aim(t){return t.current?.player?.isAiming}',P('server/field.mjs').read_text().replace('export ','')]+[P(f).read_text() for f in ['pad8.js','land8.js']]+[s])

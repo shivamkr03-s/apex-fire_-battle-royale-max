@@ -1,0 +1,19 @@
+.basecamp .deploy .launch{background:linear-gradient(108deg,#ffb602,#ffdf46 69%,#ffbe0b);color:#111927;letter-spacing:.04em;text-shadow:none}
+.basecamp .map-select{border-left:3px solid #ffd029;background:linear-gradient(109deg,#06132afa,#15385ce6);box-shadow:inset 0 1px #a1e9ff66}
+.basecamp nav>button{background:linear-gradient(98deg,#070f20e8,#102c48bb 72%,transparent);border-left:2px solid #59dffe;color:white;text-shadow:0 1px 4px #000}
+.basecamp nav>button svg{color:#79deff}
+.basecamp nav>button:is(:hover,:focus-visible){border-color:#ffc820;background:linear-gradient(95deg,#ffca26,#ffd447d9 76%,transparent);color:#031328;text-shadow:none}
+.basecamp nav>button:is(:hover,:focus-visible) svg{color:#031328}
+.basecamp .menu-kicker,.basecamp .deploy-label{color:#e2fbff;text-shadow:0 1px 4px #000}
+.mode-shell .mode-confirm{background:#ffd12f;color:#121a28}
+.basecamp nav>button,.basecamp .map-select,.basecamp .player-card{border-radius:2px;letter-spacing:.085em}
+.basecamp nav>button{background:linear-gradient(105deg,#040b17f2,#0b2037ce 79%,#0b203700);border-left:2px solid #5bdbff}
+.basecamp .operator strong{color:#fff;text-shadow:1px 2px 5px #071722}
+.vault-panel,.armory-inspector,.barrier-panel{background:radial-gradient(ellipse at 90% 0%,#23394a99,transparent 62%),linear-gradient(130deg,#101e2af2,#040914fa);border-left:1px solid #88d9ff50}
+.armory-card,.vault-card{background:linear-gradient(145deg,#31506b4d,transparent 70%),#0a111d;border-radius:3px;box-shadow:inset 0 -2px var(--armory-card-skin,#accef055)}
+.armory-card:hover,.vault-card:hover,.armory-card:focus-visible,.vault-card:focus-visible{outline:1px solid #ffca55;outline-offset:-2px;background-color:#223e53}
+.armory-equip,.barrier-panel button[aria-pressed=true]{background:linear-gradient(105deg,#ffb323,#ffe16b);color:#0c1621}
+.barrier-stage-footer .wear-toggle{pointer-events:auto;display:block;background:#081728ee;color:#85eaff;border:1px solid #68d8ffa8;padding:6px 10px;font:700 11px system-ui;cursor:pointer;border-radius:3px;text-transform:uppercase}
+.wear-toggle:hover,.wear-toggle:focus-visible{outline:2px solid #ffce61}
+.barrier-panel .barrier-option[aria-pressed=true] .barrier-option-text :is(strong,span,small){color:#162231}
+@media(max-height:470px){.barrier-gallery .barrier-inspection{display:none}.barrier-gallery .barrier-stage-footer small{display:none}}
