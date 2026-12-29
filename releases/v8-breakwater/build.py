@@ -99,7 +99,9 @@ edit('Play as a guest below or sign in to keep your wins.','Create a game userna
 edit('children:[`Player handle`,Q.jsx(`input`,{name:`username`','children:[`Player username (not email)`,Q.jsx(`input`,{title:`3–20 letters, numbers or underscores. Example: Player123. Do not enter an email address.`,placeholder:`Example: Player123`,onInvalid:e=>e.target.setCustomValidity(`Use a username (3–20 letters, numbers or underscores), not an email address.`),name:`username`')
 edit('value:s,onChange:e=>c(e.target.value),required:!0,disabled:n','value:s,onChange:e=>{e.target.setCustomValidity(``);c(e.target.value)},required:!0,disabled:n')
 edit('children:[`Password`,Q.jsx(`input`,{type:`password`','children:[`Game password`,Q.jsx(`input`,{placeholder:`At least 10 characters`,type:`password`')
-edit('Handle 3–20 letters, numbers or _. Password 10–128 characters. No password recovery.','Username: 3–20 letters, numbers or _. Separate game password: 10–128 characters. Google sign-in requires setup; password recovery is not available yet.')
+edit('Handle 3–20 letters, numbers or _. Password 10–128 characters. No password recovery.','Username: 3–20 letters, numbers or _. Separate game password: 10–128 characters. Google sign-in is shown when enabled. Password recovery is not available yet.')
+edit('children:null}),Q.jsx(`small`,{children:`Username:','children:`Google sign-in is not enabled yet.`}),Q.jsx(`small`,{children:`Username:')
+edit('Password recovery is not available yet.`})]}),!!t','Password recovery is not available yet.`}),Q.jsx(`a`,{href:`/privacy.html`,target:`_blank`,rel:`noopener noreferrer`,children:`Account privacy`})]}),!!t')
 # Keep the validated V8 logic and use only original cosmetic/lighting additions.
 s=P('forgedVisuals.js').read_text()+'\n'+s
 edit('a.position.copy(i8),e.add(i,a,a.target),{hemi:i,sun:a}','a.position.copy(i8),e.add(i,a,a.target),breakwaterRim(e,t),{hemi:i,sun:a}')
@@ -128,9 +130,9 @@ edit('ck(s), f.dispose(), l.dispose(), ek(a)','env7.matchGpu?.close(),ck(s), f.d
 # its hosted copy opens the normal in-game online flow. Offline modes stay local.
 edit('Q.jsxs(`button`,{onClick:()=>s(`online`),children:[Q.jsx(tR,{size:17}),window.__apexOffline?`Online setup`:`Play online`','Q.jsxs(`button`,{onClick:()=>window.__apexOffline?location.assign("https://apex-fire-online-production.up.railway.app/"):s(`online`),children:[Q.jsx(tR,{size:17}),`Play online`')
 edit('Q.jsx(`small`,{children:`For private rooms and real opponents, start the server from the full project.`})','Q.jsx(`a`,{href:"https://apex-fire-online-production.up.railway.app/",children:`PLAY ONLINE • PRIVATE ROOMS`})')
-s=s.replace('V8 Breakwater','V8.5 ClearView')
+s=s.replace('V8 Breakwater','V8.6 Horizon')
 
-h=P('live.html').read_text().replace('V4 Visual Preview','V8.5 ClearView').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.5 • ClearView')
+h=P('live.html').read_text().replace('V4 Visual Preview','V8.6 Horizon').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.6 • Horizon')
 if re.fullmatch(r'[0-9a-f]{40}',os.getenv('RAILWAY_GIT_COMMIT_SHA','')):
  h=h.replace('da4f1faa8ecb01afcbc249d172a481f852945985',os.environ['RAILWAY_GIT_COMMIT_SHA'])
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)

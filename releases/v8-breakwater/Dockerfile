@@ -7,6 +7,7 @@ RUN python build.py && python server/prepare-host.py
 FROM node:24-bookworm-slim
 WORKDIR /app
 COPY --from=build --chown=node:node /src/server ./server
+RUN cd server && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 ENV NODE_ENV=production
 # Railway mounts its storage as root-owned. Bootstrap only the exact dedicated
 # app data directory, then drop privileges before running the network service.

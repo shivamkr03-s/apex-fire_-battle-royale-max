@@ -15,8 +15,9 @@ export function publicFiles(root){
   try{entries=readdirSync(dir,{withFileTypes:true})}catch(err){if(err.code==='ENOENT')continue;throw err}
   for(const ent of entries)if(ent.isFile()&&/^[a-zA-Z0-9_.-]+$/.test(ent.name))add(prefix+ent.name,new URL(ent.name,dir))
  }
- const lab=new URL('graphics-lab.html',root)
- try{add('/graphics-lab.html',lab)}catch(err){if(err.code!=='ENOENT')throw err}
+ for(const page of ['graphics-lab.html','privacy.html']){
+  try{add('/'+page,new URL(page,root))}catch(err){if(err.code!=='ENOENT')throw err}
+ }
  return files
 }
 export function servePublic(req,res,files,path){

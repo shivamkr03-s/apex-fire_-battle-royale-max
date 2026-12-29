@@ -82,27 +82,66 @@ function fieldLeg85(target,l1,l2){
  return {first,second,clamped:Math.abs(d-len)>1e-6}
 }
 
-// The static level plane is the existing rig's root contact plane. Ground
-// collision, navigation and weapon mounts are not read or changed here.
+// Terrain-aware visual planting. Sample only the already-grounded avatar's
+// existing height field, not geometry, collision or navigation. This deliberately
+// falls back to the V8.5 level plane on rooftops, ledges and unstable slopes.
+// The root/world position and gameplay state are never written here.
+function fieldTerrain86(root,terrain){
+ const p=root?.position,yaw=root?.rotation?.y
+ if(!p||![p.x,p.y,p.z,yaw].every(Number.isFinite)||typeof terrain?.groundHeightAt!=='function')return null
+ const c=Math.cos(yaw),s=Math.sin(yaw),smooth=(a,b,v)=>{
+  const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)
+ }
+ // Caller already knows that the avatar is grounded; a high difference means
+ // it is on something other than the terrain, such as an elevated floor.
+ function sample(x,z){
+  try{return terrain.groundHeightAt(p.x+x*c+z*s,p.z-x*s+z*c)}catch{return NaN}
+ }
+ const centre=sample(0,0)
+ if(!Number.isFinite(centre)||Math.abs(centre-p.y)>=.20)return null
+ const support=1-smooth(.06,.20,Math.abs(centre-p.y))
+ return {sample:(x,z)=>{
+  // Three samples per foot plus one root sample: bounded even with many bots.
+  const v=sample(x,z),size=.16,alongX=sample(x+size,z),alongZ=sample(x,z+size)
+  if(![v,alongX,alongZ].every(Number.isFinite))return null
+  const sx=(alongX-v)/size,sz=(alongZ-v)/size,gradient=Math.hypot(sx,sz),delta=v-p.y
+  // Smooth attenuation limits the visual difference at a cliff or abrupt edge.
+  const w=support*(1-smooth(.38,.64,gradient))*(1-smooth(.18,.32,Math.abs(delta)))
+  if(w<.001)return null
+  return {height:Math.max(-.24,Math.min(.24,delta*w)),sx:sx*w,sz:sz*w}
+ }}
+}
 let fieldScratch85
-function fieldPlant85(rig,gait,crouch,phase,speed,forward,strafe){
+function fieldPlant85(rig,gait,crouch,phase,speed,forward,strafe,terrain){
  const w=gait.weight
  if(w<.015)return
  const feet=[[-1,rig.rightLeg,rig.rightShin,rig.rightAnkle],[1,rig.leftLeg,rig.leftShin,rig.leftAnkle]]
  if(feet.some(([,l,k,a])=>!l||!k||!a||k.position.length()<.1||a.position.length()<.1))return
+ const tmp=fieldScratch85??=( {ankle:new U(),v1:new U(),v2:new U(),rest:new U(),rest2:new U(),q1:new ns(),q2:new ns(),qa:new ns(),qr:new ns(),qp:new ns(),inv:new ns(),x:new U(1,0,0),y:new U(0,1,0),up:new U(),normal:new U(),ground:new ns()} )
+ const surface=fieldTerrain86(rig.root,terrain)
  const target=feet.map(([side,l,k,a])=>{
   const foot=fieldFoot85(phase,side,speed,crouch,forward,strafe)
-  const x=l.position.x+Math.sign(l.position.x||side)*.025+foot.x,z=l.position.z+foot.z
-  const y=.119*Math.cos(foot.toe)+foot.clearance
+  let x=l.position.x+Math.sign(l.position.x||side)*.025+foot.x,z=l.position.z+foot.z
+  let y=.119*Math.cos(foot.toe)+foot.clearance
+  const ground=surface?.sample(x,z)
+  // Offset the ankle by the rotated sole vector so the visual contact point,
+  // rather than just the ankle, meets the sampled terrain. Flat fields keep
+  // the prior level-plane animation. No root position or physics changes.
+  if(ground&&(Math.abs(ground.height)+Math.abs(ground.sx)+Math.abs(ground.sz)>.0001)){
+   tmp.normal.set(-ground.sx,1,-ground.sz).normalize()
+   tmp.ground.setFromUnitVectors(tmp.y,tmp.normal)
+   tmp.qa.setFromAxisAngle(tmp.x,foot.toe).premultiply(tmp.ground)
+   tmp.up.set(0,.119,0).applyQuaternion(tmp.qa)
+   x+=tmp.up.x;z+=tmp.up.z;y=ground.height+tmp.up.y+foot.clearance
+  }
   const reach=k.position.length()+a.position.length()-.025
   const horiz=Math.hypot(x-l.position.x-rig.hips.position.x,z-l.position.z)
   const height=y+Math.sqrt(Math.max(.13,reach*reach-horiz*horiz))-l.position.y
-  return {x,y,z,height,foot}
+  return {x,y,z,height,foot,ground}
  })
  const base=.895-.215*crouch
  const height=Math.min(base,target[0].height,target[1].height)
  rig.hips.position.y += (height-rig.hips.position.y)*w
- const tmp=fieldScratch85??=( {ankle:new U(),v1:new U(),v2:new U(),rest:new U(),rest2:new U(),q1:new ns(),q2:new ns(),qa:new ns(),qr:new ns(),qp:new ns(),inv:new ns(),x:new U(1,0,0),y:new U(0,1,0)} )
  const inv=tmp.inv.copy(rig.hips.quaternion).invert()
  for(let j=0;j<feet.length;j++){
   const [side,leg,shin,ankle]=feet[j],p=target[j]
@@ -118,6 +157,10 @@ function fieldPlant85(rig,gait,crouch,phase,speed,forward,strafe){
   shin.quaternion.slerp(tmp.q2,w)
   // Set boot orientation relative to the actual blended parent pose.
   tmp.qa.setFromAxisAngle(tmp.x,p.foot.toe).multiply(tmp.qr.setFromAxisAngle(tmp.y,side*.10))
+  if(p.ground){
+   tmp.normal.set(-p.ground.sx,1,-p.ground.sz).normalize()
+   tmp.qa.premultiply(tmp.ground.setFromUnitVectors(tmp.y,tmp.normal))
+  }
   tmp.qp.copy(rig.hips.quaternion).multiply(leg.quaternion).multiply(shin.quaternion).invert()
   ankle.quaternion.slerp(tmp.qp.multiply(tmp.qa),w)
  }

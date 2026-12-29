@@ -11,6 +11,7 @@ public.mkdir(parents=True,exist_ok=True)
 lab=Path('graphics-lab.html')
 assert lab.is_file()
 shutil.copyfile(lab,public/lab.name)
+shutil.copyfile('privacy.html',public/'privacy.html')
 refs=set(re.findall(r'/web-assets/([\w.-]+)',page+lab.read_text()))
 # The lab's JS bundle itself refers to the operator and HDR assets; collect
 # every explicit asset literal from that separately compiled entry point.

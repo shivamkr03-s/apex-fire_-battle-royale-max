@@ -9,6 +9,7 @@ import {WebSocketServer} from './vendor/ws/wrapper.mjs'
 import {Match,tick} from './arena.mjs'
 import {hostSettings} from './host-config.mjs'
 import {publicFiles,servePublic} from './public-files.mjs'
+import {googleConfig,googleProvider,createGoogleFlow,googleAccount} from './google-auth.mjs'
 
 const {port,base,bind,data,railway}=hostSettings()
 const secure=base.protocol==='https:', key=secure?'__Host-af7':'af7'
@@ -20,6 +21,7 @@ db.exec(`
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,handle TEXT UNIQUE COLLATE NOCASE,salt BLOB,verifier BLOB,wins INTEGER DEFAULT 0,matches INTEGER DEFAULT 0,kills INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS logins(digest TEXT PRIMARY KEY,id TEXT,expires INTEGER);
+CREATE TABLE IF NOT EXISTS google_identities(subject TEXT PRIMARY KEY,account_id TEXT UNIQUE NOT NULL REFERENCES accounts(id));
 `)
 const sql=s=>db.prepare(s)
 const id=()=>randomBytes(16).toString('base64url')
@@ -27,6 +29,8 @@ const digest=s=>createHash('sha256').update(s).digest('hex')
 const derive=promisify(scrypt),kdf=(pass,salt)=>derive(pass,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024})
 const sessions=new Map,rooms=new Map,guests=new Map,limits=new Map
 const TTL=7*86400000,REJOIN_GRACE_MS=15000
+const googleCfg=googleConfig(process.env,base)
+const google=googleCfg?createGoogleFlow(googleCfg,await googleProvider(googleCfg)):null
 const grant=req=>digest((req.headers.cookie||'').split(/; */).find(k=>k.startsWith(key+'='))?.slice(key.length+1)||'')
 const current=req=>sql('SELECT a.id,a.handle,l.expires FROM accounts a JOIN logins l ON a.id=l.id WHERE l.digest=? AND l.expires>?').get(grant(req),Date.now())
 function revoke(req){
@@ -41,12 +45,37 @@ function allow(k,count){
 }
 const valid=(req)=>req.headers.host===base.host&&req.headers.origin===base.origin
 let busy=0
+function sessionCookie(res,value,age){res.appendHeader('Set-Cookie',key+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+age+(secure?'; Secure':''))}
+function signIn(req,res,a){
+ revoke(req)
+ const secret=randomBytes(32).toString('base64url')
+ sql('INSERT INTO logins VALUES(?,?,?)').run(digest(secret),a.id,Date.now()+TTL)
+ sessionCookie(res,secret,TTL/1000)
+}
 async function auth(req,res,method,reply){
- const cookie=(value,age)=>res.setHeader('Set-Cookie',key+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+age+(secure?'; Secure':''))
- const success=a=>reply(200,{available:true,googleAvailable:false,account:a?{id:a.id,handle:a.handle}:null})
+ const success=a=>reply(200,{available:true,googleAvailable:!!google,account:a?{id:a.id,handle:a.handle}:null})
+ if(method==='google/callback'&&req.method==='GET'){
+  if(!google)return reply(503,{error:'Google sign-in is not configured.'})
+  res.appendHeader('Set-Cookie',google.clearCookie())
+  let ok=false
+  if(allow('google-callback/'+req.socket.remoteAddress,45)){
+   try{
+    const subject=await google.finish(new URL(req.url,base).searchParams,req.headers.cookie)
+    const account=googleAccount(db,subject,id)
+    signIn(req,res,account);ok=true
+   }catch{}
+  }
+  res.writeHead(303,{Location:ok?'/#account-google':'/#account-google-failed'});return res.end()
+ }
  if(method==='session'&&req.method==='GET')return success(current(req))
  if(req.method!=='POST'||!valid(req)||req.headers['content-type']?.split(';')[0]!=='application/json')return reply(403,{error:'Request refused.'})
- if(method==='logout'){revoke(req);cookie('',0);return success(null)}
+ if(method==='logout'){revoke(req);sessionCookie(res,'',0);return success(null)}
+ if(method==='google/start'){
+  if(!google)return reply(503,{error:'Google sign-in is not configured.'})
+  if(current(req))return reply(409,{error:'Sign out before changing accounts.'})
+  if(!allow('google-start/'+req.socket.remoteAddress,30))return reply(429,{error:'Please wait and retry.'})
+  try{const flow=google.start();res.appendHeader('Set-Cookie',flow.cookie);return reply(200,{url:flow.url})}catch{return reply(429,{error:'Please wait and retry.'})}
+ }
  if(!['register','login'].includes(method))return reply(404,{error:'Unknown action.'})
  const ip=req.socket.remoteAddress
  if(!allow('auth/'+ip,36)||busy>=4)return reply(429,{error:'Please wait and retry.'})
@@ -68,11 +97,8 @@ async function auth(req,res,method,reply){
    if(!sql('INSERT OR IGNORE INTO accounts(id,handle,salt,verifier) VALUES(?,?,?,?)').run(uid,handle,salt,verifier).changes)
     return reply(409,{error:'Choose another player handle.'})
    a={id:uid,handle}
-  }else if(!a||!timingSafeEqual(a.verifier,verifier))return reply(401,{error:'Check your handle and password.'})
-  revoke(req)
-  const secret=randomBytes(32).toString('base64url')
-  sql('INSERT INTO logins VALUES(?,?,?)').run(digest(secret),a.id,Date.now()+TTL)
-  cookie(secret,TTL/1000)
+  }else if(!a||!a.verifier||a.verifier.length!==verifier.length||!timingSafeEqual(a.verifier,verifier))return reply(401,{error:'Check your handle and password.'})
+  signIn(req,res,a)
   success(a)
  }finally{busy--}
 }
