@@ -98,3 +98,10 @@ Field Operator Mk I uses Microsoft Rocketbox Military Male 04 (https://github.co
 
 ## V8.1 Forged Breakwater
 Original Blender 4.3 Python-authored cosmetic graphite/ceramic vest: tools/forge_breakwater_vest.py exports web-assets/forged-vest.glb. Four material batches, 3,584 triangles. Original independently authored geometry, no new third-party models or texture sources. The existing MIT Rocketbox skeletal rigs, original and CC0 assets and their full notices remain unchanged.
+
+## V8.2 Stormfront
+- Original Blender-authored aggregate concrete covers and woven field backpack; independently generated PBR color, normal and response maps. Existing collider envelopes and actor rig attachment points preserved. Authoring script: tools/forge_breakwater_environment.py. Original deterministic asphalt wear decals, no downloaded artwork.
+- Original A8 decorative packing crates and utility canisters, driven by unmodified @dimforge/rapier3d-compat 0.21.0 (Apache-2.0); exact package license shipped as rapier-license.txt. Visual-only simulation has no authority over damage or game collision.
+- Graphics lab uses Three.js 0.188.0 (MIT, license included as graphics-lab-three-MIT.txt) and the existing licensed rig and CC0 Kloppenheim sky referenced above. No new third-party model or music.
+- Original non-musical map-aware foley generated from existing noise buffer, respecting existing audio controls; existing sound/music and notices unchanged.
+

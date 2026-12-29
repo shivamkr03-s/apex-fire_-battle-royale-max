@@ -27,7 +27,7 @@ const id=()=>randomBytes(16).toString('base64url')
 const digest=s=>createHash('sha256').update(s).digest('hex')
 const derive=promisify(scrypt),kdf=(pass,salt)=>derive(pass,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024})
 const sessions=new Map,rooms=new Map,guests=new Map,limits=new Map
-const TTL=7*86400000
+const TTL=7*86400000,REJOIN_GRACE_MS=15000
 const grant=req=>digest((req.headers.cookie||'').split(/; */).find(k=>k.startsWith(key+'='))?.slice(key.length+1)||'')
 const current=req=>sql('SELECT a.id,a.handle,l.expires FROM accounts a JOIN logins l ON a.id=l.id WHERE l.digest=? AND l.expires>?').get(grant(req),Date.now())
 function revoke(req){
@@ -100,13 +100,35 @@ const server=createServer(async(req,res)=>{
 const ws=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false})
 const leaders=()=>sql('SELECT handle name,wins,matches,kills FROM accounts WHERE matches>0 ORDER BY wins DESC,kills DESC LIMIT 10').all()
 const send=(peer,msg)=>{if(peer?.readyState===1&&peer.bufferedAmount<65536)peer.send(JSON.stringify(msg))}
-let queue
+const connected=user=>user?.ws?.readyState===1
+function availableQuick(room){
+ const p=room.s.players[0],user=sessions.get(p?.id)
+ return room.quick&&room.s.phase==='waiting'&&room.s.players.length===1&&p.connected&&user?.room===room&&connected(user)
+}
+function waitingQuick(){
+ // Map iteration order preserves the oldest eligible waiting room.
+ return [...rooms.values()].find(availableQuick)
+}
+function recoverQuick(room){
+ if(!room||!availableQuick(room))return room
+ const matches=[...rooms.values()].filter(availableQuick)
+ if(matches.length<2)return room
+ // Only single-player, connected, waiting rooms participate. Preserve the
+ // older room code and transfer the other waiting player, without touching
+ // private rooms, active matches, account credentials or progression.
+ const other=matches.find(r=>r!==room)
+ const [target,source]=matches.indexOf(room)<matches.indexOf(other)?[room,other]:[other,room]
+ const mover=sessions.get(source.s.players[0].id)
+ if(!target.join(mover))return room
+ leave(mover);mover.room=target
+ target.start(target.s.host)
+ return target
+}
 function leave(u){
  const room=u.room
  if(!room)return
  u.room=null;room.leave(u.id)
  if(!room.s.players.some(p=>sessions.get(p.id)?.room===room)){
-  if(queue===room)queue=null
   rooms.delete(room.s.code)
  }
 }
@@ -135,7 +157,10 @@ server.on('upgrade',(req,socket,head)=>{
   peer.on('error',()=>peer.terminate())
   peer.on('close',()=>{
    clearTimeout(hello)
-   if(u?.ws===peer){u.ws=null;u.gone=Date.now();u.room?.controls.delete(u.id);markConnected(u,false)}
+   if(u?.ws===peer){
+    u.ws=null;u.gone=Date.now()
+    u.room?.controls.delete(u.id);u.room?.held.delete(u.id);markConnected(u,false)
+   }
   })
   peer.on('message',(data,binary)=>{
    const now=Date.now()
@@ -152,19 +177,26 @@ server.on('upgrade',(req,socket,head)=>{
      if(!login){send(peer,{type:'authError'});peer.close();return}
      uid=login.id;name=login.handle
     }else{
-     token=typeof m.token==='string'&&guests.has(digest(m.token))?m.token:randomBytes(32).toString('hex')
+     token=typeof m.token==='string'&&guests.get(digest(m.token))?.until>now?m.token:randomBytes(32).toString('hex')
      const hash=digest(token)
      uid=guests.get(hash)?.id||id()
      guests.set(hash,{id:uid,until:now+86400000})
      name='Guest '+uid.slice(0,5)
     }
-    const previous=sessions.get(uid)
-    if(previous?.ws?.readyState===1){send(peer,{type:'authError'});peer.close(1008);return}
+    let previous=sessions.get(uid)
+    if(connected(previous)){send(peer,{type:'authError'});peer.close(1008);return}
+    if(previous&&!previous.ws&&now-previous.gone>REJOIN_GRACE_MS){leave(previous);sessions.delete(uid);previous=null}
+    // A closing socket can still have queued input before its close event.
+    // Clear old transient controls before the replacement takes ownership.
+    if(previous?.ws){previous.room?.controls.delete(uid);previous.room?.held.delete(uid)}
     u=previous||{id:uid,name,rtt:0}
     Object.assign(u,{ws:peer,last:now,grant:login?grant(req):null,expires:login?.expires||Infinity})
     sessions.set(uid,u);markConnected(u,true)
     send(peer,{type:'welcome',authenticated:!!login,token,id:uid,leaders:leaders(),rejoined:!!u.room})
-    if(u.room)send(peer,u.room.s)
+    if(u.room){
+     const room=recoverQuick(u.room)
+     publish(room)
+    }
     return
    }
    if(!u||u.ws!==peer)return
@@ -176,18 +208,16 @@ server.on('upgrade',(req,socket,head)=>{
    if(m.type==='leave'){leave(u);send(peer,{type:'left',leaders:leaders()});return}
    if(!u.room&&['quick','create','join'].includes(m.type)){
     if(!allow('room/'+uid,24))return fail('Please wait before joining again.')
-    if(queue&&!sessions.get(queue.s.host)?.ws)queue=null
-    let room=m.type==='quick'?queue:m.type==='join'?rooms.get(String(m.code).toUpperCase()):null
+    let room=m.type==='quick'?waitingQuick():m.type==='join'?rooms.get(String(m.code).toUpperCase()):null
     if(m.type==='join'&&(!room||room.quick))return fail('Check the private room code.')
     if(!room){
      if(rooms.size>=64)return fail('Server is busy.')
      let code;do{code=randomBytes(3).toString('hex').toUpperCase()}while(rooms.has(code))
      room=new Match(code,uid,m.type==='quick',m.mode);rooms.set(code,room)
-     if(room.quick)queue=room
     }
     if(!room.join(u))return fail('Room is full or playing.')
     u.room=room
-    if(room.quick&&room.s.players.length===2){room.start(room.s.host);queue=null}
+    if(room.quick&&room.s.players.length===2)room.start(room.s.host)
     publish(room);return
    }
    if(u.room&&m.type==='ready'){u.room.ready(uid,m.value);publish(u.room);return}
@@ -201,7 +231,7 @@ server.on('upgrade',(req,socket,head)=>{
    }
    if(m.type==='blur'&&u.room){u.room.controls.delete(uid);u.room.held.delete(uid);return}
    if(m.type==='start'&&u.room&&!u.room.quick){
-    if(!u.room.s.players.every(p=>sessions.get(p.id)?.ws)||!u.room.start(uid))return fail('Check team size and ready status.')
+    if(!u.room.s.players.every(p=>connected(sessions.get(p.id)))||!u.room.start(uid))return fail('Check team size and ready status.')
     publish(u.room)
    }
    if(m.type==='input'&&u.room)u.room.submit(uid,m.input,u.rtt)
@@ -212,7 +242,7 @@ let frame=0;const measured=[]
 setInterval(()=>{
  const began=performance.now();frame++;const now=Date.now()
  for(const [id,u] of sessions){
-  if(!u.ws&&now-u.gone>15000){leave(u);sessions.delete(id)}
+  if(!u.ws&&now-u.gone>REJOIN_GRACE_MS){leave(u);sessions.delete(id)}
   if(!u.ws)continue
   if(u.expires<now||now-u.last>11500){u.ws.terminate();continue}
   if(frame%50===0){u.ping=now;send(u.ws,{type:'echo',time:now})}

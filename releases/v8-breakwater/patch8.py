@@ -23,8 +23,15 @@ def upgrade8(s):
  edit('onPointerDown:e=>vt(`scope`,e),onPointerMove:yt,onPointerUp:e=>bt(e),onPointerCancel:e=>bt(e,!1),onLostPointerCapture:e=>bt(e,!1),onClick:()=>!D&&t.current?.toggleAim()',"""onPointerDown:e=>D?vt(`scope`,e):hold8(t.current,e,true),onPointerMove:yt,onPointerUp:e=>D?bt(e):hold8(t.current,e,false),onPointerCancel:e=>D?bt(e,!1):hold8(t.current,e,false),onLostPointerCapture:e=>D?bt(e,!1):hold8(t.current,e,false),onClick:()=>!D&&!pad8.hold&&t.current?.toggleAim()""")
  edit('v7Icon("fire"),Q.jsx(`small`,{children:`FIRE`})]})})]})','v7Icon("fire"),Q.jsx(`small`,{children:`FIRE`})]})}),!D&&left8(t,e.isAiming)]})')
  edit('this.touchFire||','this.touchFire||this.second8||')
- edit('this.touchFire=!1,this.touchRun=!1','this.touchFire=!1,this.second8=false,this.touchRun=!1')
+ edit('this.touchFire=!1,this.touchRun=!1','this.touchFire=!1,this.second8=false,this.left8Pointer=null,this.aim8=null,this.touchRun=!1')
  edit('v7Weather(this),this.setupMatch()','v7Weather(this),this.motion8=gyro8((x,y)=>this.setTouchLook(x,y)),this.setupMatch()')
  edit('dispose(){this.brass?.close();','dispose(){this.motion8?.();this.brass?.close();')
  edit('n,39,e.y)','n,n.limit??39,e.y)')
- return '\n'.join(['function e8aim(t){return t.current?.player?.isAiming}',P('server/field.mjs').read_text().replace('export ','')]+[P(f).read_text() for f in ['pad8.js','land8.js']]+[s])
+ # Presentation-only skeletal gait (pk is called from the existing oj/aj rig).
+ i=s.index('function pk(e,t,n,r=1,i=0){')
+ j=s.index('function mk(e,t,n,r,i){',i)
+ s=s[:i]+'function pk(e,t,n,r=1,i=0){return fieldGait82(e,t,n,r,i)}'+s[j:]
+ # The same mirror option now swaps the local look zone, not only button centres.
+ edit('"data-hud-grid":D&&M?', '"data-hud8-mirror":!D&&pad8.custom&&pad8.hand?"true":void 0,"data-hud-grid":D&&M?')
+
+ return '\n'.join(['function e8aim(t){return t.current?.player?.isAiming}',P('server/field.mjs').read_text().replace('export ','')]+[P(f).read_text() for f in ['pad8.js','land8.js','gait82.js']]+[s])

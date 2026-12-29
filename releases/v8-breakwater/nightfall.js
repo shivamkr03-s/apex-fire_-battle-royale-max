@@ -74,6 +74,7 @@ function fieldFinish(model){
  })
 }
 function fieldDressing(game){
+ breakwaterCovers(game);breakwaterPatina(game)
  if(['suryagarh','ember_coast'].includes(game.config.mapId))coastPass(game.world)
  campusShade(game)
  if(game.config.mapId==='mill_yard')monsoon(game)
@@ -135,7 +136,7 @@ function duskStage(stage){
  panel.material.emissiveIntensity=1.4
 }
 function sentinelGear(rig,variant){
- expeditionKit(rig,variant)
+ expeditionKit(rig,variant);breakwaterPack(rig,variant)
  if(variant!=='field'){breakwaterVest(rig,variant);return}
  if(rig.head.getObjectByName('Sentinel visor'))return
  const steel=0x293945,black=0x101820,silver=0x718594,amber=0xef7529

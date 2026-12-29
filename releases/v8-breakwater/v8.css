@@ -70,3 +70,85 @@
 @media(max-height:480px){.room8 button{min-height:34px;padding:5px 8px}.room8 small{font-size:10px}.mates8{max-width:12vw}.mates8 meter{height:6px}}
 @media(max-width:650px){.lobby8{grid-template-columns:1fr}.arena8 .ping8{display:none}.buy8{flex-wrap:wrap;width:86vw}.score8{gap:7px}.score8 b{font-size:13px}.room8 .online-account-panel form{grid-template-columns:1fr}}
 
+
+/* V8.2 touch presentation: compact readable glass, original tactical typography,
+   no extra in-match copy and no changes to the saved HUD geometry. */
+.combat-hud.touch-hud .hud-action,
+.arena8 .online-touch-actions button {
+ color:#eef8ff;
+ background:radial-gradient(circle at 42% 25%,#56778746 0 16%,#11263893 47%,#06121bc5 86%);
+ border:1px solid #bcdce4af;
+ box-shadow:inset 0 0 0 3px #bcebf211,inset 0 -4px 10px #04131a77,0 3px 9px #02090c88;
+}
+.combat-hud.touch-hud .hud-action.hud-fire,
+.arena8 .online-touch-actions button.fire8 {
+ border:2px solid #e9cc91;
+ background:radial-gradient(ellipse at 38% 28%,#bb94552f,#091a28ac 65%,#07131cdf);
+ box-shadow:inset 0 0 0 4px #f6dc9540,inset 0 0 0 7px #08131e70,0 4px 12px #0008;
+}
+.combat-hud.touch-hud .hud-action[aria-pressed=true],
+.arena8 .online-touch-actions button[aria-pressed=true] {
+ border:2px solid #b5f9ed;background:#26666caa;
+ box-shadow:inset 0 0 0 3px #caf1e12b,0 0 9px #92edd44d;
+}
+.combat-hud.touch-hud .hud-action:active,
+.arena8 .online-touch-actions button:active {
+ border-color:#fff0ca;box-shadow:inset 0 0 0 4px #f7cd7070,0 0 0 3px #e8ae3c78;
+}
+.combat-hud.touch-hud .hud-stick-visual,.arena8 .v7-stick {
+ border:1px solid #b3dfedb0;
+ background:repeating-conic-gradient(from 0deg,#a7e5ef3b 0deg 1.5deg,transparent 1.5deg 90deg),radial-gradient(circle,#07192744 0 46%,#83bbce49 47%,#0f2a4080 48% 74%,#071d2db3 75%);
+ box-shadow:inset 0 0 0 5px #0522336b,inset 0 0 15px #81b8cc22,0 3px 11px #020d1880;
+}
+.combat-hud.touch-hud .hud-stick-visual>div {
+ border:1px solid #e0edf4e6;width:40%;height:40%;
+ background:radial-gradient(circle at 37% 26%,#d2e5ecd8,#6d99b5bf 52%,#18354abf 100%);
+ box-shadow:inset 0 0 0 3px #d4e6f333,0 3px 10px #020917a6;
+}
+.combat-hud[data-hud8-mirror=true] .hud-look-zone {left:0;right:auto}
+.combat-hud.touch-hud:not(.hud-editing) .hud-slots button,
+.combat-hud.touch-hud:not(.hud-editing) .hud-utility button {
+ border-radius:6px;background:linear-gradient(145deg,#112736d9,#061421c9);
+ box-shadow:0 3px 8px #0004;border-color:#aecbd448;
+}
+.combat-hud.touch-hud:not(.hud-editing) .hud-slots button[aria-label$="(equipped)"]{
+ border-color:#e9c675;background:linear-gradient(145deg,#22303bdc,#0a1c28c9);
+}
+.combat-hud.touch-hud:not(.hud-editing) .hud-health {
+ background:linear-gradient(95deg,#10283bdc,#071520bf);
+ border:1px solid #99c3d454;border-radius:6px 12px;
+ box-shadow:0 3px 9px #0005;
+}
+.combat-hud.touch-hud:not(.hud-editing) .radar:not(.expanded-map){border:1px solid #a7ccd9b0;border-radius:7px;box-shadow:0 3px 10px #0007}
+#hud8{background:linear-gradient(140deg,#0a1a28df,#132b37dc 48%,#061321e8)}
+#hud8 #pads8{background:linear-gradient(#9ec4cf17 1px,transparent 1px),linear-gradient(90deg,#9ec4cf17 1px,transparent 1px);background-size:24px 24px;background-position:center}
+.hud8-legend{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));display:grid;pointer-events:none;gap:2px;color:#c3d5df}
+.hud8-legend span{letter-spacing:.19em;font:700 10px system-ui;color:#c6e6ec}
+.hud8-legend b{font:500 10px system-ui;opacity:.75}
+#hud8 .panel8{width:min(408px,93vw);background:linear-gradient(145deg,#172f40f7,#0a1a29f7);border:1px solid #91c0d67a;border-radius:10px;box-shadow:0 8px 30px #0008;padding:10px;z-index:2}
+#hud8 .panel8[data-edge="1"]{left:max(8px,env(safe-area-inset-left));transform:none}
+#hud8 .panel8[data-edge="2"]{left:auto;right:max(8px,env(safe-area-inset-right));transform:none}
+#hud8.folded8 .panel8{width:auto;max-width:95vw;padding:7px}
+#hud8.folded8 #edit8,#hud8.folded8 output,#hud8.folded8 [data-op=tab]{display:none}
+#hud8.folded8 header{margin:0;padding:0;border:0}
+#hud8 [data-pad]{
+ display:grid;place-items:center;
+ border:1px solid #b8d8e4a0;background:radial-gradient(circle,#345467aa,#071b2bcd);
+ font:650 10px system-ui;box-shadow:inset 0 0 0 3px #fff1,0 4px 13px #0004;
+}
+#hud8 [data-pad][hidden]{display:none}
+#hud8 [data-pad=fire]{border-color:#eacb92}
+#hud8 [data-pad].focus8{border:2px solid #ffe0a0;box-shadow:0 0 0 4px #ffe3a23d}
+#hud8[data-conflict=true] [data-pad].focus8{border-color:#ffb3a0;box-shadow:0 0 0 3px #ff67563f}
+#hud8 #edit8 button,#hud8 #edit8 select{background:#1b394a;border:1px solid #6b9bad75}
+#hud8 #edit8 button:hover{background:#294e60}
+#hud8 #edit8 label{font-variant-numeric:tabular-nums}
+#hud8 #edit8 [data-op=fit]{color:#b0f2df}
+#hud8 #edit8 [data-op=move]{white-space:nowrap}
+#hud8 output{display:block;min-height:1em}
+@media (max-height:480px) and (orientation:landscape){
+ #hud8 .panel8{width:min(350px,calc(100vw - 16px));top:5px;max-height:calc(100dvh - 10px);padding:8px}
+ #hud8 #edit8 button,#hud8 #edit8 select{min-height:29px}
+ #hud8 header,#hud8 #edit8 div,#hud8 #edit8 label{margin-bottom:4px}
+ .combat-hud.touch-hud .hud-utility button{min-height:32px}
+}
