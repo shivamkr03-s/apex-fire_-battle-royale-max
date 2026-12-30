@@ -49,3 +49,6 @@ node rift-rules-test.mjs
 ```
 
 The original V8 folder name and internal build filenames are retained for compatibility with existing hosting. The V9 field update builds on the V8 Infinity checkpoint.
+
+### V9 WebGPU skeleton compatibility hotfix
+The RTX 3050 Windows device test exposed a WebGPU validation error: the 50-joint horse's WebGL bone texture pads the matrix array to 4096 bytes, but Three r187's uniform buffer is only 3200 bytes. GPU presentation temporarily exposes exactly 50 matrices through a shared typed-array view during each draw, then restores the full legacy texture backing array, including on errors. The real horse GLB and actual Three binding upload helper reproduce the old failure and pass the corrected 50-draw regression. This fixes the identified interop issue without changing model poses, gameplay state or saved preferences.

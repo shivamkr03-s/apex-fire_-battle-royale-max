@@ -128,6 +128,15 @@ function syncNativeLight(source,light,shadowDue){
   shadow.mapSize.copy(old.mapSize);shadow.autoUpdate=false;shadow.needsUpdate=!shadow.map||shadowDue
  }
 }
+// WebGL's Skeleton.computeBoneTexture pads the boneMatrices array to a square
+// texture. WebGPU r187's referenceBuffer allocates only bones.length * 64
+// bytes, but queue.writeBuffer receives the entire padded array. Use a view of
+// the real matrices for the GPU draw, retaining the backing bone texture and
+// restoring the original padded array before any legacy draw.
+export function exactBoneUniformView(skeleton){
+ const matrices=skeleton?.boneMatrices,count=skeleton?.bones?.length*16
+ return Number.isInteger(count)&&count>0&&matrices instanceof Float32Array&&matrices.length>count?matrices.subarray(0,count):null
+}
 // These adapters create one GPU material per source material. They share
 // the original geometry and texture objects; only per-draw edits are temporary.
 export class MatchMaterials {
@@ -150,7 +159,7 @@ export class MatchMaterials {
   return record
  }
  draw(scene,camera,drawFrame,shadowDue=true){
-  const restore=[],add=[]
+  const restore=[],add=[],seenSkeletons=new Set()
   this.lastStats={sky:0,grass:0,cloth:0,wet:0,particles:0,lights:0}
   try{
    scene.traverseVisible(obj=>{
@@ -163,6 +172,15 @@ export class MatchMaterials {
      obj.visible=false;restore.push(()=>{obj.visible=visible})
      add.push([obj.parent,light])
      return
+    }
+    if(obj.isSkinnedMesh&&obj.skeleton&&!seenSkeletons.has(obj.skeleton)){
+     const skeleton=obj.skeleton,view=exactBoneUniformView(skeleton)
+     seenSkeletons.add(skeleton)
+     if(view){
+      const original=skeleton.boneMatrices
+      skeleton.boneMatrices=view
+      restore.push(()=>{skeleton.boneMatrices=original})
+     }
     }
     if(!obj.material)return
     if(obj.name==='presentation-soft-particles'&&obj.material.isShaderMaterial){
