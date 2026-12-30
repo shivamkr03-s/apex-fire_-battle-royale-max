@@ -162,7 +162,8 @@ P('ApexV8Web.html').write_text(h)
 def asset(m):
  f=P(m[0][1:]);mime=mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
  return 'data:'+mime+';base64,'+base64.b64encode(f.read_bytes()).decode()
-P('ApexV8.html').write_text(re.sub(r'/web-assets/[\w.-]+',asset,h))
+from offline9 import bundle9
+P('ApexV8.html').write_text(bundle9(h,asset))
 P("server/public").mkdir(exist_ok=True)
 out=P('ApexV8.html').read_text()
 assert out.count('window.__apexOffline=true')==1

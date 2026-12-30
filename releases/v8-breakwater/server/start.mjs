@@ -305,5 +305,5 @@ setInterval(()=>{
   for(const [k,v] of guests)if(v.until<=now)guests.delete(k)
  }
 },tick*1000)
-server.listen(port,bind,()=>console.log('Apex Fire V8   '+base.origin+'   •   Ctrl+C to stop'))
+server.listen(port,bind,()=>console.log('Apex Fire V9   '+base.origin+'   •   Ctrl+C to stop'))
 export {server}

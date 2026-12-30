@@ -1,6 +1,7 @@
 # Immutable build stage. All runtime JS dependencies are already in the repo.
 FROM python:3.12-slim-bookworm AS build
 WORKDIR /src
+ARG RAILWAY_GIT_COMMIT_SHA
 COPY . .
 RUN python build.py && python server/prepare-host.py
 

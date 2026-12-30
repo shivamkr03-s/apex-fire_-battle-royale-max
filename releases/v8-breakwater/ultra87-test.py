@@ -7,7 +7,7 @@ s=next(Path('web-assets').glob('*.js')).read_text()
 i=s.index('function mM('); j=s.index('var hM=',i)
 s=upgradeUltra87(s[:i]+Path('scene8.js').read_text()+'\n'+s[j:])
 assert s.count('autoResolution87(e,!document.hidden)')==1
-assert s.count('Reset graphics: Ultra + Auto resolution')==1
+assert s.count('Cinematic · Auto resolution')==1
 assert s.count('!this.config.resolutionScale&&!this.paused&&!this.overlay&&!this.isSoftwareGl')==1
 assert s.count('this.config.resolutionScale?this.maxRatio:Math.min(this.maxRatio,.85)')==1
 # The previous startup-safe explicit LOW recovery must remain available.
@@ -20,7 +20,9 @@ code='const assert=require("node:assert/strict");\nconst '+pre+'\n'+settings+'\n
 let navigator={hardwareConcurrency:2,maxTouchPoints:5};
 let stored=null;
 let window={localStorage:{getItem:()=>stored}};
-assert.equal(bn().graphicsPreset,'ultra');
+assert.equal(bn().graphicsPreset,'low');
+navigator={hardwareConcurrency:8,maxTouchPoints:5};
+assert.equal(bn().graphicsPreset,'medium');
 assert.equal(bn().resolutionScale,0);assert.equal(bn().frameLimit,60);
 navigator={hardwareConcurrency:32,maxTouchPoints:0};
 assert.equal(bn().graphicsPreset,'ultra');assert.equal(bn().frameLimit,0);
@@ -59,6 +61,6 @@ for(let t=0;t<20000;t+=50)sw(t);assert.equal(software.ratio,2);
 let q={slow:0,stable:0},local=1.25;
 for(let t=0;t<10;t++){const step=pP(q,local,2,65,60,true);q=step.state;local=step.ratio}
 assert.ok(local<1.25&&local>=.65);
-console.log('Ultra default/reset/legacy settings/storage failure + local and online adaptive rendering: PASS');
+console.log('Smooth and Balanced mobile defaults, Cinematic desktop/reset/legacy settings/storage failure + local and online adaptive rendering: PASS');
 '''
 subprocess.run(['node','--input-type=commonjs','-'],input=code,text=True,check=True)

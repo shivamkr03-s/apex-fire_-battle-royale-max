@@ -30,3 +30,7 @@
 @media (max-height:460px){.stormlight87-title .launch-wordmark{font-size:clamp(42px,18.2dvh,86px)}.stormlight87-title .launch-enter,.stormlight87-title .rift88-title-link{min-height:35px;height:10vh}.stormlight87-title .launch-route>span{padding:5px 8px}.stormlight87-title header{padding-bottom:6px}.stormlight87-title main{gap:6px}.stormlight87-title .launch-local{font-size:9px}.arena8 .infLens{top:calc(var(--top8,9px) + 77px)}.arena8 .infLens button{min-height:25px;padding:4px 10px}}
 @media (max-height:344px){.stormlight87-title .launch-kicker{display:none}.arena8 .infLens{right:12%;top:calc(var(--top8,9px) + 72px)}}
 
+.trail-tag{position:absolute;transform:translate(-50%,-100%);pointer-events:none;color:#ffedb8;background:#0d171ab5;border-bottom:1px solid #e6a943;z-index:3;padding:4px 8px;font:700 10px/1.3 system-ui;letter-spacing:.09em;border-radius:2px}
+.combat-hud .hud-context-call:has(.hud83-exit){bottom:26%!important;top:auto!important;left:auto!important;right:max(13px,env(safe-area-inset-right))!important;transform:none!important;width:auto!important}
+.combat-hud .hud-context-call .hud83-exit{font-size:10px!important;opacity:.78!important;min-height:33px!important}
+@media(pointer:coarse){.combat-hud .hud-context-call:has(.hud83-exit){bottom:43%!important;right:max(16px,env(safe-area-inset-right))!important}}

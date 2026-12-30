@@ -33,6 +33,7 @@ class BrImpact87 {
     })
   }
   hit(pos) {
+    if(typeof window!=='undefined' && window.__apexNoImpact)return false
     if(this.disposed || !pos || ![pos.x,pos.y,pos.z].every(Number.isFinite))return false
     // Four tiny abstract red particles, no wounds, marks or persistent geometry.
     for(let i=0;i<4;i++){

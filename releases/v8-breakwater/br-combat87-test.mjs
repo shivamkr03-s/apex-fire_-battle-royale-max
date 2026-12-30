@@ -11,7 +11,7 @@ const {brBotReady87,brBotAction87,BrImpact87,lastBrImpact87,onlineBrImpacts87}
 for(let i=1;i<250;i++){
   assert.equal(brCombatDamage87(i,false),i)
   assert(brCombatDamage87(i,true)>0&&brCombatDamage87(i,true)<=i)
-  assert.equal(brCombatDamage87(i,true),Math.max(1,Math.round(i*.8)))
+  assert.equal(brCombatDamage87(i,true),Math.max(1,Math.round(i*.66)))
 }
 assert.equal(brCombatDamage87(0,true),0)
 const npc={}

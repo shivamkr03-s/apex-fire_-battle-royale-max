@@ -34,7 +34,7 @@ def upgradeUltra87(s):
         nonlocal s
         assert s.count(a)==1,(a,s.count(a))
         s=s.replace(a,b)
-    edit('graphicsPreset:(Number.isFinite(e.cores)&&e.cores>0?e.cores:8)<=4?`low`:e.touch?`medium`:`high`,controlScheme:', 'graphicsPreset:`ultra`,resolutionScale:0,controlScheme:')
+    edit('graphicsPreset:(Number.isFinite(e.cores)&&e.cores>0?e.cores:8)<=4?`low`:e.touch?`medium`:`high`,controlScheme:', 'graphicsPreset:(Number.isFinite(e.cores)&&e.cores>0&&e.cores<=4)?`low`:e.touch?`medium`:`ultra`,resolutionScale:0,controlScheme:')
     edit('i.setPixelRatio(n>0?Math.min(3,l*n):r?1:Math.min(window.devicePixelRatio||1,c))','i.setPixelRatio(initialPixelRatio87(i,t,n,r,l,typeof navigator!==`undefined`&&navigator.maxTouchPoints>0))')
     edit('this.maxRatio=n.getPixelRatio(),this.scene.add(this.world.group)','this.maxRatio=n.apexAutoRatioMax87??n.getPixelRatio(),this.scene.add(this.world.group)')
     # Previously Ultra specifically disabled adaptive rendering. Default Ultra is
@@ -49,5 +49,6 @@ def upgradeUltra87(s):
     # an opt-in one-tap reset switches returning players without overwriting HUD,
     # controls, sensitivity, sound, account, or manually selected FPS cap.
     edit('ultra:`Max detail`}[n]','ultra:`Default · Max detail`}[n]')
-    edit('ultra:`Default · Max detail`}[n]})]},n))})]})','ultra:`Default · Max detail`}[n]})]},n))}),Q.jsx(`p`,{className:`text-xs text-slate-400 mt-2`,children:`Ultra uses full visual detail. Auto resolution adjusts to your device; you can lower quality anytime.`}),Q.jsx(`button`,{type:`button`,className:`mt-2 cursor-pointer text-cyan-300 text-xs`,onClick:()=>t(graphicsDefault87(e)),children:`Reset graphics: Ultra + Auto resolution`})]})')
+    edit('ultra:`Default · Max detail`}[n]})]},n))})]})','ultra:`Default · Max detail`}[n]})]},n))}),Q.jsx(`p`,{className:`text-xs text-slate-400 mt-2`,children:`Smooth favors speed. Balanced is tuned for phones. Cinematic uses the highest detail. Resolution adapts automatically.`}),Q.jsx(`button`,{type:`button`,className:`mt-2 cursor-pointer text-cyan-300 text-xs`,onClick:()=>t(graphicsDefault87(e)),children:`Cinematic · Auto resolution`})]})')
+    edit("Q.jsx(`strong`,{children:n}),Q.jsx(`small`,{children:{low:`Performance`,medium:`Balanced`,high:`Detail`,ultra:`Default · Max detail`}[n]", "Q.jsx(`strong`,{style:{fontSize:`clamp(10px,1.4vw,14px)`},children:{low:`Smooth`,medium:`Balanced`,high:`High`,ultra:`Cinematic`}[n]}),Q.jsx(`small`,{children:{low:`Speed`,medium:`Mobile`,high:`Detail`,ultra:`Max detail`}[n]")
     return _HELPER+'\n'+s

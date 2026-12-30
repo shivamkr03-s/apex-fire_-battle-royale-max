@@ -18,14 +18,15 @@ function syncInput(){
  // both occur between rendered frames. Holding still repeats by cooldown.
  input.fire=keys.has('q')||keys.has('1')||buttons.has('fire')||buttonKeys.has('fire')||pending.has('fire')
  input.lightning=keys.has('e')||keys.has('2')||buttons.has('lightning')||buttonKeys.has('lightning')||pending.has('lightning')
+ input.shield=keys.has('r')||keys.has('3')||buttons.has('shield')||buttonKeys.has('shield')||pending.has('shield')
  input.dodge=keys.has(' ')||buttons.has('dodge')||buttonKeys.has('dodge')||pending.has('dodge')
  pending.clear()
 }
-const spellKeys={'q':'fire','1':'fire','e':'lightning','2':'lightning',' ':'dodge'}
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e','1','2',' ','escape'].includes(k))e.preventDefault();if(k==='escape'&&!e.repeat){togglePause();return}if(spellKeys[k]&&!keys.has(k))pending.add(spellKeys[k]);keys.add(k)})
+const spellKeys={'q':'fire','1':'fire','e':'lightning','2':'lightning',' ':'dodge','r':'shield','3':'shield'}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e','1','2','3','r',' ','escape'].includes(k))e.preventDefault();if(k==='escape'&&!e.repeat){togglePause();return}if(spellKeys[k]&&!keys.has(k))pending.add(spellKeys[k]);keys.add(k)})
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{clearInput();if(document.hidden&&['active','reward'].includes(state.phase)&&!paused)togglePause()})
-for(const k of ['fire','lightning','dodge']){
+for(const k of ['fire','lightning','dodge','shield']){
  const el=$(k);el.addEventListener('pointerdown',e=>{e.preventDefault();if(buttons.has(k))return;buttons.set(k,e.pointerId);pending.add(k);el.setPointerCapture?.(e.pointerId)})
  const stop=(e,cancel=false)=>{if(buttons.get(k)!==e.pointerId)return;buttons.delete(k);if(cancel)pending.delete(k)}
  el.addEventListener('pointerup',e=>stop(e));el.addEventListener('pointercancel',e=>stop(e,true));el.addEventListener('lostpointercapture',e=>stop(e,true))
@@ -45,16 +46,46 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joyEl.addEv
 function show(title,text,label,sub,kicker='ORIGINAL APEX FIRE PVE MODE'){
  overlay.hidden=false;$('overlayKicker').textContent=kicker;$('overlayTitle').textContent=title;$('overlayText').textContent=text;launch.textContent=label;$('overlaySub').textContent=sub
 }
+let combatAudio=null,impactNoise=null
+function beginSound(){
+ if(!$('riftAudio').checked)return
+ try{
+  if(!combatAudio){
+   combatAudio=new AudioContext()
+   const c=combatAudio
+   impactNoise=c.createBuffer(1,c.sampleRate,c.sampleRate)
+   const v=impactNoise.getChannelData(0)
+   let f=0
+   for(let i=0;i<v.length;i++)v[i]=f=.67*f+(Math.random()-.5)*.64
+  }
+  combatAudio.resume().catch(()=>{})
+ }catch{combatAudio=null}
+}
+function combatCue(e){
+ const c=combatAudio
+ if(!c||c.state!=='running'||!$('riftAudio').checked)return
+ const opts={fire:[1180,100,.42,.31],lightning:[5900,280,.33,.42],ward:[720,1780,.26,.22],counter:[2000,240,.42,.35],guard:[220,460,.54,.25],death:[290,66,.63,.35],'enemy-impact':[449,62,.43,.31],windup:[101,244,.55,.15]}[e.type]
+ if(!opts)return
+ const [f1,f2,d,gain]=opts,src=c.createBufferSource(),filter=c.createBiquadFilter(),gainNode=c.createGain(),pan=c.createStereoPanner(),t=c.currentTime
+ src.buffer=impactNoise;filter.type='bandpass';filter.Q.value=e.type==='ward'?4:1.3
+ filter.frequency.setValueAtTime(f1,t);filter.frequency.exponentialRampToValueAtTime(f2,t+d)
+ pan.pan.value=clamp(((e.x??state.player.x)-state.player.x)/14,-.86,.86)
+ gainNode.gain.setValueAtTime(.0001,t);gainNode.gain.linearRampToValueAtTime(gain,t+.014);gainNode.gain.exponentialRampToValueAtTime(.0001,t+d)
+ src.connect(filter).connect(gainNode).connect(pan).connect(c.destination)
+ src.onended=()=>{src.disconnect();filter.disconnect();gainNode.disconnect();pan.disconnect()}
+ src.start(t);src.stop(t+d+.02)
+}
 function togglePause(){
  if(!ready||!['active','reward'].includes(state.phase))return
- paused=!paused;clearInput();$('pause').textContent=paused?'▶':'Ⅱ'
+ paused=!paused;clearInput();$('pause').textContent=paused?'▶':'II'
  if(paused)show('RIFT PAUSED','Your level and progress are safe for this session.','RESUME','Return to the same battle.')
  else overlay.hidden=true
 }
 $('pause').addEventListener('click',togglePause)
 launch.addEventListener('click',()=>{
  if(!ready)return
- if(paused){paused=false;overlay.hidden=true;$('pause').textContent='Ⅱ';clearInput();return}
+ beginSound()
+ if(paused){paused=false;overlay.hidden=true;$('pause').textContent='II';clearInput();return}
  resetWorld();state=startRift();paused=false;seen=0;overlay.hidden=true;clearInput();updateHUD()
 })
 const geometries=[],materials=[],textures=[]
@@ -78,6 +109,86 @@ function rockGeometry(detail=1){
 let stone,rock,darkStone,basalt,obsidian,metal,ringGeo,discGeo,boxGeo,rockGeo,coneGeo,sphereGeo
 let lava,embers,lavaUniform,torchMat,torches=[],mapBase,monsterMaterials={}
 const C={arena:'#131820',floor:'#41464b',rock:'#262a33',edge:'#222126'}
+// One collision ring; perimeter instances are clear of its playable floor.
+let paintRift=null
+function createBiomes(hemi,sun){
+ const palette=[
+  [0x192b30,0x718880,0xb4e1c7,0xffbc65,0x769184,'Ashwood'],
+  [0x341d20,0xa78369,0xffb498,0xff632a,0xc3672d,'Furnace'],
+  [0x273e56,0xa8c3d2,0xd5f6ff,0x73e3ff,0x80c7df,'Frozen ruins'],
+  [0x261e3b,0x877c9b,0xb3b3ff,0xad86ff,0x7249bc,'Storm crown'],
+  [0x371a18,0xb28b79,0xfdc183,0xff4d19,0xea6224,'Red caldera']
+ ]
+ const groups=palette.map(()=>{let g=new T.Group();scene.add(g);return g})
+ const wood=standard(0x392c28),pine=standard(0x234a38),ice=standard(0x90cfe1,{roughness:.21,metalness:.31,emissive:0x1c3540})
+ const gilt=standard(0x96704b,{roughness:.44,metalness:.7}),veil=standard(0x333146,{emissive:0x2b1741})
+ const tmp=new T.Object3D()
+ function batch(i,g,m,poses){
+  const b=new T.InstancedMesh(g,m,poses.length)
+  poses.forEach(([x,y,z,sx,sy,sz,yaw=0,lean=0],j)=>{
+   tmp.position.set(x,y,z);tmp.scale.set(sx,sy,sz);tmp.rotation.set(0,yaw,lean,'YXZ');tmp.updateMatrix()
+   b.setMatrixAt(j,tmp.matrix)
+  })
+  b.receiveShadow=true;groups[i].add(b)
+ }
+ const trunks=[],branches=[],furnace=[],spires=[],arches=[],columns=[],crowns=[],crags=[]
+ const random=i=>Math.abs(Math.sin(i*7.653)*931.8)%1
+ const cone=geo(new T.ConeGeometry(1,1,9)),shaft=geo(new T.CylinderGeometry(.84,1,1,9))
+ for(let k=0;k<51;k++){
+  const a=2*Math.PI*k/51,r=21.6+random(k)*2.2,x=Math.sin(a)*r,z=Math.cos(a)*r
+  // Keep clear silhouettes around the near-facing southern edge.
+  const h=(4+random(k+42)*4)*(z>11?.39:1)
+  trunks.push([x,h*.27-1,z,.29,h*.94,.26,a])
+  for(let j=0;j<5;j++){
+   const d=(1-j*.152)*h*.24
+   branches.push([x,h*(.26+.129*j),z,d,h*.51,d,a+j*.54,.04*Math.sin(k+j)])
+  }
+  spires.push([x,h*.33,z,.82,h*1.19,.84,a,.29*Math.sin(2.07*k)])
+  if(k%2===0)furnace.push([x,h*.22-1,z,1.14,h*1.07,.8,a,.12*Math.sin(k)])
+  crags.push([x,h*.34-1,z,1.31,h*.96,1.14,a,.28])
+ }
+ for(let j=0;j<14;j++){
+  const a=j*Math.PI/7,r=22.3,x=Math.sin(a)*r,z=Math.cos(a)*r,h=z>10?2.9:6.4
+  for(const sign of [-1,1])columns.push([x+sign*Math.cos(a)*2,h/2-1,z-sign*Math.sin(a)*2,.44,h+1,.47,a])
+  arches.push([x,h-.42,z,5,.55,1.1,a],[x,h+.06,z,4.1,.28,.85,a])
+  crowns.push([x,h-.3,z,.94,h*.7,.86,a,.1])
+ }
+ const needles=geo(new T.ConeGeometry(1,1,24,3)),verts=needles.attributes.position
+ for(let i=0;i<verts.count;i++){
+  const q=.69+.35*random(i%25)+(i%2?.09:-.075)
+  verts.setXYZ(i,verts.getX(i)*q,verts.getY(i)-random(i)*.15,verts.getZ(i)*q)
+ }
+ needles.computeVertexNormals()
+ batch(0,shaft,wood,trunks);batch(0,needles,pine,branches)
+ batch(1,shaft,obsidian,furnace);batch(1,boxGeo,metal,arches);batch(1,shaft,rock,columns)
+ batch(2,cone,ice,spires);batch(2,shaft,rock,columns)
+ batch(3,shaft,veil,columns);batch(3,boxGeo,veil,arches);batch(3,cone,gilt,crowns)
+ batch(4,rockGeo,obsidian,crags);batch(4,cone,gilt,crowns)
+ const shell=new T.Group(),boss=new T.Group();scene.add(shell,boss)
+ const tint=mat(new T.MeshBasicMaterial({color:0x7effeb,transparent:true,opacity:.14,depthWrite:false}))
+ const lines=mat(new T.MeshBasicMaterial({color:0x7dffeb,transparent:true,opacity:.38,wireframe:true,depthWrite:false}))
+ const dome=geo(new T.IcosahedronGeometry(1.34,1))
+ shell.add(new T.Mesh(dome,tint),new T.Mesh(dome,lines))
+ boss.add(new T.Mesh(dome,mat(new T.MeshBasicMaterial({color:0xf49650,transparent:true,opacity:.41,wireframe:true,depthWrite:false}))))
+ let lastLevel=0
+ return function(level,t,p,foes){
+  const [sky,floor,light,embersColor,flow,region]=palette[level-1]
+  if(lastLevel!==level){
+   groups.forEach((g,i)=>g.visible=i===level-1)
+   scene.background?.set(sky);scene.fog?.color.set(sky)
+   stone.color.set(floor);sun.color.set(light);hemi.color.set(light)
+   lavaUniform.flow.value.set(flow);embers.material.color.set(embersColor);torchMat.emissive.set(embersColor)
+   document.body.dataset.region=region;lastLevel=level
+  }
+  sun.intensity=level===4&&t%5.4<.095?4:2.4
+  shell.visible=p.ward>0
+  if(shell.visible){shell.position.set(p.x,1.01,p.z);shell.rotation.y=t*.55;shell.scale.setScalar(.96+.025*Math.sin(t*7))}
+  const foe=foes.find(e=>e.guard>0&&e.alive)
+  boss.visible=!!foe
+  if(foe){boss.position.set(foe.x,1.9,foe.z);boss.scale.setScalar(2.1);boss.rotation.y=-t}
+ }
+}
+
 function environment(){
  const diff=texture('/web-assets/fort-stone-diff-a0850353c69b7868.jpg',6,true)
  const normal=texture('/web-assets/fort-stone-normal-eef2387b3956c2d1.jpg',6)
@@ -90,13 +201,13 @@ function environment(){
  mapBase=mesh(geo(new T.CylinderGeometry(RIFT_ARENA+.26,RIFT_ARENA+.5,.7,96)),rock,0,-.35,0)
  mapBase.receiveShadow=true
  const floor=mesh(geo(new T.CircleGeometry(RIFT_ARENA+.18,96)),stone,0,.006,0,1,1,1,scene,false);floor.rotation.x=-Math.PI/2
- lavaUniform={time:{value:0}}
+ lavaUniform={time:{value:0},flow:{value:new T.Color(0xed8334)}}
  const lavaMat=mat(new T.ShaderMaterial({uniforms:lavaUniform,vertexShader:`
  varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`
- varying vec2 p;uniform float time;
+ varying vec2 p;uniform float time;uniform vec3 flow;
  float rnd(vec2 v){return fract(sin(dot(v,vec2(41.7,97.3)))*43758.54);}
  float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.0-2.0*f);return mix(mix(rnd(i),rnd(i+vec2(1,0)),f.x),mix(rnd(i+vec2(0,1)),rnd(i+vec2(1,1)),f.x),f.y);}
- void main(){vec2 v=p*.32+vec2(time*.018,-time*.013);float a=n(v*2.0)+.52*n(v*4.4)+.2*n(v*13.0);float vein=pow(max(0.0,1.0-abs(a-.83)*5.0),5.0);vec3 col=mix(vec3(.10,.025,.025),vec3(1.0,.21,.025),vein);col+=vec3(1.0,.56,.07)*pow(vein,4.0)*.45;gl_FragColor=vec4(col,1.0);}`}))
+ void main(){vec2 v=p*.32+vec2(time*.018,-time*.013);float a=n(v*2.0)+.52*n(v*4.4)+.2*n(v*13.0);float vein=pow(max(0.0,1.0-abs(a-.83)*5.0),5.0);vec3 col=mix(flow*.12,flow,vein);col+=flow*pow(vein,4.0)*.45;gl_FragColor=vec4(col,1.0);}`}))
  lava=mesh(geo(new T.CircleGeometry(32,96)),lavaMat,0,-.42,0,1,1,1,scene,false);lava.rotation.x=-Math.PI/2
  const rimMat=standard(0x565156,{roughness:.85}),ornament=mat(new T.MeshBasicMaterial({color:0xb97145,transparent:true,opacity:.65,side:T.DoubleSide}))
  for(const r of [5.2,10.4,17.9]){const o=mesh(geo(new T.RingGeometry(r-.035,r,96)),ornament,0,.018,0,1,1,1,scene,false);o.rotation.x=-Math.PI/2}
@@ -145,6 +256,7 @@ function environment(){
  const hemi=new T.HemisphereLight(0xbdc9ff,0x82513d,2.1);scene.add(hemi)
  const sun=new T.DirectionalLight(0xcad9ff,2.4);sun.position.set(9,17,7);sun.castShadow=true;sun.shadow.mapSize.set(touch?1024:2048,touch?1024:2048);Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:60});sun.shadow.bias=-.0008;sun.shadow.normalBias=.02;scene.add(sun)
  const rim=new T.DirectionalLight(0xff7c38,1.3);rim.position.set(-10,7,-16);scene.add(rim)
+ paintRift=createBiomes(hemi,sun)
 }
 async function loadCliffs(){
  try{
@@ -265,9 +377,10 @@ function effectBolt(event,color=0x9deeff){
 function disposeFX(f){scene.remove(f.root);for(const o of f.own)o.dispose()}
 function updateFX(dt){
  for(const e of state.events)if(e.id>seen){
-  seen=e.id;let f=null
+  seen=e.id;combatCue(e);let f=null
   if(e.type==='fire'){f=effectFire(e);castTimer=.42;castKind='fire'}
   if(e.type==='lightning'){f=effectBolt(e);castTimer=.42;castKind='lightning'}
+  if(['ward','guard','counter'].includes(e.type))f=effectRing(e,e.type==='guard'?0xffa982:0x66ffce,.67)
   if(e.type==='enemy-impact'){f=effectRing(e,new T.Color(RIFT_TYPES[e.element]?.color||'#ff663e'),.64)}
   if(e.type==='death'){f=effectRing({...e,radius:1.55},0xdeb779,.55)}
   if(e.type==='dodge'){f=effectRing({...e,radius:.75},0x9cbaff,.4)}
@@ -321,9 +434,10 @@ function updateHUD(){
  $('power').textContent='POWER '+Math.round(p.power*100)+'% · '+state.kills+' KILLS'
  const ticks=$('waveTicks');if(!ticks.children.length)for(let i=0;i<5;i++)ticks.append(document.createElement('i'));for(let i=0;i<5;i++)ticks.children[i].className=i<state.cleared?'done':i===level-1?'now':''
  notice.textContent=state.notice;notice.classList.toggle('show',state.noticeTime>0&&['active','reward'].includes(state.phase))
- for(const [key,base] of [['fire',1.25],['lightning',3.3],['dodge',2.2]]){
-  const b=$(key),v=p[key];b.querySelector('i').style.height=(v/base*100)+'%';b.querySelector('small').textContent=v>.02?v.toFixed(1)+'s':key==='fire'?'1 / Q':key==='lightning'?'2 / E':'SPACE';b.setAttribute('aria-label',key+(v>.02?' recharging':' ready'))
+ for(const [key,base] of [['fire',1.25],['lightning',3.3],['dodge',2.2],['shield',8.5]]){
+  const b=$(key),v=p[key];b.querySelector('i').style.height=(v/base*100)+'%';b.querySelector('small').textContent=v>.02?v.toFixed(1)+'s':key==='fire'?'1 / Q':key==='lightning'?'2 / E':key==='shield'?'3 / R':'SPACE';b.setAttribute('aria-label',key+(v>.02?' recharging':' ready'))
  }
+ $('shield').classList.toggle('live',p.ward>0)
  const target=state.enemies.filter(e=>e.alive).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
  $('enemy').hidden=!target
  if(target){$('enemyName').textContent=RIFT_TYPES[target.type].name;$('enemyHealth').textContent='  '+Math.ceil(target.hp)+' / '+target.maxHp;$('enemyBar').style.width=target.hp/target.maxHp*100+'%'}
@@ -350,7 +464,7 @@ function render(now){
  const portrait=camera.aspect<1
  targetCam.set(p.x,portrait?14.3:10.8,p.z+(portrait?15.4:12.6));targetLook.set(p.x,.75,p.z-3.3)
  camera.position.lerp(targetCam,1-Math.exp(-dt*5.8));look.lerp(targetLook,1-Math.exp(-dt*6));camera.lookAt(look)
- updateMonsters(t);lavaUniform.time.value=t
+ paintRift(state.level,t,p,state.enemies);updateMonsters(t);lavaUniform.time.value=t
  for(let i=0;i<torches.length;i++){const flame=torches[i];flame.scale.y=.36+.09*Math.sin(t*9+i*2.3);flame.rotation.y=t*.9+i}
  embers.rotation.y=t*.012
  if(frame++%6===0){updateHUD();$('damageFlash').classList.toggle('show',now<damageFlashUntil)}

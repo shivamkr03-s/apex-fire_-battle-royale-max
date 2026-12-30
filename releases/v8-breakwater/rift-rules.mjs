@@ -34,7 +34,7 @@ export function constrainRift(x,z,radius=.34,obstacles=RIFT_PILLARS){
 }
 export function newRift(){
  return {phase:'ready',time:0,level:1,cleared:0,delay:0,serial:0,notice:'Ready to enter the Rift',noticeTime:0,
-  player:{x:0,z:6,yaw:Math.PI,hp:100,maxHp:100,power:1,speed:5.5,fire:0,lightning:0,dodge:0,dash:0,invuln:0,slow:0,dx:0,dz:-1,moving:0},
+  player:{x:0,z:6,yaw:Math.PI,hp:100,maxHp:100,power:1,shield:0,ward:0,guards:0,speed:5.5,fire:0,lightning:0,dodge:0,dash:0,invuln:0,slow:0,dx:0,dz:-1,moving:0},
   enemies:[],events:[],kills:0,damageDealt:0,damageTaken:0}
 }
 function emit(s,type,payload={}){s.events.push({id:++s.serial,type,time:s.time,...payload});if(s.events.length>80)s.events.shift()}
@@ -45,15 +45,20 @@ function spawnWave(s){
   const d=RIFT_TYPES[type],angle=(i/(list.length))*TAU+(s.level*.83)+Math.PI,
     p=constrainRift(Math.cos(angle)*(10.2+i*.5),Math.sin(angle)*(10.2+i*.5),d.scale*.45)
   const hp=Math.round(d.hp*(1+.065*(s.level-1)))
-  return {id:++s.serial,type,x:p.x,z:p.z,yaw:0,hp,maxHp:hp,alive:true,wind:0,recover:.45+i*.24,target:null,move:0,attackCount:0,hit:0,death:0}
+  return {id:++s.serial,type,x:p.x,z:p.z,yaw:0,hp,maxHp:hp,alive:true,wind:0,recover:.45+i*.24,target:null,move:0,attackCount:0,hit:0,death:0,stance:1,guard:0}
  })
  s.phase='active';say(s,'Level '+s.level+' • '+RIFT_LEVELS[s.level-1].title,2.4);emit(s,'wave',{level:s.level})
 }
 export function startRift(){const s=newRift();spawnWave(s);return s}
 function hit(s,e,amount,element){
  if(!e.alive)return
- const damage=Math.min(e.hp,Math.round(amount));e.hp-=damage;e.hit=.18;s.damageDealt+=damage
+ const damage=Math.min(e.hp,Math.round(amount*(e.guard>0?.36:1)));e.hp-=damage;e.hit=.18;s.damageDealt+=damage
  emit(s,'hit',{x:e.x,z:e.z,enemy:e.id,amount:damage,element})
+ if(e.type==='sovereign'&&e.hp>0&&e.stance<3&&e.hp/e.maxHp<=(e.stance===1?.65:.28)){
+  e.stance++;e.guard=1.65
+  say(s,e.stance===2?'Sovereign • Obsidian guard':'Sovereign • Last storm',1.5)
+  emit(s,'guard',{x:e.x,z:e.z,radius:3.7,element:'storm'})
+ }
  if(e.hp<=0){e.alive=false;e.wind=0;e.target=null;e.death=0;s.kills++;emit(s,'death',{x:e.x,z:e.z,element:e.type})}
 }
 function nearest(s,from,range,excluded=new Set){
@@ -88,12 +93,19 @@ function dodge(s,input){
  p.dodge=2.2;p.dash=.22;p.invuln=.47;emit(s,'dodge',{x:p.x,z:p.z})
 }
 function enemyAttack(s,e,d){
- const target=e.target; e.target=null;e.attackCount++;e.recover=d.recover;e.wind=0
+ const target=e.target; e.target=null;e.attackCount++;e.recover=d.recover*(1-.16*(e.stance-1));e.wind=0
  const type=e.type==='sovereign'?['ember','storm','frost'][e.attackCount%3]:e.type
  const radius=d.radius*(1+(s.level-1)*.025)
  emit(s,'enemy-impact',{x:target.x,z:target.z,radius,element:type})
  const p=s.player
  if(len(p,target)<=radius+.20&&p.invuln<=0){
+  if(p.ward>0){
+   p.ward=0;p.guards++;p.invuln=.42;p.slow=0
+   emit(s,'counter',{x:p.x,z:p.z,radius:5.4})
+   for(const foe of s.enemies)if(foe.alive&&len(p,foe)<=5.4)hit(s,foe,(s.level>=3?23:14)*p.power,'ward')
+   say(s,'Shield counter',.7)
+   return
+  }
   const damage=Math.round(d.damage*(1+.08*(s.level-1)));p.hp=Math.max(0,p.hp-damage);p.invuln=.34;s.damageTaken+=damage
   if(type==='frost')p.slow=1.3
   emit(s,'player-hit',{amount:damage,element:type})
@@ -104,11 +116,15 @@ export function tickRift(s,input={},dt=1/60){
  dt=clamp(dt,0,.06);if(!dt||!['active','reward'].includes(s.phase))return s
  s.time+=dt;s.noticeTime=Math.max(0,s.noticeTime-dt)
  const p=s.player
- for(const key of ['fire','lightning','dodge','dash','invuln','slow'])p[key]=Math.max(0,p[key]-dt)
+ for(const key of ['fire','lightning','dodge','dash','invuln','slow','shield','ward'])p[key]=Math.max(0,p[key]-dt)
  if(s.phase==='reward'){
   p.moving=0;s.delay=Math.max(0,s.delay-dt)
   if(s.delay===0){s.level++;spawnWave(s)}
   return s
+ }
+ if(input.shield&&p.shield<=0){
+  p.shield=8.5;p.ward=2.25
+  emit(s,'ward',{x:p.x,z:p.z,radius:1.55})
  }
  if(input.dodge)dodge(s,input)
  let x=clamp(input.x,-1,1),z=clamp(input.z,-1,1),mag=Math.hypot(x,z)
@@ -121,7 +137,7 @@ export function tickRift(s,input={},dt=1/60){
  if(input.lightning)cast(s,'lightning')
  for(const e of s.enemies){
   if(!e.alive){e.death+=dt;continue}
-  e.hit=Math.max(0,e.hit-dt); e.recover=Math.max(0,e.recover-dt);e.move=0
+  e.guard=Math.max(0,e.guard-dt);e.hit=Math.max(0,e.hit-dt); e.recover=Math.max(0,e.recover-dt);e.move=0
   const d=RIFT_TYPES[e.type],dist=len(e,p)
   e.yaw=Math.atan2(p.x-e.x,p.z-e.z)
   if(e.target){
@@ -145,7 +161,7 @@ export function tickRift(s,input={},dt=1/60){
  if(!live.length){
   s.cleared=s.level
   if(s.level===RIFT_LEVELS.length){s.phase='victory';say(s,'The Rift is sealed. You are victorious!',4);emit(s,'victory');return s}
-  s.phase='reward';s.delay=2.35;p.maxHp+=10;p.hp=Math.min(p.maxHp,p.hp+35);p.power+=.24;p.fire=p.lightning=p.dodge=0
+  s.phase='reward';s.delay=2.35;p.maxHp+=10;p.hp=Math.min(p.maxHp,p.hp+35);p.power+=.24;p.shield=p.ward=p.fire=p.lightning=p.dodge=0
   say(s,'Level clear • +24% base spell power • +35 HP',2.35);emit(s,'reward',{level:s.level})
  }
  return s

@@ -25,9 +25,10 @@ function seatChain87(root,first,second,end,target,pole,orientation){
  root.updateWorldMatrix(true,true)
  end.quaternion.copy(end.parent.getWorldQuaternion(new ns()).invert().multiply(root.getWorldQuaternion(new ns())).multiply(new ns().setFromEuler(new sc(...orientation))))
 }
-function applyBikeSeat87(rig,detail=false){
+function applyBikeSeat87(rig,detail=false,mount=null){
  if(!rig?.root||!rig.hips||!rig.torso)return false
- const p=bikeSeatLayout87(detail)
+ const bob=mount?.seat||0
+ const p=mount?{hip:[0,1.693+bob,-.178],lean:.21+Math.abs(mount.speed||0)*.017,hand:[.20,1.864+bob,.342],ankle:[.356,.863+bob,.071]}:bikeSeatLayout87(detail)
  rig.hips.position.set(...p.hip);rig.hips.rotation.set(0,0,0)
  rig.torso.rotation.set(p.lean,0,0);rig.head?.rotation.set(-p.lean*.74,0,0)
  const q=rig.weaponMount;if(q)q.visible=false
@@ -45,13 +46,13 @@ function applyBikeSeat87(rig,detail=false){
 }
 function syncBikeRider87(actor,vehicle){
  const rig=actor?.rig,group=vehicle?.group
- if(vehicle?.type!=='moto'||vehicle.driverId!==actor?.id||actor?.vehicleId!==vehicle.id||!actor.alive||!rig?.root||!group)return false
+ if((vehicle?.type!=='moto'&&vehicle?.type!=='horse')||vehicle.driverId!==actor?.id||actor?.vehicleId!==vehicle.id||!actor.alive||!rig?.root||!group)return false
  const r=rig.root,parent=r.parent,position=group.getWorldPosition(new U()),quaternion=group.getWorldQuaternion(new ns())
  if(parent){parent.worldToLocal(position);quaternion.premultiply(parent.getWorldQuaternion(new ns()).invert())}
  r.position.copy(position);r.quaternion.copy(quaternion);r.visible=true
  r.userData.bikeRider87=true
  const detailed=String(group.userData.vehicleVisual??'').startsWith('cc0-moto-')
- return applyBikeSeat87(rig,detailed)
+ return applyBikeSeat87(rig,detailed,vehicle.type==='horse'?vehicle:null)
 }
 function releaseBikeRider87(actor){
  const rig=actor?.rig

@@ -15,7 +15,7 @@ if errorlevel 1 (
 )
 set "PORT=3077"
 set "APEX_ORIGIN="
-echo Apex Fire V8. Leave this window open during play.
+echo Apex Fire V9. Leave this window open during play.
 echo Local address is http://127.0.0.1:3077/
 node.exe server/launch.mjs
 if errorlevel 1 (

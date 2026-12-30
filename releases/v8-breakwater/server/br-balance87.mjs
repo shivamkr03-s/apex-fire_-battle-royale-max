@@ -2,6 +2,6 @@
 // aiming, geometry, input, cooldowns, or environmental/obstacle damage.
 export function brCombatDamage87(value, br) {
   return br && Number.isFinite(value) && value > 0
-    ? Math.max(1, Math.round(value * 0.8))
+    ? Math.max(1, Math.round(value * 0.66))
     : value
 }
