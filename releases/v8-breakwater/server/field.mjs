@@ -42,3 +42,29 @@ export function island8(){
  addCluster(0,0,.22,['rifle','vest','kit','wall','rifle','vest','kit','wall'],[9,13,17,21])
  return {boxes,loot,vehicles}
 }
+
+// Nested circles travel toward an open final sector. All distances are in map units.
+export function infinityFront(s){
+ const time=180-s.remaining
+ const phase=time<32?0:time<82?1:time<99?2:time<145?3:time<155?4:5
+ const radius=[88,88-(time-32)*.68,54,54-(time-99)*32/46,22,Math.max(2,22-(time-155)*.8)][phase]
+ const f=(88-radius)/86
+ s.zone=radius;s.zx=s.finalX*f;s.zz=s.finalZ*f;s.zoneStage=phase
+ s.change=Math.ceil([32,82,99,145,155,180][phase]-time)
+ if(!s.supply.open)s.supply.height=Math.min(44,Math.max(0,(42-time)*4))
+}
+export function infinityField(s,world){
+ // Use the random room code, never a client-chosen target. Keep the last circle clear.
+ let seed=Array.from(s.code).reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)
+ let x=0,z=0
+ for(let i=0;i<16;i++){
+  let a=(seed%16+i)*Math.PI/8
+  x=+(18*Math.cos(a)).toFixed(2);z=+(18*Math.sin(a)).toFixed(2)
+  if(!world.boxes.some(o=>inside8(o,x,z,3)))break
+ }
+ s.finalX=x;s.finalZ=z;s.broken=[]
+ for(const o of world.boxes)if(o.kind==='crate')o.hp=108
+ s.supply={x:-x,z:-z,height:44,open:false}
+ infinityFront(s)
+}
+

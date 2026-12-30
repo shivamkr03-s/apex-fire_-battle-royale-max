@@ -9,7 +9,7 @@ function mM(e, t, n, r, i,send) {
     s = new ol(),
     c = new m0(r.fieldOfView ?? 64, e.clientWidth / e.clientHeight, 0.1, 400),
     l = ak(a),
-    u = t.br?world8():_O(Tj, l)
+    u = t.br?world8(r.graphicsPreset,o):_O(Tj, l)
   s.add(u.group)
   let d = T7(s, mapId),
     f = u8(s, mapId, r.graphicsPreset, o)
@@ -74,7 +74,7 @@ function mM(e, t, n, r, i,send) {
   }
   const stopGyro=gyro8((x,y)=>{if(S)k(x,y)})
   function k(e, t) {
-    const gain=gain8(_.aim,"dot")
+    const gain=gain8(_.aim,String(infinityPrefs.scope))
     e*=gain;t*=gain
     Number.isFinite(e) &&
       Number.isFinite(t) &&
@@ -210,6 +210,7 @@ function mM(e, t, n, r, i,send) {
   function ne(e) {
     if(o&&e-N<100){te=requestAnimationFrame(ne);return}
     let t = Math.min(0.1, (e - N) / 1e3)
+    u.coastTick?.(e*.001)
     ;((N = e), (d.value = e * 0.001))
     for (let r of h.players) {
       let i = r.id === n,
@@ -241,14 +242,14 @@ function mM(e, t, n, r, i,send) {
     const origin=p.get(eye.id).root.position.clone()
     origin.y+=eye.crouch?1.12:1.5
     const gaze=new U(Math.sin(yaw),Math.tan(pitch),Math.cos(yaw))
-    const back=origin.clone().addScaledVector(gaze,eye.air==='plane'?-29:eye.air?-9:eye.car?-6.5:_.aim?-1.65:-2.87)
+    const back=origin.clone().addScaledVector(gaze,eye.air==='plane'?-29:eye.air?-9:eye.car?-6.5:_.aim?-1.65:-infinityPrefs.distance)
     if(!eye.air&&!eye.car){
      back.x-=Math.cos(yaw)*.57*shoulder;back.z+=Math.sin(yaw)*.57*shoulder
     }
     back.y+=eye.car?1.55:.42
     c.position.lerpVectors(origin,back,eye.air?1:xj(origin,back,u.obstacles,.17))
     c.position.y=Math.max(.24,c.position.y)
-    c.fov=V.damp(c.fov,_.aim&&!eye.air?36:(r.fieldOfView??64),14,t)
+    c.fov=V.damp(c.fov,_.aim&&!eye.air&&!eye.car?(infinityPrefs.scope===4?17:infinityPrefs.scope===2?28:39):(r.fieldOfView??64)+(moving&&_.sprint?3:0),14,t)
     c.updateProjectionMatrix()
     const far=origin.clone().addScaledVector(gaze,70)
     const aimAt=origin.clone().lerp(far,Math.max(.035,xj(origin,far,u.obstacles)))

@@ -1,5 +1,5 @@
 import {readdirSync,statSync,createReadStream} from 'node:fs'
-const type={glb:'model/gltf-binary',jpg:'image/jpeg',png:'image/png',hdr:'application/octet-stream',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',webp:'image/webp',bin:'application/octet-stream',md:'text/plain; charset=utf-8',txt:'text/plain; charset=utf-8',html:'text/html; charset=utf-8'}
+const type={mp3:'audio/mpeg',glb:'model/gltf-binary',jpg:'image/jpeg',png:'image/png',hdr:'application/octet-stream',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',webp:'image/webp',bin:'application/octet-stream',md:'text/plain; charset=utf-8',txt:'text/plain; charset=utf-8',html:'text/html; charset=utf-8'}
 export function publicFiles(root){
  const files=new Map()
  const add=(path,file)=>{

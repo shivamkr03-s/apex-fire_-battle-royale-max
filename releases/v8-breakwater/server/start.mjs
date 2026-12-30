@@ -118,7 +118,10 @@ const server=createServer({requestTimeout:15000,headersTimeout:10000,keepAliveTi
  try{
   if(path.startsWith('/api/auth/'))return await auth(req,res,path.slice(10),reply)
   if(path==='/api/health')return reply(200,{ok:true,rooms:rooms.size})
-  if(path==='/api/profile')return reply(200,{profile:null})
+  if(path==='/api/profile'){
+   const a=current(req)
+   return reply(200,{profile:a?sql('SELECT handle,wins,kills,matches FROM accounts WHERE id=?').get(a.id):null})
+  }
   if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method)){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':size})
    if(req.method==='HEAD')return res.end()
@@ -165,10 +168,11 @@ function leave(u){
 }
 function markConnected(u,on){const p=u.room?.s.players.find(p=>p.id===u.id);if(p)p.connected=on}
 function publish(room){
- const body=JSON.stringify(room.s)
+ // Share one encoded UTF-8 buffer across all peers. Maintain text-frame compatibility.
+ const body=Buffer.from(JSON.stringify(room.s))
  for(const p of room.s.players){
   const user=sessions.get(p.id)
-  if(user?.room===room&&user.ws?.readyState===1&&user.ws.bufferedAmount<98304)user.ws.send(body)
+  if(user?.room===room&&user.ws?.readyState===1&&user.ws.bufferedAmount<98304)user.ws.send(body,{binary:false})
  }
 }
 function save(s){
@@ -284,7 +288,8 @@ setInterval(()=>{
    room.step()
    if(room.s.phase==='finished'&&room.quick)save(room.s)
   }
-  if(run||frame%12===0)publish(room)
+  // Simulation stays at 25 Hz. Allow two ticks per snapshot in busy BR rooms.
+  if(run?(room.s.phase==='finished'||room.s.players.length<=24||room.s.frame%2===0):frame%12===0)publish(room)
  }
  if(process.env.APEX_PROFILE==='1'){
   measured.push(performance.now()-began)

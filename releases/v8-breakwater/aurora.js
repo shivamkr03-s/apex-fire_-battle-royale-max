@@ -26,7 +26,8 @@ function polarDeck(stage){
  center.position.y=.001;center.receiveShadow=true
  scene.add(center,blocks,lighting,markers)
  duskStage(stage)
+ const animateInfinityHangar=infinityHangar(stage)
  stage.glow.color?.setHex(0x60eaff)
  stage.renderer.domElement.dataset.deck='polar'
- return time=>{lighting.rotation.y=.065*time;ice.color.setRGB(.26+.105*Math.sin(time*1.6),.86,1)}
+ return time=>{animateInfinityHangar(time);lighting.rotation.y=.065*time;ice.color.setRGB(.26+.105*Math.sin(time*1.6),.86,1)}
 }

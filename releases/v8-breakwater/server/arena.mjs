@@ -1,7 +1,7 @@
 // V7 fixed-step simulation. Shares the client's movement and ray tests.
 import {boxes,move,intercept,tick,guns} from './rules.mjs'
 import {brCombatDamage87} from './br-balance87.mjs'
-import {modes8,shop8,dist8,inside8,wall8,island8,BR_START_WALLS83,BR_WALL_CAP83} from './field.mjs'
+import {infinityField,infinityFront,modes8,shop8,dist8,inside8,wall8,island8,BR_START_WALLS83,BR_WALL_CAP83} from './field.mjs'
 export {tick}
 function spawn(user,index,round){
  const team=index%2?'Cyan':'Amber',side=(index%2?-1:1)*(round%2?1:-1)
@@ -33,7 +33,7 @@ function ray(shooter,players,old,cover){
  }
  const at={x:origin.x+dir.x*nearest,y:origin.y+dir.y*nearest,z:origin.z+dir.z*nearest}
  shooter.impact=at
- if(!victim){const ice=cover.find(o=>o.kind==='ice'&&inside8(o,at.x,at.z,.01)&&at.y>=0&&at.y<o.maxY+.01);if(ice)return {ice,shooter}}
+ if(!victim){const ice=cover.find(o=>(o.kind==='ice'||o.kind==='crate')&&inside8(o,at.x,at.z,.01)&&at.y>=0&&at.y<o.maxY+.01);if(ice)return {ice,shooter}}
  if(victim&&victim.team!==shooter.team)return {shooter,victim,head,damage:Math.round(gun.damage*(head?1.85:1)*Math.max(.56,1-.35*nearest/gun.range))}
 }
 export class Match{
@@ -70,7 +70,7 @@ export class Match{
   this.controls.clear();this.history.length=0;this.timers.clear();this.held.clear()
   s.countdown=cs?12:3;s.buy=cs?9:0;s.remaining=s.br?180:100;s.walls=[];s.events=[]
   this.solid=boxes.slice()
-  if(s.br){const world=island8();this.solid=world.boxes;Object.assign(s,{loot:world.loot,vehicles:world.vehicles,plane:-84,zone:88})}
+  if(s.br){const world=island8();this.solid=world.boxes;infinityField(s,world);Object.assign(s,{loot:world.loot,vehicles:world.vehicles,plane:-84,zone:88})}
   this.solid.limit=s.br?88:39
   s.players=s.players.map((p,i)=>{
    const q={...spawn(p,i%8,s.round),team:this.team(i),connected:p.connected,ready:true,vest:0,walls:cs?0:2,meds:cs?0:2,rifle:!cs&&!s.br,cash:cs?Math.min(1900,(p.cash||0)+(s.round===1?900:1150)):0}
@@ -106,12 +106,18 @@ export class Match{
    if(p.car){this.exit(p);return}
    const mate=s.players.find(q=>q.team===p.team&&q.down&&q.hp&&dist8(q,p)<3)
    if(mate){p.help=mate.id;p.revive=3;return}
+   if(!s.supply.open&&!s.supply.height&&dist8(p,s.supply)<3.5){
+    this.equip(p,'rifle');this.equip(p,'vest');this.equip(p,'kit')
+    p.ammo[0]=guns[0].magSize;p.reserve[0]=guns[0].reserveAmmo
+    p.reload=0;s.supply.open=true;s.supply.by=id;return
+   }
    // Look for the nearest usable pickup. A full wall inventory should
    // not consume a scarce pickup or block another nearby item.
    let pick=-1,nearest=3.5,fullWall=false
    for(let i=0;i<s.loot.length;i++){
     const q=s.loot[i],distance=dist8(q,p)
     if(distance>=3.5)continue
+    if(q.type==='kit'&&p.meds>=4||q.type==='vest'&&p.vest>=80)continue
     if(q.type==='wall'&&p.walls>=BR_WALL_CAP83){fullWall=true;continue}
     if(distance<nearest){pick=i;nearest=distance}
    }
@@ -144,7 +150,7 @@ export class Match{
    }
    p.yaw=c.yaw;p.pitch=c.pitch;p.seq=c.seq;c.jump=false;return true
   }
-  if(Math.hypot(p.x,p.z)>s.zone){p.burn=(p.burn||0)+tick;if(p.burn>=1){p.burn=0;p.hp=Math.max(0,p.hp-12);p.healing=0;if(!p.hp){this.exit(p);return true}}}
+  if(Math.hypot(p.x-s.zx,p.z-s.zz)>s.zone){p.burn=(p.burn||0)+tick;if(p.burn>=1){p.burn=0;p.hp=Math.max(0,p.hp-12);p.healing=0;if(!p.hp){this.exit(p);return true}}}
   if(p.down){p.seq=c.seq;p.down=Math.max(0,p.down-tick);if(!p.down)p.hp=0;return true}
   if(p.car){
    const v=s.vehicles[p.car-1]
@@ -189,7 +195,7 @@ export class Match{
    return
   }
   s.remaining=Math.max(0,s.remaining-tick)
-  if(s.br){s.plane=Math.min(84,s.plane+tick*13);s.zone=Math.max(2,88*Math.min(1,s.remaining/145))}
+  if(s.br){s.plane=Math.min(84,s.plane+tick*13);infinityFront(s)}
   const fire=[],now=performance.now()
   for(const p of s.players){
    if(p.hp<=0)continue
@@ -222,7 +228,15 @@ export class Match{
    p.ammo[p.slot]--;p.shots++
   }
   for(const {shooter,victim,damage:baseDamage,ice,head} of hits){
-   if(ice){ice.hp-=guns[shooter.slot].damage;continue}
+   if(ice){
+    const prev=ice.hp
+    ice.hp-=guns[shooter.slot].damage
+    if(ice.kind==='crate'&&prev>0&&ice.hp<=0){
+      s.broken.push(ice.id)
+      s.loot.push({x:(ice.minX+ice.maxX)/2,z:(ice.minZ+ice.maxZ)/2,type:s.broken.length%2?'kit':'vest'})
+    }
+    continue
+   }
    if(!victim.hp)continue
    const damage=brCombatDamage87(baseDamage,s.br)
    const armor=Math.min(victim.vest,Math.floor(damage*.45));victim.vest-=armor
@@ -235,7 +249,7 @@ export class Match{
    s.events.push({from:shooter.id,to:victim.id,n:amount,head,ko:!victim.hp,id:++this.serial,at:s.frame})
    if(s.events.length>12)s.events.shift()
   }
-  if(s.walls.some(w=>w.hp<=0)){s.walls=s.walls.filter(w=>w.hp>0);this.solid=this.solid.filter(o=>o.hp===undefined||o.hp>0);this.solid.limit=s.br?88:39}
+  if(s.walls.some(w=>w.hp<=0)||s.br&&s.broken.length&&this.solid.some(o=>o.hp<=0)){s.walls=s.walls.filter(w=>w.hp>0);this.solid=this.solid.filter(o=>o.hp===undefined||o.hp>0);this.solid.limit=s.br?88:39}
   this.history.push(s.players.map(({id,x,y,z,crouch})=>({id,x,y,z,crouch})))
   if(this.history.length>3)this.history.shift()
   if(s.br){

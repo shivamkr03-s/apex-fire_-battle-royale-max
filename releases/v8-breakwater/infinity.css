@@ -1,0 +1,32 @@
+
+/* Actual gameplay stays visible in the middle third. */
+.infSignal{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);z-index:4;padding:4px 10px;border-radius:4px;font:600 11px system-ui;background:#101a24bc;color:#ffce78;pointer-events:none}
+.infMap{position:absolute;z-index:5;pointer-events:auto;left:max(env(safe-area-inset-left),9px);top:var(--top8,9px);width:clamp(65px,18dvh,122px);display:grid;justify-items:center;gap:3px;color:white}
+.arena8 .infMap>button{padding:0;width:100%;aspect-ratio:1;overflow:hidden;border:1px solid #d3e4df85;border-radius:50%;background:#0005}
+.infMap canvas{width:100%;height:auto;display:block}
+.infMap small{font:600 10px/1.25 system-ui;white-space:nowrap;background:#0b1923be;padding:3px 6px;border-radius:4px}
+.arena8 .infMap.infFull{position:absolute;inset:0;margin:auto;width:min(86vw,96dvh,610px);height:max-content;padding:10px;border:1px solid #75c7cc62;background:#0b1e28f7;border-radius:9px;box-shadow:0 15px 50px #0008;z-index:44;gap:4px}
+.arena8 .infFull>button{width:min(70vw,calc(100dvh - 123px),520px);border-radius:5px}
+.infFull div{display:flex;gap:13px}.infMap:not(.infFull)~.mates8{margin-top:18px}
+.infLens{position:absolute;right:max(9px,env(safe-area-inset-right));display:flex;gap:4px;top:calc(var(--top8,9px) + 84px);pointer-events:auto}
+.arena8 .infLens button{padding:3px 9px;font-size:12px;min-height:28px;color:#ffdb92;background:#0a1829ba}
+.infScope{pointer-events:none;position:absolute;inset:0;background:radial-gradient(circle closest-side,transparent 69%,#030b1738 70%,#02061070 73%,#03101c44)}
+.infStats{color:#8ce2cf;padding:4px;display:block}
+.arena8 .score8{opacity:.87;font-size:12px;padding:5px 10px}
+.arena8 .tools8 button[aria-label="Exit vehicle"]{opacity:.77;padding:6px 10px;min-height:31px;font-size:12px}
+.arena8 .drop8{top:auto;bottom:19%;left:64%;padding:8px 18px}
+.arena8 .drop8:disabled{opacity:.57}
+.stormlight87-title .launch-note,.stormlight87-title footer{display:none}
+.stormlight87-title .launch-wordmark{line-height:.87}
+.stormlight87-title .launch-kicker{color:#ffd08d;letter-spacing:.24em}
+.stormlight87-title .launch-enter{border-radius:4px}
+.stormlight87-title .launch-local{margin-right:0}
+.stormlight87-title main{gap:clamp(7px,1.8dvh,18px);padding-bottom:8px}
+.stormlight87-title .launch-edition{display:none}
+.infReady{opacity:0;transition:opacity .15s ease}
+#infLoading{position:fixed;inset:0;background:#07141e;color:white;display:grid;place-content:center;gap:14px;z-index:200000;letter-spacing:.13em;text-align:center;font:700 20px system-ui}
+#infLoading small{letter-spacing:.05em;color:#9ab3c6;font:500 14px system-ui}
+#infLoading button{color:#101c28;padding:10px;background:#ffcb80;border-radius:4px}
+@media (max-height:460px){.stormlight87-title .launch-wordmark{font-size:clamp(42px,18.2dvh,86px)}.stormlight87-title .launch-enter,.stormlight87-title .rift88-title-link{min-height:35px;height:10vh}.stormlight87-title .launch-route>span{padding:5px 8px}.stormlight87-title header{padding-bottom:6px}.stormlight87-title main{gap:6px}.stormlight87-title .launch-local{font-size:9px}.arena8 .infLens{top:calc(var(--top8,9px) + 77px)}.arena8 .infLens button{min-height:25px;padding:4px 10px}}
+@media (max-height:344px){.stormlight87-title .launch-kicker{display:none}.arena8 .infLens{right:12%;top:calc(var(--top8,9px) + 72px)}}
+

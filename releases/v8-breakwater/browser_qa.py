@@ -41,7 +41,7 @@ def offline(t):
  click(t,'.mode-primary-grid button:has-text("CS Ranked")')
  if t.locator('.mode-close').count():click(t,'.mode-close')
  click(t,'.launch')
- t.get_by_text('READY NOW',exact=True).first.evaluate('el=>el.click()')
+ t.locator('.shop87-ready').first.evaluate('el=>el.click()')
  t.locator('[data-hud-control="fire"]').first.wait_for()
  t.wait_for_timeout(1200)
  stamp('CS',label(t))

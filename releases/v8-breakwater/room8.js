@@ -145,6 +145,8 @@ function oN({ name: e, settings: t, close: n, hero: r, outfit: i }) {
     const code=t.bindings?.[e.code]??e.code
     if(code==='KeyQ'||code==='KeyG')cmd('wall')
     if(code==='KeyX')d.current?.flip()
+    if(code==='KeyZ')infinitySet('scope',[1,2,4])
+    if(code==='KeyV')infinitySet('distance',[2.6,3.15,4])
     if(code==='KeyF')cmd('use')
     if(code==='Escape')pre(false)
     if(code==='Space'&&me?.air)cmd('drop')
@@ -171,7 +173,7 @@ function oN({ name: e, settings: t, close: n, hero: r, outfit: i }) {
     B('Create private room',()=>N('create',{mode}),'gold8',!k),
     H('form',{className:'join8',onSubmit:e=>{e.preventDefault();if(k&&m.length===6)N('join',{code:m})}},H('input',{placeholder:'Room code','aria-label':'Room code',value:m,maxLength:6,onChange:e=>h(e.target.value.toUpperCase().replace(/[^A-F0-9]/g,''))}),H('button',{disabled:!k||m.length!==6},'Join')),
     B('Quick duel',()=>N('quick'),'quick8',!k),B('Custom HUD',studio8),H('small',{},s?'Signed in':'Guest · Play with a friend')),
-   H('div',{},H(aN,{...o}),C.length>0&&H('details',{},H('summary',{},'Duel wins'),C.map(p=>H('div',{key:p.name},p.name+' · '+p.wins)))))
+   H('div',{},H(aN,{...o}),H(infinityProfile,{account:s}),C.length>0&&H('details',{},H('summary',{},'Duel wins'),C.map(p=>H('div',{key:p.name},p.name+' · '+p.wins)))))
   return H('article',{className:'room8'},H('header',{className:'row8'},H('h2',{},'Arena'),ping,B('Lobby',()=>{if(g&&k)N('leave');n()})),body)
  }
  const play=()=>{
@@ -203,15 +205,17 @@ function oN({ name: e, settings: t, close: n, hero: r, outfit: i }) {
    const label=name==='barrier'?'GLOO WALL':name==='medkit'?'MEDIKIT':name==='jump'?'JUMP':name==='run'?'RUN':null
    return H('button',{key:name,className:name==='barrier'?'wall83':name==='medkit'?'med83':'', 'aria-label':layout8[name][2],disabled:!k||utility&&!count,style:padStyle8(name,t),onPointerDown:press,onPointerUp:up,onPointerCancel:up,onLostPointerCapture:up,'aria-pressed':!!(name==='scope'&&P?.aim||name==='run'&&P?.run||name==='crouch'&&me.crouch)},utility?H(_.Fragment,{},H('span',{className:'onlineLabel83'},label),H('span',{className:'onlineCount83'},count)):H(_.Fragment,{},name==='run'?'»':v7Icon(name),label&&H('span',{className:'onlineLabel83'},label)))
   }
-  const outside=g.br&&!me.air&&Math.hypot(me.x,me.z)>g.zone,clock=Math.ceil(g.remaining)
-  const hint=me.car?'Exit':me.revive?'Reviving':g.players.some(q=>q.team===me.team&&q.down&&q.hp&&dist8(q,me)<3)?'Revive':g.loot?.some(a=>dist8(me,a)<3.5)?'Loot':g.vehicles?.some(a=>!a.driver&&dist8(me,a)<4)?'Drive':null
+  const outside=g.br&&!me.air&&Math.hypot(me.x-g.zx,me.z-g.zz)>g.zone,clock=Math.ceil(g.remaining)
+  const hint=me.car?'Exit':me.revive?'Reviving':g.players.some(q=>q.team===me.team&&q.down&&q.hp&&dist8(q,me)<3)?'Revive':g.supply&&!g.supply.open&&!g.supply.height&&dist8(me,g.supply)<3.5?'Claim supply':g.loot?.some(a=>dist8(me,a)<3.5)?'Loot':g.vehicles?.some(a=>!a.driver&&dist8(me,a)<4)?'Drive':null
   const radius=g.br?88:39,spot=q=>({left:50-q.x*48/radius+'%',top:50-q.z*48/radius+'%'})
   const hit=g.events.filter(v=>g.frame-v.at<19&&v.from===me.id).at(-1)
   const nm=id=>g.players.find(p=>p.id===id)?.name||''
   return H('div',{className:'battle8'},
-    H('div',{className:'radar8'},g.br&&H('div',{style:{width:96*g.zone/88+'%',height:96*g.zone/88+'%'}}),g.br&&g.vehicles.map(v=>H('i',{style:spot(v),key:v.id})),g.players.filter(p=>p.hp&&p.team===me.team).map(q=>H('span',{style:{...spot(q),background:q.id===f?'#ffbd5a':'#61dec6'},key:q.id}))),
+    g.br?H(infinityRadar,{g,me}):H('div',{className:'radar8'},g.br&&H('div',{style:{width:96*g.zone/88+'%',height:96*g.zone/88+'%'}}),g.br&&g.vehicles.map(v=>H('i',{style:spot(v),key:v.id})),g.players.filter(p=>p.hp&&p.team===me.team).map(q=>H('span',{style:{...spot(q),background:q.id===f?'#ffbd5a':'#61dec6'},key:q.id}))),
     H('div',{className:'mates8'},g.players.filter(q=>q.team===me.team&&q.id!==f).map(p=>H('div',{key:p.id},p.name,H('meter',{max:200,value:p.hp})))),
     H('div',{className:'score8'},H('b',{},g.br?g.players.filter(p=>p.hp).length+' alive':g.score.Amber),!g.br&&H('small',{},'R'+g.round),g.buy?'Buy '+Math.ceil(g.buy)+'s':g.countdown?Math.ceil(g.countdown):Math.floor(clock/60)+':'+String(clock%60).padStart(2,'0'),H('b',{},g.br?'◉ '+Math.ceil(g.zone)+'m':g.score.Cyan)),
+    P?.aim&&infinityPrefs.scope>1&&!me.car&&!!me.hp&&H('div',{className:'infScope'}),
+    !!me.hp&&!g.buy&&!me.car&&!me.air&&H('div',{className:'infLens'},B(infinityPrefs.scope+'×',()=>infinitySet('scope',[1,2,4]),'',false,{'aria-label':'Change magnification'}),B(infinityPrefs.distance===4?'Far':infinityPrefs.distance===2.6?'Near':'Mid',()=>infinitySet('distance',[2.6,3.15,4]),'',false,{'aria-label':'Camera distance'})),
     H('div',{className:'end8'},ping,B('Leave',leave)),
     !!me.hp&&!me.air&&H('div',{className:'ammo8'},B((me.slot?'M500':'M4A1')+'  '+me.ammo[me.slot]+'/'+me.reserve[me.slot],()=>{if(me.rifle&&P)P.slot=1-me.slot;else toast('Find or buy a rifle')},'',!k,{'aria-label':'Swap'}),B('⇄',()=>d.current?.flip(),'',false,{'aria-label':'Switch shoulder'})),
     H('div',{className:'feed8','aria-label':'Recent eliminations'},g.events.filter(v=>v.ko&&g.frame-v.at<90).slice(-2).map(v=>H('div',{key:v.id,className:'hud83-feed-line',title:nm(v.from)+' → '+nm(v.to)},H('span',{},nm(v.from)),H('span',{className:'hud83-feed-arrow','aria-hidden':true},'›'),H('span',{},nm(v.to))))),

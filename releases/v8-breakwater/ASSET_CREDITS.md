@@ -119,3 +119,9 @@ Original Blender 4.3 Python-authored cosmetic graphite/ceramic vest: tools/forge
 
 ## V8.8 Monster Rift
 Reuses the already credited Apex Fire original field operator, Poly Haven CC0 Red Sandstone Wall maps and Rock Face 02 scenery. All new arena geometry, elemental monsters, spell visuals and gameplay logic are original code. The standalone Three.js 0.187.0 MIT bundle uses the existing `graphics-lab-three-MIT.txt` notice. See `MONSTER-RIFT-RELEASE.md` for exact paths, credits and limitations.
+
+## V8 Infinity additions
+
+- The hangar, fjord, coast dressing, supply plane, radar, map marks, foliage, building variation, animated vehicles, parachutes, impacts and crate effects are original procedural game geometry, drawings and code. They reuse the project's materials and the licensed assets listed above. See `field-operator-MIT.txt`, `graphics-lab-three-MIT.txt`, `HORSE87-CREDITS.md` and `rapier-license.txt`. These V8 builds retain the project's stylized alternate operators.
+- `web-assets/infinity-theme.mp3` and `web-assets/infinity-foley.mp3` are original generated instrumental music and sound design made with OpenAI Sound for this project, converted to MP3. No external tracks were sampled. These files are distinct from the MIT and CC0 resources. Use is subject to applicable service terms.
+- The earlier release notes are historical. The shipped client starts with the existing production JavaScript, CSS and GLB files in `web-assets`. The asset manifest lists the actual shipped paths. Some older art source projects and authoring scripts referenced above are outside the packaged release. Prior ownership and clearances beyond supplied notices have not been independently audited.

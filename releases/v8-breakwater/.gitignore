@@ -1,0 +1,13 @@
+__pycache__/
+node_modules/
+server/public/
+ApexV8*.html
+*.log
+*.jpg.tmp
+*.zip
+*.sqlite*
+node_modules
+ApexV8-*.jpg
+V7-*.jpg
+error-*.jpg
+HUD8.jpg

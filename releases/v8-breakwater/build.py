@@ -148,6 +148,8 @@ from patchHorse87 import upgradeHorse87
 s=upgradeHorse87(s)
 from patchRift88 import upgradeRift88
 s=upgradeRift88(s)
+from patchInfinity import upgradeInfinity,shellInfinity
+s=upgradeInfinity(s)
 s=s.replace('V8 Breakwater','V8.8 Monster Rift')
 
 h=P('live.html').read_text().replace('V4 Visual Preview','V8.8 Monster Rift').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.8 • Monster Rift')
@@ -155,6 +157,7 @@ if re.fullmatch(r'[0-9a-f]{40}',os.getenv('RAILWAY_GIT_COMMIT_SHA','')):
  h=h.replace('da4f1faa8ecb01afcbc249d172a481f852945985',os.environ['RAILWAY_GIT_COMMIT_SHA'])
 h=re.sub('<script type="module" crossorigin src="[^"]+"></script>',lambda m:'<script type="module">'+s+'</script>',h)
 h=re.sub('<link rel="stylesheet" crossorigin href="[^"]+">',lambda m:'<style>'+c.read_text()+P('polar.css').read_text()+P('v7.css').read_text()+P('v8.css').read_text()+P('title87.css').read_text()+P('emote87.css').read_text()+P('csShop87.css').read_text()+P('touchDrag87.css').read_text()+'</style>',h)
+h=shellInfinity(h)
 P('ApexV8Web.html').write_text(h)
 def asset(m):
  f=P(m[0][1:]);mime=mimetypes.guess_type(f.name)[0] or 'application/octet-stream'

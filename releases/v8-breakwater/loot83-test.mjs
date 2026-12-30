@@ -26,7 +26,8 @@ for(let i=0;i<8;i++){
  assert(loot.filter(q=>dist8(q,{x,z})<=21.2).length>=11,'missing landing district supply')
 }
 const source=readFileSync(new URL('land8.js',import.meta.url),'utf8')
-assert(source.includes('island8().loot.length),pose=new wc()'),'online renderer instance buffer must fit all loot')
+const capacity=source.match(/island8\(\)\.loot\.length\+(\d+)\),pose=new wc\(\)/)
+assert(capacity&&Number(capacity[1])>=island8().boxes.filter(q=>q.kind==='crate').length,'renderer must fit all base loot plus one pickup per destroyed crate')
 console.log('Online layout: 36 → 108 pickups, all 8 districts supplied, type and renderer capacity verified')
 
 function match(mode,n){

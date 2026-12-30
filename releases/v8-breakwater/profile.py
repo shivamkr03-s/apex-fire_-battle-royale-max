@@ -33,7 +33,7 @@ with sync_playwright() as pw:
   activate('.mode-primary-grid button:has-text("CS Ranked")')
   if page.locator('.mode-close').count():activate('.mode-close')
   activate('.launch')
-  page.get_by_text('READY NOW',exact=True).evaluate('el=>el.click()')
+  page.locator('.shop87-ready').evaluate('el=>el.click()')
   page.wait_for_selector('canvas[data-terrain=college]')
   page.wait_for_timeout(3000)
   result=page.evaluate(sample,60)

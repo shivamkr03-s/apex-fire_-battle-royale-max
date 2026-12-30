@@ -1,6 +1,6 @@
 const layout8={fire:[86.3,73.5,'Fire'],joystick:[18.6,70,'Move'],scope:[95,46,'Aim'],jump:[96,69,'Jump'],reload:[77.2,86,'Reload'],crouch:[93,90,'Crouch'],run:[24,46,'Run'],left:[30,34,'Left fire'],barrier:[73,57,'Gloo Wall'],medkit:[68,76,'Medikit'],bag:[30,90,'Backpack'],bandage:[33,61,'Bandage'],skill:[40,77,'Skill']}
 function default8(n=2){
- const o={left:n>2?'always':'off',hold:false,gyro:false,haptic:false,preview:false,camera:1,drag:1,dot:.8,x2:.7,x4:.5,sniper:.34,custom:false,hand:false}
+ const o={left:n>2?'always':'off',hold:false,gyro:false,haptic:false,preview:false,globalAlpha:1,camera:1,drag:1,dot:.8,x2:.7,x4:.5,sniper:.34,custom:false,hand:false}
  for(const [key,[x,y]] of Object.entries(layout8))o[key]=[x,y,1,key==='fire'?.91:.83]
  if(n>3)o.scope=[73,34,1,.8]
  if(n>4)o.jump=[55,31,1,.8]
@@ -87,6 +87,7 @@ function padStyle8(key,t,o=pad8){
  const {x,y,r,alpha}=fitCache8.rects[key],d=2*r
  const p={left:x-r,top:y-r,width:d,height:d,'--sz':d+'px',opacity:alpha,bottom:'auto',right:'auto',touchAction:'none'}
  if(t&&!o.custom){p.transform=v7Layout(t,key).transform;p.opacity=t.hudLayout?.[key]?.opacity??alpha}
+ p.opacity=Math.max(.16,p.opacity*Math.min(1,o.globalAlpha??1))
  return p
 }
 function gain8(aim,k,fire){k=String(k).toLowerCase();return (fire?pad8.drag:pad8.camera)*(aim?k.includes('snip')||k.includes('8')?pad8.sniper:k.includes('4')?pad8.x4:k.includes('2')?pad8.x2:pad8.dot:1)}
@@ -111,7 +112,7 @@ function studio8(){
    b.hidden=key==='left'&&o.left==='off';b.className=k===key?'focus8':''
    b.setAttribute('aria-pressed',String(k===key))
    if(b.hidden)continue
-   b.style.cssText='left:'+(r.x-r.r)+'px;top:'+(r.y-r.r)+'px;width:'+2*r.r+'px;height:'+2*r.r+'px;opacity:'+r.alpha
+   b.style.cssText='left:'+(r.x-r.r)+'px;top:'+(r.y-r.r)+'px;width:'+2*r.r+'px;height:'+2*r.r+'px;opacity:'+Math.max(.16,r.alpha*(o.globalAlpha??1))
    if(a.some(z=>overlap8(r,z)))conflict=true
    a.push(r)
   }
@@ -163,9 +164,9 @@ function studio8(){
  function draw(){
   root.querySelector('[data-op=tab]').textContent=aim?'Layout':'Aim'
   edit.innerHTML=aim?'<div>'+B('left','Left fire · '+o.left)+B('hold',o.hold?'Hold ADS':'Toggle ADS')+'</div><div>'+B('haptic','Haptics '+(o.haptic?'on':'off'))+B('gyro','Gyro '+(o.gyro?'on':'off'))+B('preview',o.preview?'Wall preview':'Quick wall')+'</div>'+['camera','drag','dot','x2','x4','sniper'].map((id,i)=>range(id,['Camera','Fire drag','Red dot','2×','4×','Sniper'][i],o[id],10,200)).join(''):
-   '<div>'+[2,3,4,5].map(n=>B('p'+n,n+' fingers')).join('')+'</div><div><select aria-label="Control">'+Object.entries(layout8).map(([key,v])=>'<option value="'+key+'" '+(k===key?'selected':'')+'>'+v[2]+'</option>').join('')+'</select>'+B('mirror',o.hand?'Right hand':'Left hand')+B('move','Move panel')+B('fit','Fit')+'</div>'+range(2,'Size',o[k][2],68,160)+range(3,'Opacity',o[k][3],25,100)+'<div>'+['←','↑','↓','→','Undo','Redo','Reset'].map(v=>B(v,v)).join('')+'</div><div>'+[1,2,3].map(n=>B('w'+n,'Save '+n)+B('r'+n,'Use '+n)).join('')+'</div><div>'+B('export','Export')+B('import','Import')+'<input type=file hidden accept=".json"></div>'
+   '<div>'+[2,3,4,5].map(n=>B('p'+n,n+' fingers')).join('')+'</div><div><select aria-label="Control">'+Object.entries(layout8).map(([key,v])=>'<option value="'+key+'" '+(k===key?'selected':'')+'>'+v[2]+'</option>').join('')+'</select>'+B('mirror',o.hand?'Right hand':'Left hand')+B('move','Move panel')+B('fit','Fit')+'</div>'+range(2,'Size',o[k][2],68,160)+range(3,'Opacity',o[k][3],25,100)+range('globalAlpha','All controls',o.globalAlpha??1,40,100)+'<div>'+['←','↑','↓','→','Undo','Redo','Reset'].map(v=>B(v,v)).join('')+'</div><div>'+[1,2,3].map(n=>B('w'+n,'Save '+n)+B('r'+n,'Use '+n)).join('')+'</div><div>'+B('export','Export')+B('import','Import')+'<input type=file hidden accept=".json"></div>'
   const sel=edit.querySelector('select');if(sel)sel.onchange=()=>{k=sel.value;draw()}
-  for(const x of edit.querySelectorAll('[type=range]')){x.onpointerdown=undo;x.oninput=()=>{(aim?o:o[k])[x.dataset.range]=+x.value/100;x.nextElementSibling.textContent=x.value+'%';paint()}}
+  for(const x of edit.querySelectorAll('[type=range]')){x.onpointerdown=undo;x.oninput=()=>{(aim||x.dataset.range==='globalAlpha'?o:o[k])[x.dataset.range]=+x.value/100;x.nextElementSibling.textContent=x.value+'%';paint()}}
   paint()
  }
  const close=()=>{window.removeEventListener('resize',paint);root.close();root.remove()}

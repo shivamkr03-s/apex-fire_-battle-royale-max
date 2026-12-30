@@ -32,9 +32,4 @@ def upgradeBike87(s):
  # so both detailed/fallback models retain their own authored wheel meshes.
  edit('}(n,r,t):sO(n,r,!!t),{group:n,wheels:r}}',
       '}(n,r,t):sO(n,r,!!t),vehicleVariant87(n,e),{group:n,wheels:r}}')
- # Actual online server fleet uses car models and no fuel. Give its existing
- # cars equivalent distinct cosmetics; no network schema or physics change.
- edit('const cars=island8().vehicles.map(()=>{','const cars=island8().vehicles.map((_,idx)=>{')
- edit("g.add(b.build('Trail 4x4',new X({metalness:.26,roughness:.54}),true));scene.add(g);return g",
-      "g.add(b.build('Trail 4x4',new X({metalness:.26,roughness:.54}),true));vehicleVariant87(g,'jeep',idx);scene.add(g);return g")
  return P('bikeRider87.js').read_text()+'\n'+s

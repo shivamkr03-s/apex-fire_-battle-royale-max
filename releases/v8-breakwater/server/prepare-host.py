@@ -25,7 +25,7 @@ for name in sorted(refs):
     assert asset.is_file() and not asset.is_symlink(), 'Missing client asset: '+name
     shutil.copyfile(asset,out/name)
 licenses=public/'licenses';licenses.mkdir(exist_ok=True)
-for name in ['ASSET_CREDITS.md','field-operator-MIT.txt','rapier-license.txt','graphics-lab-three-MIT.txt']:
+for name in ['ASSET_CREDITS.md','HORSE87-CREDITS.md','field-operator-MIT.txt','rapier-license.txt','graphics-lab-three-MIT.txt']:
     shutil.copyfile(name,licenses/name)
 shutil.copyfile('server/vendor/ws/LICENSE',licenses/'ws-MIT.txt')
 print(f'Hosted index: {(public/"index.html").stat().st_size:,} bytes, {len(refs)} client assets. No server/database files in public.')

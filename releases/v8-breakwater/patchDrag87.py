@@ -32,7 +32,7 @@ def upgradeDrag87(s):
     edit("onPointerDown:e=>{if(!P||!ee.current.begin(e.pointerId))return;try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}e.currentTarget.xy=[e.clientX,e.clientY];P.fire=P.tap=true;buzz8()},",
          "onPointerDown:e=>{if(!P||!ee.current.begin(e.pointerId,e.clientX,e.clientY,e.currentTarget,P))return;try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}P.fire=P.tap=true;buzz8()},")
     edit("onPointerMove:e=>{const q=e.currentTarget.xy;if(!q||!P||!ee.current.owns(e.pointerId))return\n      const move=ft(e.clientX-q[0],e.clientY-q[1],t),rate=.0027*t.sensitivity*gain8(P.aim,'',true)\n      P.yaw-=move.dx*rate;P.pitch=V.clamp(P.pitch-move.dy*rate,-.83,.83);q[0]=e.clientX;q[1]=e.clientY},",
-         "onPointerMove:e=>{if(!P||!fireDragControls87.has(P))return;const delta=ee.current.move(e.pointerId,e.clientX,e.clientY);if(!delta)return\n      const move=dragLook87(delta,t,P.aim,''),rate=.0027*t.sensitivity\n      P.yaw-=move.dx*rate;P.pitch=V.clamp(P.pitch-move.dy*rate,-.83,.83)},")
+         "onPointerMove:e=>{if(!P||!fireDragControls87.has(P))return;const delta=ee.current.move(e.pointerId,e.clientX,e.clientY);if(!delta)return\n      const move=dragLook87(delta,t,P.aim,String(infinityPrefs.scope)),rate=.0027*t.sensitivity\n      P.yaw-=move.dx*rate;P.pitch=V.clamp(P.pitch-move.dy*rate,-.83,.83)},")
     edit("onPointerUp:e=>end(e),onPointerCancel:e=>end(e,true),onLostPointerCapture:e=>end(e)},v7Icon('fire'))",
          "onPointerUp:e=>end(e),onPointerCancel:e=>end(e,true),onLostPointerCapture:e=>end(e,true)},v7Icon('fire'))")
     edit("className:'fire8','aria-label':left?'Left fire':'Fire',disabled:!k",
