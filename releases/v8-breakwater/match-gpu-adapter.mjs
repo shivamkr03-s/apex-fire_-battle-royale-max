@@ -36,7 +36,7 @@ export function createMatchGpuPresentation(stage,options={}){
  }
  function fail(reason){
   if(closed||state==='fallback')return
-  status('fallback',reason);delete screen.dataset.gpuDraws;delete screen.dataset.gpuTriangles;restore();detachGpu()
+  status('fallback',reason);delete screen.dataset.gpuDraws;delete screen.dataset.gpuTriangles;delete screen.dataset.gpuQueuePending;delete screen.dataset.gpuQueueSkipped;delete screen.dataset.gpuQueueCompleted;delete screen.dataset.gpuQueueMs;restore();detachGpu()
   // If paused there may not be another normal schedule tick.
   if(stage.paused&&!stage.disposed)queueMicrotask(()=>{if(!stage.disposed&&state==='fallback')try{legacy.render(stage.scene,stage.camera)}catch{}})
  }
@@ -75,7 +75,7 @@ export function createMatchGpuPresentation(stage,options={}){
     const size=legacy.getSize?.({set(x,y){this.x=x;this.y=y;return this},x:0,y:0})
     const viewport={width:size?.x||screen.clientWidth||1280,height:size?.y||screen.clientHeight||720,ratio:legacy.getPixelRatio?.()||1}
     const nextStats=bridge.render(stage.scene,stage.camera,viewport)
-    if(state==='active'&&nextStats){stats=nextStats;screen.dataset.gpuDraws=String(stats.draws);screen.dataset.gpuTriangles=String(stats.triangles)}
+    if(state==='active'&&nextStats){stats=nextStats;screen.dataset.gpuDraws=String(stats.draws);screen.dataset.gpuTriangles=String(stats.triangles);if(stats.queue){screen.dataset.gpuQueuePending=String(stats.queue.pending);screen.dataset.gpuQueueSkipped=String(stats.queue.skipped);screen.dataset.gpuQueueCompleted=String(stats.queue.completed);screen.dataset.gpuQueueMs=stats.queue.lastQueueMs.toFixed(1)}}
     return state==='active'
    }catch(e){fail(e?.message??e);return false}
   },

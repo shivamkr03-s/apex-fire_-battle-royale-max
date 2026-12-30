@@ -211,6 +211,35 @@ export class MatchMaterials {
  }
  dispose(){for(const item of this.owned)item.dispose?.();this.owned.clear()}
 }
+// WebGPU's queue is asynchronous. Cap outstanding frames rather than
+// allowing stale presentations to accumulate while simulation continues.
+export function createGpuQueueGate94(queue,limit=2,now=()=>performance.now(),onFailure=()=>{}){
+ let pending=0,skipped=0,submitted=0,completed=0,lastQueueMs=0,closed=false
+ return {
+  reserve(){if(closed)return null;if(pending>=limit){skipped++;return null}
+   pending++;let used=false;const start=now()
+   return {
+    submit(){
+     if(used)throw Error('GPU submission token already used');used=true;submitted++
+     let work
+     try{work=Promise.resolve(queue.onSubmittedWorkDone())}
+     catch(e){work=Promise.reject(e)}
+     return work.then(()=>{
+      pending=Math.max(0,pending-1);completed++;lastQueueMs=Math.max(0,now()-start)
+      return true
+     },error=>{
+      pending=Math.max(0,pending-1)
+      if(!closed)onFailure(error?.message??String(error))
+      return false
+     })
+    },
+    cancel(){if(!used){used=true;pending=Math.max(0,pending-1)}}
+   }
+  },
+  close(){closed=true},
+  snapshot(){return {pending,skipped,submitted,completed,lastQueueMs}}
+ }
+}
 export async function createMatchGpu(scene,camera,canvas,options={}){
  if(!globalThis.navigator?.gpu)throw Error('WebGPU unavailable in this browser')
  let renderer
@@ -226,34 +255,45 @@ export async function createMatchGpu(scene,camera,canvas,options={}){
   renderer.shadowMap.enabled=options.quality!=='low'
   renderer.shadowMap.type=T.PCFShadowMap
   const mats=new MatchMaterials(scene),gpuCamera=camera.clone(),device=renderer.backend.device
+  const gate=createGpuQueueGate94(device.queue,2,()=>performance.now(),reason=>options.onFailure?.(reason))
   let width=0,height=0,ratio=0,closed=false,validated=false,validating=false,lastShadow=-Infinity
-  const stats=()=>({draws:renderer.info.render.drawCalls??renderer.info.render.calls??0,triangles:renderer.info.render.triangles??0,textures:renderer.info.memory.textures??0,width:canvas.width,height:canvas.height,materials:{...mats.lastStats},adapter:device?.adapterInfo?.description||'WebGPU adapter'})
+  const stats=()=>({draws:renderer.info.render.drawCalls??renderer.info.render.calls??0,triangles:renderer.info.render.triangles??0,textures:renderer.info.memory.textures??0,width:canvas.width,height:canvas.height,materials:{...mats.lastStats},adapter:device?.adapterInfo?.description||'WebGPU adapter',queue:gate.snapshot()})
   return {
    renderer,
    render(scene,camera,viewport){
     if(closed)throw Error('WebGPU presentation disposed')
-    const w=Math.max(1,viewport.width|0),h=Math.max(1,viewport.height|0),dpr=Math.max(.5,Number(viewport.ratio)||1)
-    if(w!==width||h!==height||dpr!==ratio){width=w;height=h;ratio=dpr;renderer.setPixelRatio(ratio);renderer.setSize(width,height,false)}
-    gpuCamera.copy(camera,false);gpuCamera.coordinateSystem=T.WebGPUCoordinateSystem;gpuCamera.updateProjectionMatrix();gpuCamera.updateMatrixWorld(true)
-    const validatingNow=!validated&&!validating
-    if(validatingNow){validating=true;device.pushErrorScope('validation')}
-    const now=performance.now(),shadowDue=now-lastShadow>=100
-    if(shadowDue)lastShadow=now
-    try{mats.draw(scene,gpuCamera,()=>renderer.render(scene,gpuCamera),shadowDue)}
-    finally{
+    // No legacy fallback on a busy queue: preserve the last visible GPU
+    // canvas and let the next free frame render the newest scene state.
+    const token=gate.reserve()
+    if(!token)return stats()
+    let validatingNow=false,submitted=false,work
+    try{
+     const w=Math.max(1,viewport.width|0),h=Math.max(1,viewport.height|0),dpr=Math.max(.5,Number(viewport.ratio)||1)
+     if(w!==width||h!==height||dpr!==ratio){width=w;height=h;ratio=dpr;renderer.setPixelRatio(ratio);renderer.setSize(width,height,false)}
+     gpuCamera.copy(camera,false);gpuCamera.coordinateSystem=T.WebGPUCoordinateSystem;gpuCamera.updateProjectionMatrix();gpuCamera.updateMatrixWorld(true)
+     validatingNow=!validated&&!validating
+     if(validatingNow){validating=true;device.pushErrorScope('validation')}
+     const now=performance.now(),shadowDue=now-lastShadow>=100
+     if(shadowDue)lastShadow=now
+     mats.draw(scene,gpuCamera,()=>renderer.render(scene,gpuCamera),shadowDue)
+     work=token.submit();submitted=true
+    }finally{
+     if(!submitted)token.cancel()
      if(validatingNow){
       const err=device.popErrorScope()
-      Promise.all([err,device.queue.onSubmittedWorkDone()]).then(([e])=>{
+      // Observe the existing gate promise, not a second GPU fence.
+      if(work)Promise.all([err,work]).then(([e,ok])=>{
        if(closed)return
        validating=false
        if(e)options.onFailure?.(e.message||'WebGPU validation failed')
-       else {validated=true;options.onReady?.(stats())}
+       else if(ok){validated=true;options.onReady?.(stats())}
       }).catch(e=>{if(!closed)options.onFailure?.(e.message||String(e))})
+      else Promise.resolve(err).catch(()=>{})
      }
     }
     return stats()
    },
-   dispose(){if(closed)return;closed=true;mats.dispose();renderer.dispose()}
+   dispose(){if(closed)return;closed=true;gate.close();mats.dispose();renderer.dispose()}
   }
  }catch(e){renderer?.dispose();throw e}
 }

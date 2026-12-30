@@ -45,7 +45,9 @@ function frameV6(stage){
  stage.forgedReflectionInterval=med>39?250:med>29?150:100
  screen.dataset.reflectionInterval=m.reflectionSuppressed?'adaptive-off':String(stage.forgedReflectionInterval)
  const gpu=stage.matchGpu?.stats,render=matchPresentationInfo(stage).render
- const line=(gpu?'WebGPU · '+gpu.adapter:m.gpu)+'\n'+(gpu?.width??screen.width)+' × '+(gpu?.height??screen.height)+'   '+(1000/med).toFixed(1)+' median FPS   p95 '+p95.toFixed(1)+' ms\n'+render.calls+' draws   '+render.triangles+' triangles'
+ screen.dataset.frameRateKind='callback';screen.dataset.documentVisibility=document.visibilityState??(document.hidden?'hidden':'visible')
+ const queue=gpu?.queue
+ const line=(gpu?'WebGPU · '+gpu.adapter:m.gpu)+'\n'+(gpu?.width??screen.width)+' × '+(gpu?.height??screen.height)+'   '+(1000/med).toFixed(1)+' median FPS (callbacks)   p95 '+p95.toFixed(1)+' ms\n'+render.calls+' draws   '+render.triangles+' triangles'+(queue?'\nGPU queue '+queue.pending+'/2 · '+queue.skipped+' coalesced · '+queue.lastQueueMs.toFixed(1)+' ms completion':'')
  screen.dataset.performance=line
  if(!showMeter)return
  let box=document.getElementById('v6-meter')
