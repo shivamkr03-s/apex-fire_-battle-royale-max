@@ -95,3 +95,18 @@ email addresses or Google passwords are sent or saved by the local account
 method. Nothing changes in the account database, API credentials, cookies
 or provider verification. The live Google button still requires the owner
 to configure their official OAuth client ID and server-side secret.
+
+### V9.6 adaptive software fallback
+The local and online Auto-resolution modes previously excluded software WebGL,
+so a slow browser could continue drawing at full CSS pixel density even under
+sustained overload. The same bounded resolution controller now uses a
+conservative 10-FPS target for software fallback, leaves the explicit quality
+preset and manual resolution untouched, recovers toward its original ceiling
+when rendering stabilizes, and ignores hidden/resume gaps in the online loop.
+The online intentional 100-ms throttle itself no longer counts as overload.
+The local diagnostic correctly identifies Auto resolution even for Cinematic.
+This does not change simulation or claim a particular hardware frame rate.
+
+Actual Chromium software CS: 844 px CSS width, 708 px backing buffer
+(0.84 ratio), Cinematic preset/Auto remained stored, HUD visible, no page
+exception. This verifies adaptive resolution, not physical GPU FPS.

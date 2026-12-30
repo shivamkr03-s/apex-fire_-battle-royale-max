@@ -8,7 +8,7 @@ i=s.index('function mM('); j=s.index('var hM=',i)
 s=upgradeUltra87(s[:i]+Path('scene8.js').read_text()+'\n'+s[j:])
 assert s.count('autoResolution87(e,!document.hidden)')==1
 assert s.count('Cinematic · Auto resolution')==1
-assert s.count('!this.config.resolutionScale&&!this.paused&&!this.overlay&&!this.isSoftwareGl')==1
+assert s.count('!this.config.resolutionScale&&!this.paused&&!this.overlay&&!document.hidden')==1
 assert s.count('this.config.resolutionScale?this.maxRatio:Math.min(this.maxRatio,.85)')==1
 # The previous startup-safe explicit LOW recovery must remain available.
 assert s.count('graphicsPreset:`low`,resolutionScale:0,frameLimit:30')==2
@@ -56,8 +56,14 @@ for(let t=200000;t<210000;t+=100)sample(t,false);
 assert.equal(online.ratio,last);sample(300000,true);assert.equal(online.ratio,last);
 const fixed=makeRenderer();const manual=onlineResolution87(fixed,{resolutionScale:1},false);
 for(let t=0;t<20000;t+=50)manual(t);assert.equal(fixed.ratio,2);
-const software=makeRenderer();const sw=onlineResolution87(software,{resolutionScale:0},true);
-for(let t=0;t<20000;t+=50)sw(t);assert.equal(software.ratio,2);
+const software=makeRenderer();software.ratio=initialPixelRatio87(software,'ultra',0,true,3,true);const sw=onlineResolution87(software,{resolutionScale:0},true);
+for(let t=0;t<10000;t+=100)sw(t);assert.equal(software.ratio,1);
+for(let t=10000;t<24000;t+=700)sw(t);assert.ok(software.ratio<=.7&&software.ratio>=.65,software.ratio);
+const down=software.ratio;sw(50000,false);sw(52000,true);assert.equal(software.ratio,down);
+for(let t=52100;t<100000;t+=100)sw(t);assert.ok(software.ratio>down&&software.ratio<=1);
+assert.equal(resolutionTarget96(60,true),10);assert.equal(resolutionTarget96(30,false),30);
+const swFixed=makeRenderer();const swManual=onlineResolution87(swFixed,{resolutionScale:.75},true);
+for(let t=0;t<20000;t+=700)swManual(t);assert.equal(swFixed.ratio,2);
 let q={slow:0,stable:0},local=1.25;
 for(let t=0;t<10;t++){const step=pP(q,local,2,65,60,true);q=step.state;local=step.ratio}
 assert.ok(local<1.25&&local>=.65);

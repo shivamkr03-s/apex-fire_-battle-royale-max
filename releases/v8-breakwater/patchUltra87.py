@@ -12,6 +12,13 @@ function initialPixelRatio87(renderer,preset,manual,software,pixelRatio,touch){
  renderer.apexAutoRatioMax87=max;
  return !manual&&!software&&touch&&preset==='ultra'?Math.min(max,1.25):max;
 }
+// Software fallback intentionally targets a conservative 10 FPS rather than
+// treating the online loop's 100ms throttle as overload. Auto mode may still
+// shrink the buffer when actual visible software frames take much longer.
+function resolutionTarget96(limit,software){
+ const target=Number.isFinite(limit)&&limit>0?limit:60;
+ return software?Math.min(10,target):target;
+}
 // Presentation only: no simulation/network/weapon state is modified. Long gaps
 // (hidden tab, resumed phone, startup) are not interpreted as GPU pressure.
 function onlineResolution87(renderer,config,software){
@@ -19,14 +26,14 @@ function onlineResolution87(renderer,config,software){
  const max=renderer.apexAutoRatioMax87??renderer.getPixelRatio();
  return (now,active=true)=>{
   const delta=now-previous;previous=active?now:NaN;
-  if(config.resolutionScale>0||software||!active||!Number.isFinite(delta)||delta<=0||delta>10000){elapsed=0;frames=0;quality=fP();slowGap=0;return;}
+  if(config.resolutionScale>0||!active||!Number.isFinite(delta)||delta<=0||delta>10000){elapsed=0;frames=0;quality=fP();slowGap=0;return;}
   // One long interruption can be tab suspension. Repeated visible slow
   // frames are genuine overload, and must not reset adaptive resolution.
   if(delta>500){if(++slowGap===1){elapsed=0;frames=0;quality=fP();return;}}
   else slowGap=0;
   elapsed+=delta;frames++;
   if(elapsed<1000)return;
-  const change=pP(quality,renderer.getPixelRatio(),max,elapsed/frames,config.frameLimit||60,true);
+  const change=pP(quality,renderer.getPixelRatio(),max,elapsed/frames,resolutionTarget96(config.frameLimit,software),true);
   quality=change.state;elapsed=0;frames=0;
   if(change.changed)renderer.setPixelRatio(change.ratio);
  }
@@ -43,7 +50,9 @@ def upgradeUltra87(s):
     edit('this.maxRatio=n.getPixelRatio(),this.scene.add(this.world.group)','this.maxRatio=n.apexAutoRatioMax87??n.getPixelRatio(),this.scene.add(this.world.group)')
     # Previously Ultra specifically disabled adaptive rendering. Default Ultra is
     # now adaptive whenever Auto resolution is selected; manual scale stays fixed.
-    edit('!this.config.resolutionScale&&this.config.graphicsPreset!==`ultra`&&!this.paused&&!this.overlay','!this.config.resolutionScale&&!this.paused&&!this.overlay&&!this.isSoftwareGl')
+    edit('!this.config.resolutionScale&&this.config.graphicsPreset!==`ultra`&&!this.paused&&!this.overlay','!this.config.resolutionScale&&!this.paused&&!this.overlay&&!document.hidden')
+    edit('t,this.config.frameLimit||60,!this.config.resolutionScale&&!this.paused&&!this.overlay&&!document.hidden','t,resolutionTarget96(this.config.frameLimit,this.isSoftwareGl&&!this.matchGpu?.active),!this.config.resolutionScale&&!this.paused&&!this.overlay&&!document.hidden')
+    edit('automaticResolution:!this.config.resolutionScale&&s!==`ultra`','automaticResolution:!this.config.resolutionScale')
     edit('this.config.resolutionScale||this.config.graphicsPreset===`ultra`?this.maxRatio:Math.min(this.maxRatio,.85)','this.config.resolutionScale?this.maxRatio:Math.min(this.maxRatio,.85)')
     # The online renderer did not have the local match's frame sampling. Reuse
     # the same quality controller and respect stored manual scale/target FPS.

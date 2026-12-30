@@ -23,7 +23,7 @@ for(let i=0;i<9;i++){clock+=650;context.frameV6(stage)}
 assert.ok(suspended>0);assert.ok(reflected<9);assert.equal(canvas.dataset.reflection,'environment-adaptive');assert.match(canvas.dataset.performance,/1\.5 median FPS/)
 // Execute the actual compiled online resolution logic with the real controller.
 const controller=source.slice(source.indexOf('fP=()=>({slow:0,stable:0})'),source.indexOf('var mP=e=>e===`ultra`'))
-const helper=source.slice(source.indexOf('function onlineResolution87('),source.indexOf('// Shared pre-round equipment panel'))
+const helper=source.slice(source.indexOf('function resolutionTarget96('),source.indexOf('// Shared pre-round equipment panel'))
 vm.runInContext('const '+controller+'\n'+helper,context)
 const renderer={ratio:2,apexAutoRatioMax87:2,getPixelRatio(){return this.ratio},setPixelRatio(v){this.ratio=v}}
 const tick=context.onlineResolution87(renderer,{resolutionScale:0,frameLimit:60},false)
