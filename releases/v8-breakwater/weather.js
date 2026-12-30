@@ -66,7 +66,8 @@ function v7Weather(g) {
  scene.traverse(obj=>{
    if(obj.material===m||obj.name==='Static solar projection'||obj===g.downpour)hide.push(obj)
  })
- m.addEventListener('dispose',()=>{target.dispose();u.v7Image.value=null;g.v7Reflect=null})
+ m.addEventListener('dispose',()=>{target.dispose();u.v7Image.value=null;g.v7Reflect=null;g.v7ReflectSuspend=null})
+ g.v7ReflectSuspend=()=>{u.v7Weight.value=0}
  g.v7Reflect=now=>{
    if(now-stamp<(quality==='ultra'?33:60)||camera.position.y<level+.03)return
    stamp=now

@@ -15,11 +15,15 @@ function initialPixelRatio87(renderer,preset,manual,software,pixelRatio,touch){
 // Presentation only: no simulation/network/weapon state is modified. Long gaps
 // (hidden tab, resumed phone, startup) are not interpreted as GPU pressure.
 function onlineResolution87(renderer,config,software){
- let previous=NaN,elapsed=0,frames=0,quality=fP();
+ let previous=NaN,elapsed=0,frames=0,quality=fP(),slowGap=0;
  const max=renderer.apexAutoRatioMax87??renderer.getPixelRatio();
  return (now,active=true)=>{
-  const delta=now-previous;previous=now;
-  if(config.resolutionScale>0||software||!active||!Number.isFinite(delta)||delta<=0||delta>500){elapsed=0;frames=0;quality=fP();return;}
+  const delta=now-previous;previous=active?now:NaN;
+  if(config.resolutionScale>0||software||!active||!Number.isFinite(delta)||delta<=0||delta>10000){elapsed=0;frames=0;quality=fP();slowGap=0;return;}
+  // One long interruption can be tab suspension. Repeated visible slow
+  // frames are genuine overload, and must not reset adaptive resolution.
+  if(delta>500){if(++slowGap===1){elapsed=0;frames=0;quality=fP();return;}}
+  else slowGap=0;
   elapsed+=delta;frames++;
   if(elapsed<1000)return;
   const change=pP(quality,renderer.getPixelRatio(),max,elapsed/frames,config.frameLimit||60,true);
