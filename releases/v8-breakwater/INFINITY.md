@@ -68,3 +68,30 @@ When rendering is sustainedly overloaded and auto resolution is selected, the ex
 
 ### V9.4 WebGPU submission backpressure
 The optional WebGPU renderer previously encoded and submitted a new frame on each render callback, without checking outstanding GPU work after initial validation. A slow GPU could accumulate stale frames. The renderer now permits at most two outstanding submissions; when busy it leaves the last GPU canvas visible and renders the newest world/camera on the next free callback. No gameplay simulation or inputs are dropped by this coalescing. Queue completion promises are shared with startup validation, errors retain the existing WebGL fallback, and disposal/cancellation are covered. The actual bundled helper's deferred-queue regression attempts 150 frames while the queue cannot complete: two submitted, 148 coalesced, then rendering resumes after completion. The diagnostic meter now explicitly labels callback FPS and exposes the queue depth, coalesced count and last submission-to-completion wall time; this is not a GPU timestamp or measured physical screen refresh rate.
+
+### V9.5 software WebGL frame-loop ownership
+The old software-renderer delay returned only its initial timeout ID. If a
+GPU fence was still unsignaled after that timeout, recursive polling and the
+fence could survive cancelling or disposing a lobby, match, armory or emote
+preview. The compiled regression reproduces the original stale timer after
+the first poll. One cancellable handle now owns all subsequent poll timers,
+the final callback and the fence. Cancelling removes the actual pending timer
+and releases the fence once; context loss and unavailable fence APIs retain
+a safe delayed retry. The five existing cancellation call sites use the
+same helper, including ordinary paused-loop timeouts. Gameplay state, user
+quality preferences and WebGPU rendering are unchanged. This is a lifecycle
+fix, not a promise of higher hardware FPS.
+Actual Chromium software lobby QA additionally held one real WebGL fence in
+the unsignaled state, opened the map/mode chooser, and observed the renderer
+release it (one creation, at least nine polls, one release, zero active).
+The chooser closed and the original lobby resumed without page exceptions.
+
+### V9.5 account form feedback
+The username field no longer silently truncates a pasted email address at
+20 characters. Inline feedback explains that a game username is 3–20
+letters, digits or underscores, and the Google button is a separate flow.
+Invalid email/username or short game password cannot be submitted. No
+email addresses or Google passwords are sent or saved by the local account
+method. Nothing changes in the account database, API credentials, cookies
+or provider verification. The live Google button still requires the owner
+to configure their official OAuth client ID and server-side secret.
