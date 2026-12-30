@@ -219,7 +219,7 @@ function oN({ name: e, settings: t, close: n, hero: r, outfit: i }) {
     H('div',{className:'end8'},ping,B('Leave',leave)),
     !!me.hp&&!me.air&&H('div',{className:'ammo8'},B((me.slot?'M500':'M4A1')+'  '+me.ammo[me.slot]+'/'+me.reserve[me.slot],()=>{if(me.rifle&&P)P.slot=1-me.slot;else toast('Find or buy a rifle')},'',!k,{'aria-label':'Swap'}),B('⇄',()=>d.current?.flip(),'',false,{'aria-label':'Switch shoulder'})),
     H('div',{className:'feed8','aria-label':'Recent eliminations'},g.events.filter(v=>v.ko&&g.frame-v.at<90).slice(-2).map(v=>H('div',{key:v.id,className:'hud83-feed-line',title:nm(v.from)+' → '+nm(v.to)},H('span',{},nm(v.from)),H('span',{className:'hud83-feed-arrow','aria-hidden':true},'›'),H('span',{},nm(v.to))))),
-    !me.air&&!g.buy&&H('div',{className:'cross8'},hit?'×':'+',hit&&H('small',{},(hit.head?'Head ':'')+hit.n)),
+    !me.air&&!g.buy&&H('div',{className:'cross8'},hit?'×':'+',hit&&H('small',{},(hit.fracture?'Armor break · ':'')+(hit.head?'Head ':'')+hit.n)),
     H('div',{className:'online-health life8'},'HP '+me.hp+(me.vest?' · Armor '+me.vest:''),H('meter',{max:200,value:me.hp}),me.reload>0&&H('progress',{max:Ej[me.slot].reloadTime,value:Ej[me.slot].reloadTime-me.reload})),
     (!k||outside||me.down>0||me.healing>0||me.revive>0)&&H('div',{className:'warn8'},!k?'Reconnecting…':me.down?'Down · '+Math.ceil(me.down):outside?'Outside zone':me.revive?'Revive '+Math.ceil(me.revive):'Heal '+Math.ceil(me.healing)),
     !me.hp&&H('div',{className:'spec8'},eye?B('Watching '+eye.name+' ›',()=>watch(z=>z+1)):'Eliminated'),

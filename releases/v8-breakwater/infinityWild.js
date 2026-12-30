@@ -6,6 +6,7 @@ function infinityWild(game){
   if((!solar&&map!=='ember_coast')||!world?.group||!game.renderer)return null
   const root=new G(), TAU=2*Math.PI, geo=world.group.children.find(e=>e.userData.flightTerrainFull)?.geometry
   const routes=world.group.getObjectByName('island-pbr-road-network')?.userData.segments||[]
+  const vista=meridianField(game,{get value(){return wind.value}})
   const placeNames=solar?pE:fE, radius=world.arenaRadius, surf=geo?.attributes.position
   const preset=game.config.graphicsPreset, eco=game.isSoftwareGl||preset==='low', rich=!eco&&['high','ultra','cinematic'].includes(preset)
   const span=eco?19:rich?46:31, cell=4, cells=Math.ceil(span/cell)+1
@@ -331,6 +332,7 @@ function infinityWild(game){
       if(closed||!game.player?.position)return
       const {x,z,y}=game.player.position
       if(!Number.isFinite(x+z+y))return
+      vista(x,z)
       wind.value+=Math.min(.1,Math.max(0,Number(dt)||0))
       const air=game.player.dropState&&game.player.dropState!=='landed'
       for(const m of nearby)m.visible=Math.abs(x)<240&&!air

@@ -321,7 +321,9 @@ function infinityHangar(stage){
  renderer.domElement.dataset.hangar='fjord-09'
  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  // Smooth movement over the fjord, inside the portal. Never move the camera.
+ const port=meridianBay(stage,{bay,map,owned,rnd,turntable,pad,reduced})
  return seconds=>{
+  port(seconds)
   if(sail){
    const tick=reduced?0:seconds
    sail.position.set(-6.47+1.32*Math.sin(tick*.125),4.81+.28*Math.sin(tick*.27),-29+1.45*Math.cos(tick*.125))

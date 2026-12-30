@@ -345,7 +345,11 @@ function updateMonsters(t){
   a.tele.visible=!!e.target&&e.alive
   if(e.target){
    const radius=d.radius*(1+(state.level-1)*.025),progress=e.wind/d.wind;a.tele.position.set(e.target.x,0,e.target.z);a.tele.scale.set(radius,1,radius)
-   a.countdown.scale.setScalar(.2+.79*progress);a.fill.material.opacity=.13+.16*(1-progress)
+   a.countdown.scale.setScalar(.2+.79*progress);const last=e.wind<=.22
+   a.fill.material.color.setHex(last?0xf89b39:0xbb322e)
+   a.countdown.material.color.setHex(last?0x8effff:0xffffff)
+   a.countdown.material.opacity=last?1:.78
+   a.fill.material.opacity=last?.40:.09+.18*(1-progress)
   }
  }
 }
@@ -379,10 +383,11 @@ function updateFX(dt){
  for(const e of state.events)if(e.id>seen){
   seen=e.id;combatCue(e);let f=null
   if(e.type==='fire'){f=effectFire(e);castTimer=.42;castKind='fire'}
-  if(e.type==='lightning'){f=effectBolt(e);castTimer=.42;castKind='lightning'}
+  if(e.type==='lightning'){f=effectBolt(e,e.charged?0x68ffcb:0x9deeff);castTimer=.42;castKind='lightning'}
   if(['ward','guard','counter'].includes(e.type))f=effectRing(e,e.type==='guard'?0xffa982:0x66ffce,.67)
   if(e.type==='enemy-impact'){f=effectRing(e,new T.Color(RIFT_TYPES[e.element]?.color||'#ff663e'),.64)}
   if(e.type==='death'){f=effectRing({...e,radius:1.55},0xdeb779,.55)}
+  if(e.type==='perfect')f=effectRing(e,0x8efff4,.56)
   if(e.type==='dodge'){f=effectRing({...e,radius:.75},0x9cbaff,.4)}
   if(e.type==='reward'){f=effectRing({x:state.player.x,z:state.player.z,radius:2.2},0x84ffd0,.85)}
   if(e.type==='player-hit')damageFlashUntil=performance.now()+185
@@ -438,6 +443,11 @@ function updateHUD(){
   const b=$(key),v=p[key];b.querySelector('i').style.height=(v/base*100)+'%';b.querySelector('small').textContent=v>.02?v.toFixed(1)+'s':key==='fire'?'1 / Q':key==='lightning'?'2 / E':key==='shield'?'3 / R':'SPACE';b.setAttribute('aria-label',key+(v>.02?' recharging':' ready'))
  }
  $('shield').classList.toggle('live',p.ward>0)
+ $('lightning').classList.toggle('live',p.surge>0)
+ if(p.surge>0)$('lightning').querySelector('small').textContent='BOOST '+p.surge.toFixed(1)
+ const danger=state.enemies.filter(e=>e.alive&&e.target&&Math.hypot(p.x-e.target.x,p.z-e.target.z)<=RIFT_TYPES[e.type].radius*(1+(level-1)*.025)+.2).sort((a,b)=>a.wind-b.wind)[0]
+ if(danger&&danger.wind<=.66&&p.dodge<=0)$('dodge').querySelector('small').textContent=danger.wind<=.22?'NOW':danger.wind.toFixed(1)+'s'
+ document.body.dataset.perfect=String(p.perfect)
  const target=state.enemies.filter(e=>e.alive).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
  $('enemy').hidden=!target
  if(target){$('enemyName').textContent=RIFT_TYPES[target.type].name;$('enemyHealth').textContent='  '+Math.ceil(target.hp)+' / '+target.maxHp;$('enemyBar').style.width=target.hp/target.maxHp*100+'%'}

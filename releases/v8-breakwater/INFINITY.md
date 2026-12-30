@@ -110,3 +110,17 @@ This does not change simulation or claim a particular hardware frame rate.
 Actual Chromium software CS: 844 px CSS width, 708 px backing buffer
 (0.84 ratio), Cinematic preset/Auto remained stored, HUD visible, no page
 exception. This verifies adaptive resolution, not physical GPU FPS.
+
+## V9.7 Meridian
+
+The downloadable edition is named ApexFire-Meridian.html. Start in the rendered hangar. Enter Lobby keeps the same character and graphics context. Choose Squad preview for a local inspection, Daylight for the original mountain deck and Show face to lift the default operator's visor. Back to lobby restores the regular party. Gear previews and selection do not add human players. The loading art can remain visible while the actual 3D model is decoding.
+
+* CS local play offers a one-tap loadout when affordable. It uses current credits and buys armor when there is enough budget. The server shop keeps its existing prices. Bots vary their approach and pause between bursts. Reviving takes sustained contact and damage interrupts it.
+* On Suryagarh and Ember Coast, look for water towers, fan palms and the red signal after landing. The delivery uses ground and obstacle checks and can be skipped if no safe site is available. Online Kestrel uses its server supply location.
+* A broken armor plate is indicated on a confirmed hit. Headshots no longer halt local simulation. Low-cost touch devices retain their existing automatic preset selection.
+* In Monster Rift, dodge inside an attack warning circle in the final 0.22 seconds of windup to recharge Lightning. Cast within 2.6 seconds to break the current guard and hit harder. The timer and the orange warning zone help with timing.
+* Offline Rift is bundled into the HTML file. Google login requires a provider configuration on the online host.
+
+### Editing this release
+
+Run the normal rebuild commands above. To regenerate the optional art sources, run Blender 4.3.2 from the release folder with `blender -b -P tools/meridian_blender.py`. This replaces the two generated mesh files. For changes to the Monster Rift rules or scene, install Three.js 0.187.0 and esbuild 0.28.2 in your development folder. Run `npx esbuild monster-rift-source.mjs --bundle --format=esm --minify --outfile=web-assets/monster-rift.mjs` before rebuilding. No modelling tool is required to play the cached build.

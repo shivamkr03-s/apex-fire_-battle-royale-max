@@ -77,6 +77,7 @@ function fieldDressing(game){
  breakwaterCovers(game);breakwaterPatina(game)
  if(['suryagarh','ember_coast'].includes(game.config.mapId))coastPass(game.world)
  campusShade(game)
+ meridianCourt(game)
  if(game.config.mapId==='mill_yard')monsoon(game)
  const w=game.world, low=game.isSoftwareGl||game.config.graphicsPreset==='low'
  const n=low?260:1250, geom=new Tg(1,0)
@@ -150,7 +151,16 @@ function sentinelGear(rig,variant){
    h.pad(black,sign*.114,.038,.039,.05,.082,.086)
    h.pad(silver,sign*.134,.045,.047,.019,.052,.054)
    h.pad(steel,sign*.071,.01,.117,.046,.091,.045,-sign*.46)
-   v.pad(0xff7118,sign*.047,.061,.165,.087,.013,.008,sign*.11)
+   h.oval(0x9a9c90,sign*.049,.058,.146,.059,.042,.027)
+   v.oval(0x152735,sign*.048,.058,.153,.054,.037,.025)
+   v.pad(0xb0d1d4,sign*.067,.076,.174,.027,.003,.002,sign*.19)
+   h.oval(0x1c2427,sign*.058,-.011,.141,.047,.049,.053)
+   h.oval(0x65737a,sign*.066,-.008,.166,.038,.043,.039)
+   h.oval(0x18242b,sign*.071,-.007,.182,.034,.039,.027)
+   for(let k=0;k<11;k++){
+    let a=k*Math.PI*2/11
+    h.pad(0x4f6166,sign*.071+.019*Math.cos(a),-.007+.021*Math.sin(a),.207,.021,.002,.004,a)
+   }
    for(let j=0;j<4;j++)h.pad(black,sign*(.012+j*.009),.013,.157,.005,.04,.005,sign*.18)
    a.pad(black,sign*.119,.336,.082,.072,.244,.085,sign*.12)
    a.pad(silver,sign*.12,.392,.119,.062,.024,.025)
@@ -170,7 +180,8 @@ function sentinelGear(rig,variant){
  a.pad(amber,-.081,.369,.174,.055,.012,.008)
  const guard=h.mesh(rig.head,.54,.38);guard.name='Sentinel visor';guard.position.set(0,.085,-.032);guard.scale.set(.93,.94,.94)
  const lens=v.mesh(rig.head,.2,.21)
- lens.position.copy(guard.position);lens.scale.copy(guard.scale);lens.material.emissive.setHex(0xff4d08)
- lens.material.emissiveIntensity=1.35
+ lens.name='Sentinel lens'
+ lens.position.copy(guard.position);lens.scale.copy(guard.scale);lens.material.emissive.setHex(0x081b21);lens.material.metalness=.61;lens.material.roughness=.14
+ lens.material.emissiveIntensity=.43
  const armor=a.mesh(rig.torso,.36,.5);armor.name='Sentinel carrier';armor.position.set(0,.024,.033);breakwaterVest(rig,variant)
 }

@@ -129,3 +129,7 @@ Reuses the already credited Apex Fire original field operator, Poly Haven CC0 Re
 ## V9 Hyper Realism field release
 
 The material and eye animation work reuses the existing licensed field meshes above. The original trail mount saddle, tack, rein controls, motion blending, footfall synthesis, rider pose and spawn code adapt the same credited Quaternius CC0 horse. Existing wildlife still uses the original patrols. The new local ride uses the Idle and Walk clips with speed and saddle animation. There is no separate captured gallop. The five Monster Rift surroundings, instanced perimeter geometry, barrier and counter effects, and spatialized ability cues were created for this update. The V9 changes add no external art or music. Historical notes about wildlife and earlier engines apply to the indicated releases.
+
+## V9.7 Meridian
+
+The new reservoir and fan palm are original geometry built in Blender 4.3.2 from tools/meridian_blender.py. The editable source is Meridian.blend. The game reads its generated compact mesh stream from meridianMesh.js. The respirator, hangar lighting, signal smoke texture and courtyard marks are original geometry and shaders. Gallery preview uses the same licensed tactical rigs listed above. New content is part of this project. Original third-party notices still apply. Reference screenshots are not shipped as textures or scenes. No external game data or soundtracks have been added in this update.

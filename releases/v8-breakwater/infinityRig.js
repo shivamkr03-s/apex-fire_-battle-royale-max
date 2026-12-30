@@ -6,6 +6,8 @@ function infinityTailor(material){
  if(!['head','body','helmet','equipment','knife','pistol'].includes(kind))return
  const face=kind==='head',cloth=kind==='body',hardware=kind==='helmet'||kind==='knife'||kind==='pistol'
  material.userData.weave8=true
+ if(cloth)material.color.multiply(new K(0xb2aa95))
+ if(kind==='equipment')material.color.multiply(new K(0xa49c82))
  material.roughness=face?.58:cloth?.84:hardware?.48:.66
  material.metalness=hardware?.26:cloth||face?0:.07
  material.envMapIntensity=hardware?1.05:face?.72:.8

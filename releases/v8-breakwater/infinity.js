@@ -49,9 +49,16 @@ function infinityCanopy(scale=1){
 // Signal drop shared between the local island and the authoritative Kestrel match.
 function infinityCargo(scene){
  const node=new G(),b=new x9()
- b.box(0,.53,0,1.38,1.03,1.12,0x245267)
+ b.box(0,.53,0,1.38,1.03,1.12,0x902d25)
+ b.box(0,1.05,0,1.53,.23,1.28,0x164962)
  for(let d of [-1,1]){
-  b.box(.45*d,.57,0,.114,1.08,1.16,0xe19c4c)
+  for(let j=-5;j<=5;j++)b.box(.121*j,.47,.566*d,.051,.86,.021,0x73241a)
+  for(let j=-4;j<=4;j++)b.box(.695*d,.47,.122*j,.022,.86,.058,0x74251a)
+  b.box(.51*d,1.15,0,.073,.052,1.31,0x24323b)
+  b.box(.707*d,.55,0,.043,.96,.093,0x242a2e)
+ }
+ for(let d of [-1,1]){
+  b.box(.45*d,.57,0,.075,1.05,1.23,0x2d3536)
   b.box(0,.55,d*.592,.42,.31,.035,0xe2ded1)
   b.box(0,.55,d*.615,.25,.07,.021,0x943525)
   b.box(0,.55,d*.618,.07,.22,.021,0x943525)
@@ -59,7 +66,7 @@ function infinityCargo(scene){
  }
  node.add(b.build('Infinity rescue cache',new X({roughness:.6,metalness:.32}),true))
  const canopy=infinityCanopy(1.42);canopy.position.y=3.82;node.add(canopy)
- const smoke=new rp(new Tg(1,1),new yd({transparent:true,opacity:.17,depthWrite:false,color:0xff632d}),12),o=new wc()
+ const {smoke,update}=meridianSmoke()
  smoke.frustumCulled=false;node.add(smoke);scene.add(node);node.visible=false
  let flying=false,landed=false
  return (v,time,dist)=>{
@@ -72,12 +79,8 @@ function infinityCargo(scene){
   node.rotation.y=v.height>0?Math.sin(time*.002)*.2:0
   smoke.visible=!canopy.visible
   if(!smoke.visible)return
-  for(let i=0;i<12;i++){
-   const a=(i/12+time*.00021)%1
-   o.position.set(-.5+a*2.3+Math.sin(a*12+time*.002)*a*.46,1+a*7.2,Math.cos(a*13+time*.001)*.36)
-   o.scale.setScalar(.19+Math.sin(a*2.8)*.59);o.updateMatrix();smoke.setMatrixAt(i,o.matrix)
-  }
-  smoke.instanceMatrix.needsUpdate=true
+  update(time,dist)
+
  }
 }
 // Pick a verified, reachable loot position outside building footprints. Remain on
@@ -93,16 +96,14 @@ function infinityRescue(game){
   const at=player.position
   if(start===null){
    start=game.stepTime
-   const targets=game.world.lootSpots.filter(q=>q.position&&q.position.distanceTo(at)>13&&q.position.distanceTo(at)<160)
-   targets.sort((a,b)=>Math.abs(a.position.distanceTo(at)-46)-Math.abs(b.position.distanceTo(at)-46))
-   const target=targets.find(q=>!game.world.obstacles.some(o=>inside8(o,q.position.x,q.position.z,1.2)))||targets[0]
+   const target=meridianDrop(game.world,at,player.yaw)
    if(!target){complete=true;return}
-   drop={x:target.position.x,z:target.position.z,y:target.position.y,height:44,open:false}
+   drop={...target,height:44,open:false}
   }
   const sec=game.stepTime-start
-  if(sec<4||!drop)return
+  if(sec<2||!drop)return
   const dist=dist8(at,drop)
-  drop.height=Math.max(0,43.9-(sec-4)*4.7)
+  drop.height=Math.max(0,43.9-(sec-2)*5.45)
   if(drop.height===0&&!pick){
    game.spawnPickup(new U(drop.x,drop.y,drop.z),'supply_drop','Infinity cache · Blue Draco','ak47_blue_draco')
    pick=game.world.lootSpots.at(-1)
@@ -110,6 +111,7 @@ function infinityRescue(game){
   }
   drop.open=!!pick?.collected
   crate(drop,game.stepTime*1000,dist)
+  if(game.renderer)game.renderer.domElement.dataset.cacheState=drop.open?'claimed':drop.height>0?'descending':'signal'
   const bearing=(Math.atan2(drop.x-at.x,drop.z-at.z)-player.yaw)
   const side=Math.sin(bearing),dir=Math.cos(bearing)<-.68?'Behind':Math.abs(side)<.2?'Ahead':side>0?'Left':'Right'
   if(drop.open){complete=true;infinitySound.fx(0);tip.hidden=true;return}

@@ -1,5 +1,7 @@
 from pathlib import Path
 def upgradeInfinity(s):
+    from patchMeridian import meridian
+    s=meridian(s)
     def edit(old,new):
         nonlocal s
         assert s.count(old)==1,(old,s.count(old))
@@ -28,7 +30,7 @@ def upgradeInfinity(s):
     edit('`Selected mode`','`Mode`')
     s=s.replace('V8 Breakwater','V8 Infinity').replace('Coastal Command','Infinity').replace('COASTAL COMMAND','INFINITY')
     s=s.replace('V8 Infinity','V9 Hyper Realism').replace('`Infinity`','`V9`').replace('`INFINITY`','`HYPER REALISM`').replace('` PROJECT INFINITY`','` PROJECT HYPER REALISM`')
-    return '\n'.join(Path(f).read_text() for f in ['infinity.js','trailMount.js','infinityRig.js','infinityHangar.js','infinityScenery.js','infinityWild.js'])+'\n'+s
+    return '\n'.join(Path(f).read_text() for f in ['meridianCombat.js','meridianMesh.js','meridianField.js','meridianStage.js','infinity.js','trailMount.js','infinityRig.js','infinityHangar.js','infinityScenery.js','infinityWild.js'])+'\n'+s
 
 def shellInfinity(html):
     loader="""<div id="infLoading" role="status"><div>APEX FIRE</div><small id="loadingPhase">Loading game engine…</small><button hidden onclick="location.reload()">Retry</button></div>

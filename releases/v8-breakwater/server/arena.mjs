@@ -248,7 +248,7 @@ export class Match{
     if(s.br&&!victim.down&&s.players.some(q=>q.team===victim.team&&q.hp&&!q.down)){victim.hp=50;victim.down=14}
     else shooter.kills++
    }
-   s.events.push({from:shooter.id,to:victim.id,n:amount,head,ko:!victim.hp,id:++this.serial,at:s.frame})
+   s.events.push({from:shooter.id,to:victim.id,n:amount,head,fracture:armor>0&&victim.vest===0,ko:!victim.hp,id:++this.serial,at:s.frame})
    if(s.events.length>12)s.events.shift()
   }
   if(s.walls.some(w=>w.hp<=0)||s.br&&s.broken.length&&this.solid.some(o=>o.hp<=0)){s.walls=s.walls.filter(w=>w.hp>0);this.solid=this.solid.filter(o=>o.hp===undefined||o.hp>0);this.solid.limit=s.br?88:39}

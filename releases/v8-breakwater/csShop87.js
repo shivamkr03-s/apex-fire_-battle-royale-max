@@ -9,7 +9,7 @@ function csShop87Icon(H,kind){
  };
  return H('svg',{viewBox:'0 0 24 24',width:23,height:23,fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},H('path',{d:paths[kind]||paths.equipment}));
 }
-function csShop87Panel({round,seconds,credits,groups,ready,connected=true,online=false}){
+function csShop87Panel({round,seconds,credits,groups,ready,quick,connected=true,online=false}){
  const H=_.createElement;
  const balance=Number.isFinite(credits)?Math.max(0,Math.floor(credits)):0;
  const time=Number.isFinite(seconds)?Math.max(0,Math.ceil(seconds)):0;
@@ -27,7 +27,7 @@ function csShop87Panel({round,seconds,credits,groups,ready,connected=true,online
    H('div',{className:'shop87-balance','aria-live':'polite'},H('span',{},'MATCH CREDITS'),H('b',{},balance)),
    H('div',{className:'shop87-time','data-urgent':time<=3},H('span',{},'BUY TIME'),H('b',{},time+'s')),
    ready&&H('button',{type:'button',className:'shop87-ready',onClick:ready},'Ready now')),
-  H('div',{className:'shop87-meta'},H('span',{},'Spend in-game credits before the round. No real payment.'),H('span',{},online?'Server-synced · auto start':'Local · auto start')),
+  H('div',{className:'shop87-meta'},quick?H('button',{type:'button',className:'kit97',onClick:quick.buy},quick.label):H('span',{},'Spend in-game credits before the round. No real payment.'),H('span',{},online?'Server-synced · auto start':'Local · auto start')),
   H('div',{className:'shop87-body'},groups.map(group=>H('section',{className:'shop87-group '+(group.quick?'shop87-quick':''),key:group.title},H('h3',{},group.title),H('div',{className:'shop87-list'},group.items.map(itemCard))))));
 }
 function csShop87Local(hud,engine,items){
@@ -43,7 +43,13 @@ function csShop87Local(hud,engine,items){
   full:hud.slots?.[0]?.id===item.id||hud.slots?.[1]?.id===item.id||hud.slots?.[2]?.id===item.id,
   buy:buy('weapon',item.id)
  }));
- return csShop87Panel({round:hud.round,seconds:hud.phaseRemaining,credits:hud.csMoney,ready:()=>engine.current?.skipBuyPhase(),groups:[{title:'Quick supplies',quick:true,items:supplies},{title:'Equipment',items:equipment}]});
+ const pack=typeof meridianKit==='function'?meridianKit(hud,items):null
+ const quick=pack&&{label:'Equip '+pack.name+(pack.armor?' + armor':'')+' · '+pack.cost,buy:()=>{
+  const g=engine.current
+  if(!g||g.phase!=='buy'||g.csMoney<pack.cost)return
+  if(g.buyCsItem('weapon',pack.id)&&pack.armor)g.buyCsItem('vest')
+ }}
+ return csShop87Panel({quick,round:hud.round,seconds:hud.phaseRemaining,credits:hud.csMoney,ready:()=>engine.current?.skipBuyPhase(),groups:[{title:'Quick supplies',quick:true,items:supplies},{title:'Equipment',items:equipment}]});
 }
 function csShop87Online(state,player,connected,send,items){
  const full=item=>item==='rifle'?player.rifle:item==='vest'?!!player.vest:item==='kit'?player.meds>=3:item==='wall'?player.walls>=3:false;
