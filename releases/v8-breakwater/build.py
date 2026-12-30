@@ -150,6 +150,8 @@ from patchRift88 import upgradeRift88
 s=upgradeRift88(s)
 from patchInfinity import upgradeInfinity,shellInfinity
 s=upgradeInfinity(s)
+from patchFleet91 import upgradeFleet91
+s=upgradeFleet91(s)
 s=s.replace('V8 Breakwater','V8.8 Monster Rift')
 
 h=P('live.html').read_text().replace('V4 Visual Preview','V8.8 Monster Rift').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.8 • Monster Rift')

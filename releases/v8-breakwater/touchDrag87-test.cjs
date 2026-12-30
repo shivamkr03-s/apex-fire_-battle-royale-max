@@ -50,7 +50,7 @@ if(process.argv[2]){
  const start=compiled.indexOf('const fire=(left=false)=>{'),stop=compiled.indexOf('  const pad=name=>{',start)
  assert(start>=0&&stop>start,'compiled network fire handlers')
  vm.runInContext(
-   'const V={clamp:(n,a,b)=>Math.max(a,Math.min(b,n))};const k=true,'+
+   'const V={clamp:(n,a,b)=>Math.max(a,Math.min(b,n))};const infinityPrefs={scope:1};const k=true,'+
    'H=(_,props)=>props,padStyle8=()=>({}),v7Icon=()=>null,buzz8=()=>{},'+
    'e8aim=()=>false;this.networkButtons=(P,ee,t)=>{'+compiled.slice(start,stop)+
    ';return [fire(),fire(true)]}',sandbox)

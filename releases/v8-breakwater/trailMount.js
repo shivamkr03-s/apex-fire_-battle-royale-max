@@ -7,7 +7,7 @@ function trailSpawn(world,player,angle=0){
    const x=player.x+Math.sin(theta)*d,z=player.z+Math.cos(theta)*d
    const y=horseGround87(world,x,z)
    if(y==null||Math.hypot(x,z)>radius-4||Math.abs(player.y-y)>2.3)continue
-   if(!horseClear87(world.obstacles,x,z,y,1.8)||world.vehicles.some(v=>Math.hypot(v.position.x-x,v.position.z-z)<4.5))continue
+   if(!horseClear87(world.obstacles,x,z,y,1.8)||!fleetClear9({type:'horse'},{x,y,z},[...world.vehicles,...(world.wildlifeFleet9??[])],.65))continue
    if([[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>Math.abs((horseGround87(world,x+a,z+b)??-500)-y)>.32))continue
    return {x,y,z,yaw:theta+1.22}
   }

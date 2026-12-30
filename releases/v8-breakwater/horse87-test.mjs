@@ -17,7 +17,7 @@ assert.equal(triangles,2182);assert.equal(bones,50);
 let cleaned=0;
 function dispose(root){const entries=new Set();root.traverse(o=>{if(o.isMesh){entries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])entries.add(m);}if(o.isSkinnedMesh)entries.add(o.skeleton);});for(const x of entries){x?.dispose();cleaned++;}}
 class StubLoader {setMeshoptDecoder(){return this}async loadAsync(url){assert.match(url,/quaternius-horse87-00433d6a01df850e\.glb$/);return {scene:clone(gltf.scene),animations:gltf.animations};}}
-const src=fs.readFileSync('horse87.js','utf8');
+const src=fs.readFileSync('server/fleet-collision9.mjs','utf8').replaceAll('export function ','function ')+'\n'+fs.readFileSync('horse87.js','utf8');
 const {horseRoutes87,horsePose87,horseClear87,horseClock87,makeHorseWild87}=new Function('G','xl','U','mv','g8','v8','y5','ck','document',src+'\nreturn {horseRoutes87,horsePose87,horseClear87,horseClock87,makeHorseWild87};')(T.Group,T.Box3,T.Vector3,T.AnimationMixer,clone,StubLoader,{},dispose,{});
 const online={group:new T.Group(),obstacles:island8().boxes,arenaRadius:88,groundHeightAt:()=>0};
 const routes=horseRoutes87(online,'kestrel_key');assert.equal(routes.length,3);
@@ -56,5 +56,27 @@ wildlife.tick(.1,viewer,'low');assert.equal(screen.dataset.horseVisible,'1');
 wildlife.tick(.1,viewer,'ultra',true);assert.equal(screen.dataset.horseVisible,'0');assert(!horse.visible);
 assert.equal(JSON.stringify(online.obstacles),untouched);
 wildlife.dispose();assert.equal(online.group.children.length,0);assert(cleaned>0);wildlife.dispose();
+// Local contact proxies always match visible LOD horses. Hidden, airborne,
+// unavailable-viewer and disposed horses must never leave ghost contacts.
+const localWorld={group:new T.Group(),obstacles:[],vehicles:[],arenaRadius:126,groundHeightAt:()=>0};
+const localScreen={dataset:{}},localWild=makeHorseWild87(localWorld,'emerald_island',true,localScreen);
+await new Promise(resolve=>setImmediate(resolve));
+assert(localWorld.group.children.length>=1);
+const localViewer=localWorld.group.children[0].position.clone();
+localWild.tick(.1,localViewer,'ultra');
+assert(localWorld.wildlifeFleet9.length>0);
+assert.equal(localWorld.wildlifeFleet9.length,localWorld.group.children.filter(a=>a.visible).length);
+localWild.tick(.1,localViewer,'low');
+assert.equal(localWorld.wildlifeFleet9.length,1);
+localWild.tick(.1,localViewer,'ultra',true);
+assert.equal(localWorld.wildlifeFleet9.length,0);
+localWild.tick(.1,localViewer,'ultra');
+assert(localWorld.wildlifeFleet9.length>0);
+localWild.tick(.1,null,'ultra');
+assert.equal(localWorld.wildlifeFleet9.length,0);
+assert(localWorld.group.children.every(a=>!a.visible));
+localWild.tick(.1,localViewer,'ultra');
+localWild.dispose();
+assert.equal(localWorld.wildlifeFleet9.length,0);
 console.log('Horse asset Three loader: 3 real skeletal clips, 50 joints, 2182 triangles, 388132 bytes.');
 console.log('Safe route samples:',safe,'; actual mixer gait and eating, LOD/budget/flight hiding, obstacle preservation and cleanup PASS.');

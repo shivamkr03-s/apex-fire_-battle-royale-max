@@ -1,6 +1,7 @@
 // V7 fixed-step simulation. Shares the client's movement and ray tests.
 import {boxes,move,intercept,tick,guns} from './rules.mjs'
 import {brCombatDamage87} from './br-balance87.mjs'
+import {fleetSweep9} from './fleet-collision9.mjs'
 import {infinityField,infinityFront,modes8,shop8,dist8,inside8,wall8,island8,BR_START_WALLS83,BR_WALL_CAP83} from './field.mjs'
 export {tick}
 function spawn(user,index,round){
@@ -156,8 +157,9 @@ export class Match{
    const v=s.vehicles[p.car-1]
    v.speed+=.09*(c.forward*17-v.speed);v.yaw+=Math.min(.07,Math.abs(v.speed)*.014)*c.side*Math.sign(v.speed)
    const x=v.x+Math.sin(v.yaw)*v.speed*tick,z=v.z+Math.cos(v.yaw)*v.speed*tick
-   if(Math.hypot(x,z)>85||this.solid.some(o=>inside8(o,x,z,1.6)))v.speed*= -.3
-   else {v.x=x;v.z=z}
+   const contact=fleetSweep9(v,v,{x,z},s.vehicles)
+   if(Math.hypot(contact.x,contact.z)>85||this.solid.some(o=>inside8(o,contact.x,contact.z,1.6)))v.speed*= -.3
+   else {v.x=contact.x;v.z=contact.z;if(contact.hit)v.speed=0}
    Object.assign(p,{x:v.x,z:v.z,yaw:v.yaw,pitch:c.pitch,seq:c.seq,y:0});return true
   }
   if(p.revive){

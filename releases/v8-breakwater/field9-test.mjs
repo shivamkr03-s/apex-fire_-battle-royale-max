@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import {startRift,tickRift} from './rift-rules.mjs'
 import {brCombatDamage87} from './server/br-balance87.mjs'
 import {guns} from './server/rules.mjs'
-const {trailSpawn,trailDrive,trailStride}=new Function('V',fs.readFileSync('horse87.js','utf8')+'\n'+fs.readFileSync('trailMount.js','utf8')+'\nreturn {trailSpawn,trailDrive,trailStride}')({
+const {trailSpawn,trailDrive,trailStride}=new Function('V',fs.readFileSync('server/fleet-collision9.mjs','utf8').replaceAll('export function ','function ')+'\n'+fs.readFileSync('horse87.js','utf8')+'\n'+fs.readFileSync('trailMount.js','utf8')+'\nreturn {trailSpawn,trailDrive,trailStride}')({
  smoothstep:(t,a,b)=>t<a?0:t>b?1:(t-a)/(b-a),damp:(a,b,l,dt)=>a+(b-a)*(1-Math.exp(-l*dt))
 })
 const world={vehicles:[],obstacles:[],groundHeightAt:()=>0,arenaRadius:1247}
