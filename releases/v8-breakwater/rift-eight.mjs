@@ -105,7 +105,12 @@ function swordImpact(s){
  const radius=combo===3?3.3:2.8,amount=[51,64,86][combo-1]*p.power
  for(const e of s.enemies)if(e.alive){
   const d=len(p,e),dot=(forward.x*(e.x-p.x)+forward.z*(e.z-p.z))/Math.max(d,.001)
-  if(d<radius+RIFT_TYPES[e.type].scale*.28&&dot>-.16)hit(s,e,amount,'sword')
+  if(d<radius+RIFT_TYPES[e.type].scale*.28&&dot>-.16){
+   hit(s,e,amount,'sword')
+   if(combo===3&&e.alive&&e.type!=='sovereign'&&!e.guard){
+    e.push={x:forward.x,z:forward.z,left:.19}
+   }
+  }
  }
  const point={x:p.x+forward.x*1.3,z:p.z+forward.z*1.3}
  damageWalls(s,point,radius*.55,amount*.95,'sword')
@@ -153,10 +158,12 @@ function enemyAttack(s,e,d){
  const p=s.player
  if(len(p,target)<=radius+.20&&p.invuln<=0){
   if(p.ward>0){
+   const perfect=p.ward>=1.91
+   if(perfect){p.shield=1.6;p.surge=2.6;p.lightning=0;p.stamina=100}
    p.ward=0;p.guards++;p.invuln=.42;p.slow=0
    emit(s,'counter',{x:p.x,z:p.z,radius:5.4})
-   for(const foe of s.enemies)if(foe.alive&&len(p,foe)<=5.4)hit(s,foe,(s.level>=3?23:14)*p.power,'ward')
-   say(s,'Shield counter',.7)
+   for(const foe of s.enemies)if(foe.alive&&len(p,foe)<=5.4)hit(s,foe,(perfect?48:s.level>=3?23:14)*p.power,'ward')
+   say(s,perfect?'Perfect parry • Lightning ready':'Shield counter',.7)
    return
   }
   const damage=Math.round(d.damage*(1+.045*(s.level-1))*RIFT_CONTRACTS[s.contract].enemyDamage);p.hp=Math.max(0,p.hp-damage);p.invuln=.34;s.damageTaken+=damage
@@ -177,7 +184,7 @@ export function tickRift(s,input={},dt=1/60){
   return s
  }
  if(input.shield&&p.shield<=0){
-  p.shield=8.5;p.ward=2.25
+  p.shield=5;p.ward=2.25
   emit(s,'ward',{x:p.x,z:p.z,radius:1.55})
  }
  if(input.dodge)dodge(s,input)
@@ -197,6 +204,11 @@ export function tickRift(s,input={},dt=1/60){
  for(const e of s.enemies){
   if(!e.alive){e.death+=dt;continue}
   e.attackFlash=Math.max(0,e.attackFlash-dt);e.guard=Math.max(0,e.guard-dt);e.hit=Math.max(0,e.hit-dt); e.recover=Math.max(0,e.recover-dt);e.move=0
+  if(e.push?.left>0){
+   const step=Math.min(dt,e.push.left)*10*e.push.left/.19
+   Object.assign(e,constrainRift(e.x+step*e.push.x,e.z+step*e.push.z,.5,solidRift(s)))
+   e.push.left-=dt
+  }
   const d=RIFT_TYPES[e.type],dist=len(e,p)
   e.yaw=Math.atan2(p.x-e.x,p.z-e.z)
   if(e.target){

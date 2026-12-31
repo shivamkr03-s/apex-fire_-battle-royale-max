@@ -8,7 +8,7 @@ const stage=$('stage'),overlay=$('overlay'),launch=$('launch'),notice=$('notice'
 const touch=matchMedia('(pointer:coarse)').matches
 const contest=document.body.dataset.contest==='true'
 let selected='standard',compat=false,riftSoftware=false
-const bestKey=key=>'apex.rift.gauntlet.best.blade.v1.'+key
+const bestKey=key=>'apex.rift.gauntlet.best.blade.v2.'+key
 function readBest(key){try{const n=Number(localStorage.getItem(bestKey(key)));return Number.isFinite(n)&&n>=0?n:0}catch{return 0}}
 function updateBest(){if(contest)$('bestScore').textContent='PERSONAL BEST · '+readBest(selected).toLocaleString('en-US')}
 if(contest){
@@ -753,7 +753,7 @@ function updateHUD(){
  if(contest)$('scoreHud').textContent=RIFT_CONTRACTS[state.contract].name+' · SCORE '+riftScore(state).toLocaleString('en-US');
  const ticks=$('waveTicks');if(!ticks.children.length)for(let i=0;i<RIFT_LEVELS.length;i++)ticks.append(document.createElement('i'));for(let i=0;i<RIFT_LEVELS.length;i++)ticks.children[i].className=i<state.cleared?'done':i===level-1?'now':''
  notice.textContent=state.notice;notice.classList.toggle('show',state.noticeTime>0&&['active','reward'].includes(state.phase))
- for(const [key,base] of [['fire',1.25],['lightning',3.3],['dodge',2.2],['shield',8.5]]){
+ for(const [key,base] of [['fire',1.25],['lightning',3.3],['dodge',2.2],['shield',5]]){
   const b=$(key),v=p[key];b.querySelector('i').style.height=(v/base*100)+'%';b.querySelector('small').textContent=v>.02?v.toFixed(1)+'s':key==='fire'?'1 / Q':key==='lightning'?'2 / E':key==='shield'?'3 / R':'SPACE';b.setAttribute('aria-label',key+(v>.02?' recharging':' ready'))
  }
  $('shield').classList.toggle('live',p.ward>0)
@@ -913,13 +913,13 @@ function render(now){
  castTimer=Math.max(0,castTimer-dt)
  if(hero&&p.slash>0){
   const duration=[.46,.49,.68][p.slashCombo-1]||.49,progress=1-clamp(p.slash/duration,0,1),pose=Math.sin(Math.PI*progress)**.7
-  const swing=p.slashCombo===2?-1:1,across=swing*(progress<.37?-1.12:1.42)
+  const swing=p.slashCombo===2?-1:1,across=swing*(-1.12+2.54*T.MathUtils.smoothstep(progress,.17,.62))
   const angles=[[-.72-1.0*pose,across*pose,-.55*pose],[-.48-.92*pose,0,.18*swing],[-.54,0,.24],[-.8,0,0],[.05,-.42*across*pose,.10*swing*pose]]
   hero.rotation.z=-swing*pose*.079
   for(let i=0;i<castBones.length;i++)if(castBones[i])castBones[i].quaternion.slerp(castQ.setFromEuler(castEuler.set(...angles[i])),pose*.94)
  }else if(hero&&p.ward>0){
   const angles=[[-.66,0,-.30],[-.72,0,.18],[-1.35,0,.38],[-1.20,0,.1],[.08,0,.02]]
-  for(let i=0;i<castBones.length;i++)if(castBones[i])castBones[i].quaternion.slerp(castQ.setFromEuler(castEuler.set(...angles[i])),.85)
+  for(let i=0;i<castBones.length;i++)if(castBones[i])castBones[i].quaternion.slerp(castQ.setFromEuler(castEuler.set(...angles[i])),.85*Math.min(1,(2.25-p.ward)*10,p.ward*8))
  }else if(hero&&castTimer>0){
   const envelope=Math.sin(Math.PI*castTimer/.42)**.65
   hero.rotation.z=Math.sin(castTimer*9)*.065

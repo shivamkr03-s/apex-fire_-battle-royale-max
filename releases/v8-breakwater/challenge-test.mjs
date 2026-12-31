@@ -51,3 +51,27 @@ for(const [i,type] of names.entries()){
  }
 }
 console.log('Eight featured enemies, charge, venom, guard and perfect dodge PASS')
+{
+ const s=startRift(),p=s.player,e=s.enemies[0]
+ Object.assign(e,{x:0,z:4,hp:500,maxHp:500,recover:5})
+ for(let i=0;i<76;i++)tickRift(s,{slash:true},1/60)
+ assert.equal(p.slashCombo,3);assert.equal(e.hp,263);assert(e.z<4)
+}
+for(const late of [true,false]){
+ const s=startRift(),p=s.player,e=s.enemies[0]
+ Object.assign(p,{stamina:0,lightning:3})
+ Object.assign(e,{x:0,z:4,target:{x:0,z:6},wind:late?.2:.6})
+ for(let j=0;j<14;j++)tickRift(s,{shield:j===0},.05)
+ assert.equal(p.guards,1);assert.equal(p.hp,p.maxHp);assert.equal(p.surge>0,late)
+ if(late){assert.equal(p.stamina,100);assert.equal(p.lightning,0)}
+}
+for(const sword of [true,false]){
+ const s=startRift(),w=s.walls[0],p=s.player,e=s.enemies[0]
+ Object.assign(p,{x:w.x,z:w.z+2})
+ for(let j=0;j<100&&w.hp;j++){
+  if(!sword)Object.assign(e,{target:{x:w.x,z:w.z},wind:.01})
+  tickRift(s,{slash:sword},.04)
+ }
+ assert.equal(w.hp,0);assert(s.events.some(e=>e.type==='wall-break'))
+}
+console.log('3 strikes, knockback, normal and precise guard, destruction by both sides PASS')
