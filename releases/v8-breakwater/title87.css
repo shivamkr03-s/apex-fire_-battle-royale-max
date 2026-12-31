@@ -98,3 +98,8 @@
 @keyframes sonataShine{0%,60%{transform:translateX(-130%)}85%,100%{transform:translateX(130%)}}
 @media(max-width:600px),(max-height:500px){.sonata-title .sonata-badge img{width:36px;height:36px}.sonata-title header .sonata-audio{font-size:9px;padding:7px;margin-right:5px}}
 @media(prefers-reduced-motion:reduce){.sonata-title .launch-enter:after{animation:none;display:none}}
+
+/* Opening calls to action share the same width and hierarchy. */
+.sonata-title .rift88-title-link{width:100%;max-width:360px;box-sizing:border-box;letter-spacing:.08em}
+@media(max-aspect-ratio:1/1){.sonata-title .rift88-title-link,.sonata-title .launch-enter{max-width:none;width:100%}}
+@media(max-width:420px){.sonata-title .rift88-title-link{font-size:12px;letter-spacing:.045em;white-space:normal}}

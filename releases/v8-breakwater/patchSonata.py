@@ -11,4 +11,6 @@ def sonata(s):
  edit('className:`launch-title stormlight87-title`,children:[','className:`launch-title stormlight87-title sonata-title`,children:[')
  edit('Q.jsx(tz,{}),Q.jsxs(`span`,{className:`launch-local`','Q.jsxs(`span`,{className:`sonata-badge`,children:[Q.jsx(`img`,{src:`/web-assets/sonata-crest.webp`,alt:``}),Q.jsx(tz,{})]}),Q.jsx(sonataAudioButton,{}),Q.jsxs(`span`,{className:`launch-local`')
  edit('this.setAmbience(`match`)','this.setAmbience(`match`)') # anchor
+ edit('Q.jsxs(`div`,{className:`launch-route`,children:[Q.jsxs(`span`,{children:[Q.jsx(gL,{size:16}),Q.jsx(`small`,{children:`Map`}),Q.jsx(`strong`,{children:t.map})]}),Q.jsxs(`span`,{children:[Q.jsx(lL,{size:16}),Q.jsx(`small`,{children:`Mode`}),Q.jsx(`strong`,{children:t.mode})]})]}),','')
+ edit('`Rift Gauntlet • Play Challenge`','`Enter Monster Fight Lobby`')
  return Path('sonata.mjs').read_text().replace('export function ','function ')+'\n'+Path('sonataFront.js').read_text()+'\n'+s
