@@ -88,3 +88,13 @@
 @media(max-height:520px) and (orientation:landscape){.stormlight87-title .launch-wordmark{font-size:clamp(47px,12vh,85px);display:flex;line-height:.92}.stormlight87-title .launch-enter,.stormlight87-title .rift88-title-link{min-height:41px}}
 @media(orientation:portrait){.stormlight87-title .launch-wordmark{font-size:clamp(66px,16.5vw,120px)}}
 @media(prefers-reduced-motion:reduce){.stormlight87-title .launch-enter::after{animation:none}}
+
+/* Sonata opening: actual Blender-rendered crest, quiet motion, clear audio affordance. */
+.sonata-title .sonata-badge{display:flex;align-items:center;gap:10px}
+.sonata-title .sonata-badge img{width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 4px 12px #f89d4437)}
+.sonata-title header .sonata-audio{pointer-events:auto;position:relative;z-index:2;margin-left:auto;margin-right:12px;border:1px solid #f6b97077;background:#071723d9;color:#ffdb9c;border-radius:3px;letter-spacing:.12em;font:700 10px system-ui;padding:10px 12px;min-height:36px;cursor:pointer}
+.sonata-title .launch-enter{position:relative;isolation:isolate;overflow:hidden}
+.sonata-title .launch-enter:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,#fff5 48%,transparent 58%);transform:translateX(-120%);animation:sonataShine 5s ease-in-out infinite;pointer-events:none}
+@keyframes sonataShine{0%,60%{transform:translateX(-130%)}85%,100%{transform:translateX(130%)}}
+@media(max-width:600px),(max-height:500px){.sonata-title .sonata-badge img{width:36px;height:36px}.sonata-title header .sonata-audio{font-size:9px;padding:7px;margin-right:5px}}
+@media(prefers-reduced-motion:reduce){.sonata-title .launch-enter:after{animation:none;display:none}}

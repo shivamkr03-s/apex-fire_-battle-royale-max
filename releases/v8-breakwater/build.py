@@ -158,6 +158,8 @@ from patchFence95 import upgradeFence95
 s=upgradeFence95(s)
 from patchAccount95 import upgradeAccount95
 s=upgradeAccount95(s)
+from patchSonata import sonata
+s=sonata(s)
 s=s.replace('V8 Breakwater','V8.8 Monster Rift')
 
 h=P('live.html').read_text().replace('V4 Visual Preview','V8.8 Monster Rift').replace('6bc0e101872219cb',hashlib.sha256(s.encode()).hexdigest()[:16]).replace('V6 • Alpine','V8.8 • Monster Rift')

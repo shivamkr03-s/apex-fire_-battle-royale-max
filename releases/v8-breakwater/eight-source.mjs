@@ -1,3 +1,4 @@
+import {sonataMixer} from './sonata.mjs'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -75,38 +76,46 @@ function show(title,text,label,sub,kicker='APEX FIRE   /   RIFT GAUNTLET'){
  $('objectiveHelp').open=false;document.querySelector('.card').scrollTop=0
  overlay.hidden=false;if(contest){$('contractPicker').hidden=paused;$('objectiveHelp').hidden=paused;if(paused)$('scoreDetails').textContent=''}$('overlayKicker').textContent=kicker;$('overlayTitle').textContent=title;$('overlayText').textContent=text;launch.textContent=label;$('overlaySub').textContent=sub
 }
-let combatAudio=null,impactNoise=null
-function beginSound(){
- if(!$('riftAudio').checked)return
- try{
-  if(!combatAudio){
-   combatAudio=new AudioContext()
-   const c=combatAudio
-   impactNoise=c.createBuffer(1,c.sampleRate,c.sampleRate)
-   const v=impactNoise.getChannelData(0)
-   let f=0
-   for(let i=0;i<v.length;i++)v[i]=f=.67*f+(Math.random()-.5)*.64
-  }
-  combatAudio.resume().catch(()=>{})
- }catch{combatAudio=null}
+let combatAudio=null,riftSound=null,sonataState='',lastStep=0
+const soundCheck=$('riftAudio'),soundButton=$('soundToggle')
+try{soundCheck.checked=localStorage.getItem('rift.sonata.sound')!=='off'}catch{soundCheck.checked=true}
+function refreshSound(){
+ soundButton.textContent=soundCheck.checked?'♫ SOUND':'♫ MUTED'
+ soundButton.setAttribute('aria-pressed',String(soundCheck.checked))
+ if(!riftSound||!combatAudio)return
+ const next=!soundCheck.checked||document.hidden||paused?'':state.phase==='ready'?'menu':state.phase==='active'||state.phase==='reward'?(state.level>=6?'boss':'battle'):''
+ riftSound.setMode(next)
+ if(soundCheck.checked&&state.phase==='active'&&!paused&&!intro&&state.player.moving>.1&&state.time-lastStep>(state.player.sprinting?.25:.4)){lastStep=state.time;riftSound.cue('step')}
+ if(sonataState!==state.phase){
+  sonataState=state.phase
+  if(soundCheck.checked&&['defeat','victory'].includes(sonataState))riftSound.cue(sonataState)
+ }
 }
+function beginSound(){
+ if(!soundCheck.checked)return
+ try{
+  if(!combatAudio){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;combatAudio=new C({latencyHint:'interactive'});riftSound=sonataMixer(combatAudio,combatAudio.destination)}
+  combatAudio.resume().then(()=>{refreshSound();document.body.dataset.audio='running'}).catch(()=>{})
+ }catch{combatAudio=null;riftSound=null}
+}
+function changeSound(){
+ try{localStorage.setItem('rift.sonata.sound',soundCheck.checked?'on':'off')}catch{}
+ if(soundCheck.checked){beginSound();refreshSound()}
+ else{riftSound?.stop();document.body.dataset.audio='muted'}
+ refreshSound()
+}
+soundCheck.addEventListener('change',changeSound)
+soundButton.addEventListener('click',()=>{soundCheck.checked=!soundCheck.checked;changeSound()})
+document.addEventListener('pointerdown',()=>{if(soundCheck.checked&&combatAudio?.state!=='running')beginSound()},{capture:true})
+document.addEventListener('visibilitychange',refreshSound)
 function combatCue(e){
- const c=combatAudio
- if(!c||c.state!=='running'||!$('riftAudio').checked)return
- const opts={arrival:[240,44,.95,.52],hit:[510,74,.18,.22],fire:[1180,100,.42,.31],lightning:[5900,280,.33,.42],ward:[720,1780,.26,.22],counter:[2000,240,.42,.35],guard:[220,460,.54,.25],death:[290,66,.63,.35],'enemy-impact':[449,62,.43,.31],windup:[101,244,.55,.15],slash:[2050,480,.20,.18],'wall-break':[630,65,.55,.31]}[e.type]
- if(!opts)return
- const [f1,f2,d,gain]=opts,src=c.createBufferSource(),filter=c.createBiquadFilter(),gainNode=c.createGain(),pan=c.createStereoPanner(),t=c.currentTime
- src.buffer=impactNoise;filter.type='bandpass';filter.Q.value=e.type==='ward'?4:1.3
- filter.frequency.setValueAtTime(f1,t);filter.frequency.exponentialRampToValueAtTime(f2,t+d)
- pan.pan.value=clamp(((e.x??state.player.x)-state.player.x)/14,-.86,.86)
- gainNode.gain.setValueAtTime(.0001,t);gainNode.gain.linearRampToValueAtTime(gain,t+.014);gainNode.gain.exponentialRampToValueAtTime(.0001,t+d)
- src.connect(filter).connect(gainNode).connect(pan).connect(c.destination)
- src.onended=()=>{src.disconnect();filter.disconnect();gainNode.disconnect();pan.disconnect()}
- src.start(t);src.stop(t+d+.02)
+ if(!soundCheck.checked||document.hidden||paused||combatAudio?.state!=='running')return
+ const source=e.type==='lightning'?e.chain?.[0]:e
+ riftSound?.cue(e.type,e,clamp(((source?.x??state.player.x)-state.player.x)/14,-.8,.8))
 }
 function togglePause(){
  if(editing||intro||!ready||!['active','reward'].includes(state.phase))return
- paused=!paused;clearInput();$('pause').textContent=paused?'▶':'II'
+ paused=!paused;clearInput();refreshSound();$('pause').textContent=paused?'▶':'II'
  if(paused)show('RIFT PAUSED','Your level and progress are safe for this session.','RESUME','Return to the same battle.')
  else overlay.hidden=true
 }
@@ -115,7 +124,7 @@ launch.addEventListener('click',()=>{
  if(!ready||editing)return
  beginSound()
  if(paused){paused=false;overlay.hidden=true;$('pause').textContent='II';clearInput();return}
- resetWorld();state=startRift(contest?selected:'standard');paused=false;seen=0;overlay.hidden=true;clearInput();if(contest)$('scoreDetails').textContent='';updateHUD()
+ resetWorld();state=startRift(contest?selected:'standard');paused=false;seen=0;lastStep=0;sonataState='';combatCue({type:'start'});overlay.hidden=true;clearInput();if(contest)$('scoreDetails').textContent='';updateHUD()
 })
 const geometries=[],materials=[],textures=[]
 const geo=g=>(geometries.push(g),g)
@@ -733,6 +742,7 @@ function resize(){
  const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.fov=w<h?55:47;camera.updateProjectionMatrix();renderer.setSize(w,h)
 }
 function updateHUD(){
+ refreshSound()
  const p=state.player,level=state.level,remaining=state.enemies.filter(e=>e.alive).length
  $('waveTitle').textContent='LEVEL '+String(level).padStart(2,'0')
  $('waveSub').textContent=RIFT_LEVELS[level-1].title
@@ -792,7 +802,7 @@ function simulate(now,dt){
   $('introName').textContent=d.name;$('introTip').textContent=advice[played-1]
   $('intro').style.setProperty('--tint',d.color);$('intro').hidden=false
   document.body.classList.add('cinematic')
-  combatCue({type:'arrival',x:state.player.x})
+  combatCue({type:'arrival',x:state.player.x,element:e.type})
   updateHUD()
  }
 }
@@ -950,7 +960,7 @@ function bootCompat(){
   for(const w of state.walls){const x=X(w.x),y=Y(w.z);if(w.hp>0){cx.save();cx.translate(x,y);cx.rotate(w.yaw);cx.fillStyle='#84786e';cx.fillRect(-scale*.8,-scale*.3,scale*1.6,scale*.6);cx.strokeStyle='#c9aa8d';cx.strokeRect(-scale*.8,-scale*.3,scale*1.6,scale*.6);cx.restore()}else if(state.time-w.brokenAt<1.4){const t=state.time-w.brokenAt;for(let i=0;i<8;i++){const a=i*2.4;circle(x+Math.sin(a)*scale*t,y+Math.cos(a)*scale*t,2,'#c3a18a')}}}
 
   for(const e of state.enemies){if(!e.alive)continue;const d=RIFT_TYPES[e.type];if(e.target){const r=d.radius*(1+(state.level-1)*.025)*scale;circle(X(e.target.x),Y(e.target.z),r,'#db4b4b36',d.color,2);circle(X(e.target.x),Y(e.target.z),r*(1-e.wind/d.wind),null,'#ffe4bc',2)}}
-  if(contest&&state.phase!=='ready')for(const e of state.events)if(e.id>seen){seen=e.id;combatCue(e);if(e.type==='hit'&&$('blood').checked)traces.push({...e,life:.5});if(e.type==='lightning'||e.type==='fire'||e.type==='counter'||e.type==='perfect'||e.type==='slash'||e.type==='wall-break')traces.push({...e,life:.5})}
+  if(state.phase!=='ready')for(const e of state.events)if(e.id>seen){seen=e.id;combatCue(e);if(e.type==='hit'&&$('blood').checked)traces.push({...e,life:.5});if(e.type==='lightning'||e.type==='fire'||e.type==='counter'||e.type==='perfect'||e.type==='slash'||e.type==='wall-break')traces.push({...e,life:.5})}
   for(const f of traces){
    const a=Math.min(1,f.life*3)
    if(f.type==='lightning'){cx.save();cx.globalAlpha=a;cx.strokeStyle=f.charged?'#e8eaff':'#7cf0ff';cx.lineWidth=f.charged?4:2.5;cx.shadowColor='#8cf3ff';cx.shadowBlur=12;cx.beginPath();for(const [i,o] of f.chain.entries()){const x=X(o.x),y=Y(o.z);if(i===0)cx.moveTo(x,y);else cx.lineTo(x,y)}cx.stroke();cx.restore()}
@@ -984,4 +994,4 @@ async function boot(){
  }catch(err){if(contest){console.warn('3D unavailable; using playable compatibility view');try{bootCompat();return}catch{}}show('3D UNAVAILABLE','Your browser could not start WebGL2. Try a recent Chrome or Edge browser with hardware acceleration enabled.','3D REQUIRED','Return to the Apex Fire lobby.');launch.disabled=true;document.body.dataset.error='true';console.error(err)}
 }
 boot()
-addEventListener('pagehide',e=>{if(e.persisted){clearInput();if(!paused&&['active','reward'].includes(state.phase))togglePause();return}dead=true;clearInput();cancelAnimationFrame(loop);mixer?.stopAllAction();resetWorld();for(const x of [...geometries,...materials,...textures])x.dispose();scene?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))for(const m of o.material)m.dispose();else o.material?.dispose()}});renderer?.dispose()})
+addEventListener('pagehide',e=>{if(e.persisted){clearInput();if(!paused&&['active','reward'].includes(state.phase))togglePause();return}dead=true;riftSound?.stop();combatAudio?.close().catch(()=>{});clearInput();cancelAnimationFrame(loop);mixer?.stopAllAction();resetWorld();for(const x of [...geometries,...materials,...textures])x.dispose();scene?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))for(const m of o.material)m.dispose();else o.material?.dispose()}});renderer?.dispose()})

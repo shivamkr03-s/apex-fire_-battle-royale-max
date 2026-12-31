@@ -139,3 +139,8 @@ Original AI-generated key art `web-assets/premiere-aef669a0728090b3.webp` (not a
 
 ## V9.9 Rift Blade
 Original Blender 4.3.2 fantasy sword and modular ruin wall, made for this game by tools/forge_rift_blade.py. Editable Blender scenes Rift-Premiere-Sword.blend and Rift-Premiere-Wall.blend, game GLB files web-assets/rift-premiere-sword.glb and web-assets/rift-premiere-wall.glb. PBR materials, facets and individually named ruin blocks are original. No external model, copyrighted music, or realistic violence added. Browser runtime is Three.js, not Unreal Engine.
+
+### Sonata audio & presentation
+- Original machined crest modeled and rendered in Blender 4.3.2 (Sonata-Crest.blend, tools/forge_sonata_crest.py, web-assets/sonata-crest.webp).
+- Original Web Audio adaptive menu/battle/boss score and layered fantasy creature / melee / spell / impact / victory / defeat effects in sonata.mjs. No outside recording or melody used. The existing OpenAI Sound-created Infinity theme remains the main opening/lobby music, and existing game-world foley is preserved.
+- All audio starts after a user gesture; Rift has a visible sound switch and persistent local preference. No changes to game rules, scoring, profile or online data.

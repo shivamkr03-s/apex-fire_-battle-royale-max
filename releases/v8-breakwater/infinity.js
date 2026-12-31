@@ -17,6 +17,7 @@ const infinitySound=(()=>{
    let next=e.muted||e.masterVol<=0||e.musicVol<=0||document.hidden||e.ctx?.state!=='running'?'quiet':e.scene
    if(next===scene)return
    scene=next;let seq=++generation
+   if(next==='match')sonataStart(e)
    if(track){try{track.stop()}catch{}track=null}
    if(e.ctx&&next!=='quiet')load(e.ctx,'fx')
    if(next==='lobby')load(e.ctx,'theme').then(b=>{if(seq===generation&&b&&e.musicBus)track=play(e,b,e.musicBus,.76,0,null,true)})
