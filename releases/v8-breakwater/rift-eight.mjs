@@ -7,6 +7,8 @@ export const RIFT_ARENA=19
 export const RIFT_PILLARS=Object.freeze(Array.from({length:6},(_,i)=>{
  const a=i*TAU/6+Math.PI/6;return {x:Math.cos(a)*13,z:Math.sin(a)*13,radius:.76}
 }))
+export const RIFT_WALLS=Object.freeze(Array.from({length:4},(_,i)=>{const a=i*TAU/4+Math.PI/4;return {id:'ruin-'+i,x:Math.cos(a)*8.8,z:Math.sin(a)*8.8,radius:.86,yaw:-a}}))
+export function solidRift(s){return [...RIFT_PILLARS,...s.walls.filter(w=>w.hp>0)]}
 export const RIFT_TYPES=Object.freeze({
  ash:{name:'Ash Stalker',color:'#ffb451',hp:82,speed:2.25,range:2.4,wind:.83,radius:1.75,damage:13,recover:1.4,scale:.80},
  ember:{name:'Ember Colossus',color:'#ff6535',hp:175,speed:1.70,range:6.4,wind:1.08,radius:2.5,damage:21,recover:1.75,scale:1.14},
@@ -39,8 +41,8 @@ export function constrainRift(x,z,radius=.34,obstacles=RIFT_PILLARS){
  return {x,z}
 }
 export const RIFT_CONTRACTS=Object.freeze({
- standard:{name:'Rift Expedition',health:100,power:1,enemyHealth:1,enemyDamage:1,recovery:35,rank:1},
- tempest:{name:'Tempest Trial',health:110,power:1,enemyHealth:1.14,enemyDamage:1.12,recovery:18,rank:1.35}
+ standard:{name:'Rift Expedition',health:120,power:1.18,enemyHealth:1,enemyDamage:1,recovery:35,rank:1},
+ tempest:{name:'Tempest Trial',health:130,power:1.18,enemyHealth:1.14,enemyDamage:1.12,recovery:18,rank:1.35}
 })
 export function riftContract(name){return Object.hasOwn(RIFT_CONTRACTS,name)?name:'standard'}
 export function riftScore(s){
@@ -50,8 +52,8 @@ export function riftScore(s){
 }
 export function newRift(contract='standard'){
  contract=riftContract(contract);const c=RIFT_CONTRACTS[contract];return {contract,phase:'ready',time:0,level:1,cleared:0,delay:0,serial:0,notice:'Ready to enter the Rift',noticeTime:0,
-  player:{x:0,z:6,yaw:Math.PI,hp:c.health,maxHp:c.health,power:c.power,shield:0,ward:0,guards:0,perfect:0,surge:0,speed:5.5,fire:0,lightning:0,dodge:0,dash:0,invuln:0,slow:0,dx:0,dz:-1,moving:0},
-  enemies:[],events:[],kills:0,damageDealt:0,damageTaken:0}
+  player:{x:0,z:6,yaw:Math.PI,hp:c.health,maxHp:c.health,power:c.power,shield:0,ward:0,guards:0,perfect:0,surge:0,speed:6.35,stamina:100,sprinting:false,moveSpeed:0,slash:0,slashWind:0,slashCombo:0,slashYaw:0,comboWindow:0,fire:0,lightning:0,dodge:0,dash:0,invuln:0,slow:0,dx:0,dz:-1,moving:0},
+  walls:RIFT_WALLS.map(w=>({...w,hp:95,maxHp:95,brokenAt:null})),enemies:[],events:[],kills:0,damageDealt:0,damageTaken:0}
 }
 function emit(s,type,payload={}){s.events.push({id:++s.serial,type,time:s.time,...payload});if(s.events.length>80)s.events.shift()}
 function say(s,text,seconds=2.2){s.notice=text;s.noticeTime=seconds}
@@ -59,9 +61,9 @@ function spawnWave(s){
  const list=RIFT_LEVELS[s.level-1].enemies
  s.enemies=list.map((type,i)=>{
   const d=RIFT_TYPES[type],angle=(i/(list.length))*TAU+(s.level*.83)+Math.PI,
-    p=constrainRift(Math.cos(angle)*(10.2+i*.5),Math.sin(angle)*(10.2+i*.5),d.scale*.45)
+    p=constrainRift(Math.cos(angle)*(10.2+i*.5),Math.sin(angle)*(10.2+i*.5),d.scale*.45,solidRift(s))
   const hp=Math.round(d.hp*(1+.065*(s.level-1))*RIFT_CONTRACTS[s.contract].enemyHealth)
-  return {id:++s.serial,type,x:p.x,z:p.z,yaw:0,hp,maxHp:hp,alive:true,wind:0,recover:.45+i*.24,target:null,move:0,attackCount:0,hit:0,death:0,stance:1,guard:0}
+  return {id:++s.serial,type,x:p.x,z:p.z,yaw:0,hp,maxHp:hp,alive:true,wind:0,recover:.45+i*.24,target:null,move:0,attackCount:0,attackFlash:0,hit:0,death:0,stance:1,guard:0}
  })
  s.phase='active';say(s,'Level '+s.level+' • '+RIFT_LEVELS[s.level-1].title,2.4);emit(s,'wave',{level:s.level})
 }
@@ -82,6 +84,33 @@ function nearest(s,from,range,excluded=new Set){
  for(const e of s.enemies)if(e.alive&&!excluded.has(e.id)){const d=len(e,from);if(d<best){out=e;best=d}}
  return out
 }
+function damageWalls(s,point,radius,amount,cause){
+ for(const w of s.walls)if(w.hp>0&&len(w,point)<=radius+w.radius){
+  w.hp=Math.max(0,w.hp-Math.round(amount))
+  emit(s,'wall-hit',{wall:w.id,x:w.x,z:w.z,hp:w.hp,cause})
+  if(!w.hp){w.brokenAt=s.time;emit(s,'wall-break',{wall:w.id,x:w.x,z:w.z,radius:1.7,cause});say(s,'Ruin cover shattered',.85)}
+ }
+}
+function swordStart(s){
+ const p=s.player
+ if(p.slash>0||p.slashWind>0||p.dash>0)return
+ const target=nearest(s,p,3.5)||s.walls.find(w=>w.hp>0&&len(w,p)<3.2)
+ p.slashYaw=target?Math.atan2(target.x-p.x,target.z-p.z):p.yaw
+ p.slashCombo=p.comboWindow>0?p.slashCombo%3+1:1;p.comboWindow=1.4;p.slashWind=.18;p.slash=[.46,.49,.68][p.slashCombo-1]
+ p.yaw=p.slashYaw
+ emit(s,'slash-wind',{x:p.x,z:p.z,yaw:p.slashYaw,combo:p.slashCombo})
+}
+function swordImpact(s){
+ const p=s.player,combo=p.slashCombo,forward={x:Math.sin(p.slashYaw),z:Math.cos(p.slashYaw)}
+ const radius=combo===3?3.3:2.8,amount=[51,64,86][combo-1]*p.power
+ for(const e of s.enemies)if(e.alive){
+  const d=len(p,e),dot=(forward.x*(e.x-p.x)+forward.z*(e.z-p.z))/Math.max(d,.001)
+  if(d<radius+RIFT_TYPES[e.type].scale*.28&&dot>-.16)hit(s,e,amount,'sword')
+ }
+ const point={x:p.x+forward.x*1.3,z:p.z+forward.z*1.3}
+ damageWalls(s,point,radius*.55,amount*.95,'sword')
+ emit(s,'slash',{x:p.x,z:p.z,radius,yaw:p.slashYaw,combo})
+}
 function cast(s,kind){
  const p=s.player,alive=s.enemies.filter(e=>e.alive)
  if(!alive.length||p[kind]>0)return
@@ -91,14 +120,14 @@ function cast(s,kind){
  if(kind==='fire'){
   p.fire=1.25;const r=3.05
   emit(s,'fire',{from:{x:p.x,z:p.z},x:target.x,z:target.z,radius:r})
-  for(const e of alive)if(len(e,target)<=r)hit(s,e,32*p.power,'fire')
+  for(const e of alive)if(len(e,target)<=r)hit(s,e,32*p.power,'fire');damageWalls(s,target,r,32*p.power,'fire')
  }else{
   const charged=p.surge>0
   p.lightning=3.3;p.surge=0
   const struck=new Set,chain=[{x:p.x,z:p.z}]
   let e=target
   for(let i=0;i<3&&e;i++){
-   struck.add(e.id);chain.push({x:e.x,z:e.z});if(charged)e.guard=0;hit(s,e,(charged?67:49)*p.power*(1-i*.18),'lightning');e=nearest(s,e,6.8,struck)
+   struck.add(e.id);chain.push({x:e.x,z:e.z});if(charged)e.guard=0;hit(s,e,(charged?67:49)*p.power*(1-i*.18),'lightning');damageWalls(s,e,1.4,(charged?50:26)*p.power,'lightning');e=nearest(s,e,6.8,struck)
   }
   emit(s,'lightning',{chain,charged})
  }
@@ -117,10 +146,10 @@ function dodge(s,input){
  p.invuln=.47;emit(s,'dodge',{x:p.x,z:p.z})
 }
 function enemyAttack(s,e,d){
- const target=e.target; e.target=null;e.attackCount++;e.recover=d.recover*(1-.16*(e.stance-1));e.wind=0
+ const target=e.target; e.target=null;e.attackCount++;e.attackFlash=.38;e.recover=d.recover*(1-.16*(e.stance-1));e.wind=0
  const type=e.type==='sovereign'?['ember','storm','frost'][e.attackCount%3]:e.type
  const radius=d.radius*(1+(s.level-1)*.025)
- emit(s,'enemy-impact',{x:target.x,z:target.z,radius,element:type})
+ emit(s,'enemy-impact',{x:target.x,z:target.z,radius,element:type});damageWalls(s,target,radius,Math.round(d.damage*1.95),'monster')
  const p=s.player
  if(len(p,target)<=radius+.20&&p.invuln<=0){
   if(p.ward>0){
@@ -140,6 +169,7 @@ export function tickRift(s,input={},dt=1/60){
  dt=clamp(dt,0,.06);if(!dt||!['active','reward'].includes(s.phase))return s
  s.time+=dt;s.noticeTime=Math.max(0,s.noticeTime-dt)
  const p=s.player
+ const wasWind=p.slashWind;p.slashWind=Math.max(0,p.slashWind-dt);p.slash=Math.max(0,p.slash-dt);p.comboWindow=Math.max(0,p.comboWindow-dt);if(wasWind>0&&p.slashWind===0&&s.phase==='active')swordImpact(s)
  for(const key of ['fire','lightning','dodge','dash','invuln','slow','shield','ward','surge'])p[key]=Math.max(0,p[key]-dt)
  if(s.phase==='reward'){
   p.moving=0;s.delay=Math.max(0,s.delay-dt)
@@ -151,23 +181,28 @@ export function tickRift(s,input={},dt=1/60){
   emit(s,'ward',{x:p.x,z:p.z,radius:1.55})
  }
  if(input.dodge)dodge(s,input)
+ if(input.slash)swordStart(s)
  let x=clamp(input.x,-1,1),z=clamp(input.z,-1,1),mag=Math.hypot(x,z)
  if(mag>1){x/=mag;z/=mag;mag=1}
  if(p.dash>0){x=p.dx;z=p.dz;mag=1}
  else if(mag>.08){p.dx=x/mag;p.dz=z/mag}
- if(mag>.04){p.yaw=Math.atan2(x,z);const v=(p.dash>0?17:p.speed*(p.slow>0?.64:1));Object.assign(p,constrainRift(p.x+x*v*dt,p.z+z*v*dt,.35))}
+ p.sprinting=!!input.sprint&&mag>.1&&p.stamina>4&&p.dash<=0&&p.slashWind<=0
+ p.stamina=clamp(p.stamina+(p.sprinting?-24:21)*dt,0,100)
+ const targetSpeed=mag>.04?p.speed*(p.sprinting?1.42:1)*(p.slow>0?.64:1)*(p.slashWind>0?.62:1):0
+ p.moveSpeed+=(targetSpeed-p.moveSpeed)*(1-Math.exp(-dt*11))
+ if(mag>.04){if(p.slashWind<=0)p.yaw=Math.atan2(x,z);const v=p.dash>0?18.5:p.moveSpeed;Object.assign(p,constrainRift(p.x+x*v*dt,p.z+z*v*dt,.35,solidRift(s)))}
  p.moving=mag
  if(input.fire)cast(s,'fire')
  if(input.lightning)cast(s,'lightning')
  for(const e of s.enemies){
   if(!e.alive){e.death+=dt;continue}
-  e.guard=Math.max(0,e.guard-dt);e.hit=Math.max(0,e.hit-dt); e.recover=Math.max(0,e.recover-dt);e.move=0
+  e.attackFlash=Math.max(0,e.attackFlash-dt);e.guard=Math.max(0,e.guard-dt);e.hit=Math.max(0,e.hit-dt); e.recover=Math.max(0,e.recover-dt);e.move=0
   const d=RIFT_TYPES[e.type],dist=len(e,p)
   e.yaw=Math.atan2(p.x-e.x,p.z-e.z)
   if(e.target){
    if(e.type==='reaver'&&e.wind<.48){
     const step=Math.min(1,dt/Math.max(.02,e.wind))
-    Object.assign(e,constrainRift(e.x+(e.target.x-e.x)*step,e.z+(e.target.z-e.z)*step,d.scale*.43))
+    Object.assign(e,constrainRift(e.x+(e.target.x-e.x)*step,e.z+(e.target.z-e.z)*step,d.scale*.43,solidRift(s)))
     e.move=1
    }
    e.wind=Math.max(0,e.wind-dt)
@@ -176,21 +211,21 @@ export function tickRift(s,input={},dt=1/60){
   }
   if(e.recover<=0&&dist<=d.range){e.target={x:p.x,z:p.z};e.wind=d.wind;if(e.type==='prism'){e.guard=1.85;emit(s,'guard',{x:e.x,z:e.z,radius:2.9,element:e.type})}emit(s,'windup',{enemy:e.id,x:p.x,z:p.z,radius:d.radius,element:e.type});continue}
   if(dist>Math.max(1.05,d.range*.72)){
-   const speed=d.speed*(1+.035*(s.level-1))
+   const speed=d.speed*1.08*(1+.035*(s.level-1))
    const dx=(p.x-e.x)/Math.max(.001,dist),dz=(p.z-e.z)/Math.max(.001,dist)
-   Object.assign(e,constrainRift(e.x+dx*speed*dt,e.z+dz*speed*dt,d.scale*.43));e.move=1
+   Object.assign(e,constrainRift(e.x+dx*speed*dt,e.z+dz*speed*dt,d.scale*.43,solidRift(s)));e.move=1
   }
  }
  // Simple pair separation prevents piled-up elemental silhouettes.
  const live=s.enemies.filter(e=>e.alive)
  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
   const a=live[i],b=live[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),target=(RIFT_TYPES[a.type].scale+RIFT_TYPES[b.type].scale)*.51
-  if(d<target&&d>.001){const off=(target-d)*.5;Object.assign(a,constrainRift(a.x-dx/d*off,a.z-dz/d*off,.4));Object.assign(b,constrainRift(b.x+dx/d*off,b.z+dz/d*off,.4))}
+  if(d<target&&d>.001){const off=(target-d)*.5;Object.assign(a,constrainRift(a.x-dx/d*off,a.z-dz/d*off,.4,solidRift(s)));Object.assign(b,constrainRift(b.x+dx/d*off,b.z+dz/d*off,.4,solidRift(s)))}
  }
  if(!live.length){
   s.cleared=s.level
   if(s.level===RIFT_LEVELS.length){s.phase='victory';say(s,'The Rift is sealed. You are victorious!',4);emit(s,'victory');return s}
-  s.phase='reward';s.delay=1.85;p.maxHp+=10;p.hp=Math.min(p.maxHp,p.hp+RIFT_CONTRACTS[s.contract].recovery);p.power+=.19;p.surge=p.shield=p.ward=p.fire=p.lightning=p.dodge=0
+  s.phase='reward';s.delay=1.85;p.maxHp+=10;p.hp=Math.min(p.maxHp,p.hp+RIFT_CONTRACTS[s.contract].recovery);p.power+=.19;p.surge=p.shield=p.ward=p.fire=p.lightning=p.dodge=p.slash=p.slashWind=p.comboWindow=0;p.stamina=100
   say(s,'Level clear • +19% base spell power • +'+RIFT_CONTRACTS[s.contract].recovery+' HP',2.35);emit(s,'reward',{level:s.level})
  }
  return s

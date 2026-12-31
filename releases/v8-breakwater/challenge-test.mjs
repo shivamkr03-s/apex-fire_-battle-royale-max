@@ -7,13 +7,13 @@ for(const contract of Object.keys(RIFT_CONTRACTS)){
  const maxHealth=s.player.maxHp
  let loops=0
  for(;loops<60*420&&!['victory','defeat'].includes(s.phase);loops++){
-  let input={fire:true,lightning:true,shield:true},target=null,best=1e9
+  let input={fire:true,lightning:true,shield:true,slash:true,sprint:false},target=null,best=1e9
   for(const e of s.enemies)if(e.alive){const d=Math.hypot(e.x-s.player.x,e.z-s.player.z);if(d<best){best=d;target=e}}
   if(target){
    let dx=target.x-s.player.x,dz=target.z-s.player.z,dist=Math.hypot(dx,dz)||1
-   const sign=dist>8?1:dist<4.5?-1:0
+   const sign=dist>3.0?1:dist<1.7?-1:0
    input.x=sign*dx/dist;input.z=sign*dz/dist
-   for(const e of s.enemies)if(e.target){const d=Math.hypot(s.player.x-e.target.x,s.player.z-e.target.z);if(d<RIFT_TYPES[e.type].radius+1){input.x=(s.player.x-e.target.x)||1;input.z=(s.player.z-e.target.z)||0;input.dodge=e.wind<.35;break}}
+   for(const e of s.enemies)if(e.target){const d=Math.hypot(s.player.x-e.target.x,s.player.z-e.target.z);if(d<RIFT_TYPES[e.type].radius+1){input.x=(s.player.x-e.target.x)||1;input.z=(s.player.z-e.target.z)||0;input.dodge=e.wind<.35;input.sprint=true;break}}
   }
   tickRift(s,input,1/60)
  }
@@ -27,7 +27,7 @@ let s=startRift('tempest');assert(s.enemies[0].maxHp>startRift('standard').enemi
 assert.equal(startRift('not-real').contract,'standard')
 for(let i=0;i<60*180&&s.phase==='active';i++)tickRift(s,{},1/60)
 assert.equal(s.phase,'defeat')
-assert.equal(startRift('tempest').player.hp,110)
+assert.equal(startRift('tempest').player.hp,130)
 console.log('Contract balance, defeat and replay PASS')
 const names=['ash','ember','frost','storm','venom','reaver','prism','sovereign']
 for(const [i,type] of names.entries()){

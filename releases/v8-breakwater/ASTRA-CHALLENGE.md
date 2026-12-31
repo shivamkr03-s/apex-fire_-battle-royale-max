@@ -23,3 +23,6 @@ From releases/v8-breakwater with three 0.187.0 and esbuild 0.28.2 installed, run
     python publish_static.py /tmp/apex-static
 
 Both HTML routes reference the same bundle. The active simulation is rift-eight.mjs. Earlier five-stage files remain for legacy tests. Test runs use simulated control inputs for both contracts. Targeted unit tests exercise individual encounters, including charge, slowing, guard break and perfect dodge. The production change is isolated to the two entry pages, their bundle, and manifest entries. The lobby and BR/CS services require no changes.
+
+## Rift Blade update
+F / Sword begins a timed three-strike combo, Shift / Sprint consumes regenerating stamina. Expedition starts with 120 HP and Tempest with 130 HP, with 118% base spell power; monsters move 8% faster. Four original ruin walls have collision while intact. Sword, elemental powers and monster impacts can shatter the walls; pieces animate from the actual Blender-authored mesh, and passage becomes traversable. Both contracts use the updated rules; personal best keys are separate from prior scoring rules. The challenge entry hides the optional blood-effect control. Original BR and CS gameplay remain unchanged.

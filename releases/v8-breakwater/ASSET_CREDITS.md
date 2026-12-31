@@ -136,3 +136,6 @@ The new reservoir and fan palm are original geometry built in Blender 4.3.2 from
 
 ## V9.8 Premiere
 Original AI-generated key art `web-assets/premiere-aef669a0728090b3.webp` (not an actual gameplay frame) created for this Apex Fire project; no third-party image or protected character design added. Opening falls back to this illustration if the live rig is unavailable. The 3D gallery geometry and lighting improvements are original local procedural code. No new music or downloaded model.
+
+## V9.9 Rift Blade
+Original Blender 4.3.2 fantasy sword and modular ruin wall, made for this game by tools/forge_rift_blade.py. Editable Blender scenes Rift-Premiere-Sword.blend and Rift-Premiere-Wall.blend, game GLB files web-assets/rift-premiere-sword.glb and web-assets/rift-premiere-wall.glb. PBR materials, facets and individually named ruin blocks are original. No external model, copyrighted music, or realistic violence added. Browser runtime is Three.js, not Unreal Engine.
