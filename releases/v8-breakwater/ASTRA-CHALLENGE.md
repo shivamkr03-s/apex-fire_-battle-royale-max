@@ -1,40 +1,25 @@
-# Apex Fire · Rift Gauntlet — challenge edition
+# Apex Fire · Monster Rift
 
-This entry is a distinct play flow within the existing Apex Fire project. It is not
-a rename of the battle-royale screen: it builds on the original Monster Rift
-arena, introducing two playable contracts, a skill-scored five-stage run,
-per-device personal bests, and a playable compatibility renderer using the same
-simulation. The previous BR, CS, lobby and online features remain available in
-the existing release. The competition link is the dedicated `/challenge.html`
-entry, without login, personal information fields, real-money transactions, or
-graphic injury effects. The score is local, not an online leaderboard.
+Open /challenge.html for a standalone solo run, or /monster-rift.html for the same game with a lobby link. There are no account, payment or personal information prompts. Each contract stores a personal best in this browser. The eight-level game uses its own keys to keep the earlier scores intact. Scores are local and unverified.
 
-## Play
-- Clear all five stages and defeat the Sovereign; survive telegraphed elemental
-  attacks.
-- WASD/arrows or joystick; Q/fire, E/lightning, R/shield, Space/dodge.
-- A last-second dodge charges lightning, which can break the Sovereign's guard.
-- Expedition is the base difficulty; Tempest increases enemy HP and damage and
-  reduces inter-level recovery in exchange for a 1.35x score multiplier.
-- Score rewards enemies defeated, levels cleared, timed dodges, shield counters
-  and completion; damage costs points. A successful run also earns a time bonus.
-- Restart and retry work without signing in. For a browser that cannot initialize
-  WebGL2, the same state machine is playable via the labeled Canvas 2D mode.
-- Recommended: browser with WebGL2 and hardware acceleration, desktop keyboard or
-  phone touch. No install. Audio is optional and disabled by default on this entry.
+## Objective and replay
 
-## Rights and credits
-No third-party assets were added. Challenge rendering uses the existing credited
-original Apex Fire operator, original monster/arena models and effects,
-Poly Haven Red Sandstone Wall and Rock Face 02 (CC0), and Three.js (MIT).
-See the full ASSET_CREDITS.md, MONSTER-RIFT-RELEASE.md, graphics-lab-three-MIT.txt
-and field-operator-MIT.txt. No commercial game models, graphics or recordings are
-newly imported. The contest author must confirm their actual rights and creation
-history; this documentation does not assert competition eligibility or ranking.
+Clear eight levels, defeat 24 enemies and seal the Rift. Block incoming attacks, dodge in the last 220 milliseconds to power up lightning, and shatter the final guardian’s defenses. Each level begins with a skippable introduction outside scored time. A kill restores five HP and a perfect dodge restores eight. Every intermission adds ten maximum HP and 19 percent of base spell power. Expedition restores 35 HP between levels. Tempest gives 18, increases enemy health and damage, and multiplies the score by 1.35.
 
-## Verification
-`node rift-rules-test.mjs` and `node challenge-test.mjs` exercise bounds,
-cooldowns, dodge, enemy damage, standard and Tempest five-level clears by
-ordinary simulated input, defeat, deterministic scoring and replay state reset.
-`python build.py`, `python validate.py`, and
-`python publish_static.py /tmp/apex-static` preserve the existing game bundle.
+Each kill earns 250 and each cleared level earns 600. Perfect dodges earn 180 up to 32 times and shield counters earn 100 up to 24 times per run. Victory awards 2,500 and a speed bonus starting at 3,200, declining by ten per second. Each point of damage taken costs two points.
+
+WASD or arrows move. Q casts fire, E chains lightning, R shields and Space dodges. Hold to repeat casts. On phones use the joystick and abilities together. Choose Custom HUD from the start or pause screen. Select and drag a control, adjust its size and opacity, and press Save HUD. Portrait and landscape layouts are independent. Reset restores the default layout. Sound and stylized red monster hit particles start disabled.
+
+## Rendering and credits
+
+The Three.js WebGL2 scene uses original procedural armour, fan blades, curved horns, wing membranes, a rigged operator, shared materials, instancing, dynamic lights and pooled hit particles. The compatibility view uses Canvas 2D with the same rules. It simplifies the artwork and effects. This release reuses the existing credited operator, Poly Haven Red Sandstone Wall and Rock Face 02 (CC0) and Three.js (MIT). The source generates the new shapes and audio effects. See ASSET_CREDITS.md, graphics-lab-three-MIT.txt and field-operator-MIT.txt.
+
+## Build and tests
+
+From releases/v8-breakwater with three 0.187.0 and esbuild 0.28.2 installed, run
+
+    npx esbuild eight-source.mjs --bundle --format=esm --minify --outfile=web-assets/monster-rift.mjs
+    node challenge-test.mjs
+    python publish_static.py /tmp/apex-static
+
+Both HTML routes reference the same bundle. The active simulation is rift-eight.mjs. Earlier five-stage files remain for legacy tests. Test runs use simulated control inputs for both contracts. Targeted unit tests exercise individual encounters, including charge, slowing, guard break and perfect dodge. The production change is isolated to the two entry pages, their bundle, and manifest entries. The lobby and BR/CS services require no changes.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0c0c16"><title>Apex Fire • Rift Gauntlet</title><meta name="description" content="Seal five elemental rifts in an original skill-based 3D arena. Time dodges, counter with shields and chain lightning. No login or installation.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0c0c16"><title>Apex Fire • Monster Rift</title><meta name="description" content="Seal eight elemental rifts in an original skill-based 3D arena. Time dodges, counter with shields and chain lightning. No login or installation.">
 <style>
 :root{color-scheme:dark;--ink:#0d121b;--paper:#eaf3fb;--accent:#ffad67;--blue:#8ce4ff}*{box-sizing:border-box}body{margin:0;background:#0b0c13;color:var(--paper);font:14px/1.35 system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none}button,a{font:inherit;color:inherit;touch-action:manipulation}button{cursor:pointer}#stage{position:fixed;inset:0}#stage canvas{width:100%;height:100%;display:block;touch-action:none}
 .top{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}.brand{display:flex;align-items:center;gap:9px;pointer-events:auto}.back,.pause{border:1px solid #a7c5d644;background:#111a29db;color:#eaf4fc;border-radius:7px;text-decoration:none;padding:8px 12px;font-weight:700}.brand small{display:block;color:#a2b4c9;font-size:10px;letter-spacing:.16em}.brand strong{font-size:16px;letter-spacing:.10em}.wave{max-width:min(420px,44vw);text-align:center;background:#111726d4;border:1px solid #9aa8c238;border-radius:7px;padding:8px 18px;box-shadow:0 8px 30px #0004}.wave strong{font-size:17px;letter-spacing:.06em}.wave small{color:#b8c7d7;display:block;font-size:11px}.ticks{display:flex;justify-content:center;gap:6px;margin:7px 0 3px}.ticks i{height:4px;width:29px;border-radius:3px;background:#68727d44}.ticks i.done{background:#ffc183}.ticks i.now{background:#fff;box-shadow:0 0 8px #f39b59}
@@ -17,13 +17,75 @@
 @media(max-width:650px) and (orientation:landscape){.actions{gap:4px;right:max(8px,env(safe-area-inset-right))}.ability{padding:4px;min-width:58px}.ability b{font-size:9px}}.rift-audio{font-size:12px;color:#c6e1e5;display:flex;align-items:center;justify-content:center;gap:6px;margin:7px;cursor:pointer}.rift-audio input{accent-color:#60dfd1}
 @media(max-height:420px){.card{padding:12px 20px}.features{margin:6px 0}.card h1{font-size:30px}.card p{font-size:12px;margin:4px 0}.card .launch{margin:4px 0;padding:10px 21px}}
 .ability.live{background:#105953db;box-shadow:0 0 16px #61e8b388;color:#bcffef}.contest-note{font-size:12px!important;line-height:1.5!important;color:#e1e9f0!important}.contract-row[hidden]{display:none}.contract-row{display:flex;gap:7px;margin:12px auto;max-width:420px;justify-content:center}.contract{background:#172837;border:1px solid #a1c7c54d;padding:10px;border-radius:7px;color:#eefeff;flex:1;text-align:left;min-height:54px}.contract[aria-pressed=true]{border-color:#eeb479;background:#3e3026;box-shadow:0 0 14px #f7b97522}.contract b{display:block}.contract small{font-size:10px;color:#d0d8df}.score-row{font-feature-settings:"tnum";margin:5px auto;color:#ffc994;font-weight:800;font-size:13px}.result-details{font-size:13px;line-height:1.5;color:#cfe6ed}.result-details:empty{display:none}.compat-ui{display:flex;gap:9px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:10px;color:#bdd0de;margin:7px 0}.compat-ui a{color:#8de1ed;text-underline-offset:2px}.card{max-width:min(560px,94vw);max-height:96vh;overflow:auto;touch-action:pan-y}.contest-hud{display:block;font-size:11px;color:#ffc994;font-weight:700}.contest-hud:empty{display:none}.challenge-back{display:inline-block;min-height:30px;border:0;background:transparent;color:#cbe0e5;text-decoration:underline;padding:5px 9px}.challenge-back:hover{color:#fff}.card .launch{min-height:44px}.card .eyebrow{font-size:11px;letter-spacing:.18em}.damage-flash{box-shadow:inset 0 0 90px 18px #e5b15d55}@media(max-height:500px){.overlay{align-items:center}.card{max-height:96vh;padding:8px 12px}.contract-row{margin:4px auto}.contract{min-height:42px;padding:4px 8px}.contest-note{font-size:10px!important}.compat-ui{margin:3px 0}.card p{margin:4px 0}.card .launch{margin:4px 0}.card .features{margin:4px 0}} 
+[hidden]{display:none!important}
+body{font-family:Arial,sans-serif}
+body:has(.overlay:not([hidden])):not(.editing) :is(.top,.stats,.actions,.joystick,.instructions,.notice,.enemy),.cinematic :is(.top,.stats,.actions,.joystick,.instructions,.notice,.enemy),.editing :is(.overlay,.top,.enemy,.notice,.instructions,#intro){display:none!important}
+.overlay{padding:0;place-items:center start;background:linear-gradient(90deg,#070a10fd 0%,#090e15ec 27%,#09101999 45%,transparent 72%),linear-gradient(0deg,#080912bb,transparent 27%,transparent 78%,#09081066);z-index:10}
+.overlay .card{box-sizing:border-box;color:white;text-align:left;background:none;box-shadow:none;border:0;padding:10px 3vw 10px 6vw;width:min(49vw,640px);max-height:98dvh;scrollbar-width:thin;overflow:auto}
+.card h1{font:950 italic clamp(40px,5.55vw,90px)/.91 Arial,sans-serif;letter-spacing:-.052em;text-shadow:none;color:#fff6df;margin:10px 0 16px}
+.card .eyebrow,#introStep{color:#ffbc73;text-transform:uppercase;font:bold 11px/1.4 monospace;letter-spacing:.21em}
+.card p{margin:10px 0;line-height:1.45;color:#d0d5db}
+.card .launch{width:100%;margin:10px 0 6px;border-radius:3px;min-height:44px;background:linear-gradient(110deg,#ffdb89,#ffa050);color:#271910;letter-spacing:.14em}
+.card .launch:hover{filter:brightness(1.11)}
+.contract-row{max-width:none;margin:12px 0 7px}
+.contract{border-radius:3px;background:#101c26a8;border-color:#9cb2bf59}
+.contract[aria-pressed=true]{box-shadow:inset 3px 0 #ffba6c;border-color:#ffa555aa;background:#53382194}
+.card .score-row,.result-details{margin:6px 0;text-align:left;font:bold 12px/1.4 monospace;color:#f5cc90}
+.card .compat-ui,.settings{display:flex;align-items:center;justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:7px}
+.compat-ui a{font-size:11px;color:#aec4cc}
+.settings label{margin:0;color:#d6e0e0}
+.settings input{accent-color:#ffb867}
+.settings button,.settings summary,#editor button,#skip{cursor:pointer;padding:8px 10px;background:#101924aa;border:1px solid #aec3d455;border-radius:3px;color:#fff;font-weight:bold;font-size:12px}
+details{font-size:12px;margin:8px 0;line-height:1.5;color:#b1c5d4}summary{cursor:pointer;font-weight:bold}
+.card .sub{margin:5px 0;color:#bdd3df}
+#intro{position:fixed;inset:0;z-index:6;background:linear-gradient(0deg,#04070ae6,transparent 41%),linear-gradient(90deg,#050811ad,transparent 61%);pointer-events:none}
+#intro>div{position:absolute;left:6%;bottom:12%;max-width:63%;border-left:3px solid var(--tint);padding-left:18px}
+#introName{margin:8px 0;color:#fffaea;text-transform:uppercase;font:900 italic clamp(28px,5vw,78px)/.94 Arial,sans-serif;letter-spacing:-.045em;text-shadow:0 3px 14px #000}
+#introStep{color:var(--tint)}
+#introTip{color:#fff;font-size:clamp(13px,1.4vw,20px);text-shadow:0 2px 3px #000}
+#skip{position:absolute;bottom:8%;right:5%;pointer-events:auto;padding:10px 19px}
+.ticks i{width:14px}
+#editor{position:fixed;z-index:20;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;justify-content:center;padding:6px 10px;background:#101925ed;border:1px solid #fff4;border-radius:8px;font-size:12px;width:max-content;max-width:94vw;flex-wrap:wrap}
+#editor input{width:clamp(60px,9vw,130px);vertical-align:middle;accent-color:#ffc281}
+#editor #saveHUD{color:black;background:#ffc281}
+.editing .chosen{outline:2px solid #ffba67;cursor:move}
+.editing .ability,.editing #joy{z-index:15;touch-action:none}
+.customized .actions{display:contents}
+.customized .ability b,.customized .ability small{font-size:var(--label);letter-spacing:0}
+.customized .ability .symbol{font-size:calc(1.8 * var(--label))}
+.customized .ability{text-align:center}
+.customized .instructions{display:none}
+.notice{font-size:clamp(11px,1.25vw,16px);top:19%;max-width:46%;text-shadow:0 2px 6px #000}
+@media(max-height:640px) and (orientation:landscape){
+.overlay .card{padding:5px 2vw 5px 4vw;width:52vw}
+.card h1{font-size:clamp(26px,7.4vh,44px);margin:5px 0}.card h1 br{display:none}
+.card p,.card .score-row,.card .result-details{font-size:12px;margin:4px 0}.card .eyebrow{font-size:10px}
+.contract-row{margin:6px 0}.contract{min-height:40px;padding:5px 9px}.contract small{font-size:10px}.card .launch{min-height:36px;margin:5px 0 2px;padding:6px}
+.settings,.card .compat-ui{gap:9px;margin-top:4px}details{margin:5px 0}.settings button{padding:6px}
+.card #overlaySub{display:none}
+}
+@media(orientation:portrait){
+.overlay{align-items:end;background:linear-gradient(0deg,#050912 1%,#070c15f2 42%,#060a11b5 60%,transparent 86%)}
+.overlay .card{width:100%;padding:12px 6vw max(16px,env(safe-area-inset-bottom));max-width:none;max-height:70dvh}
+.card h1{font-size:clamp(32px,9vw,46px);margin:8px 0}.card h1 br{display:none}
+.card p{font-size:13px;margin:6px 0}.card #overlaySub{display:none}
+#intro>div{max-width:85%;bottom:18%}#editor{gap:4px}
+}
+body[data-backend=canvas2d] .overlay{place-items:center;background:#080e19bd}
+body[data-backend=canvas2d] .card{background:#0a0e19ec;padding:2vw;width:min(95vw,490px);max-height:96dvh}
 </style></head><body data-contest="true">
 <main id="stage" aria-label="Monster Rift interactive three-dimensional arena"></main><div class="damage-flash" id="damageFlash"></div>
-<header class="top"><div class="brand"><button type="button" id="challengeMenu" class="back" aria-label="Return to challenge menu">← Menu</button><div><small>APEX FIRE / SOLO</small><strong>RIFT GAUNTLET</strong></div></div><div class="wave"><strong id="waveTitle">LEVEL 01</strong><small id="waveSub">The Awakening</small><div class="ticks" id="waveTicks" aria-label="Level progression"></div><small id="remaining">14 monsters across 5 levels</small></div><button class="pause" id="pause" aria-label="Pause Monster Rift">II</button></header>
+<header class="top"><div class="brand"><button type="button" id="challengeMenu" class="back" aria-label="Return to challenge menu">← Menu</button><div><small>APEX FIRE / SOLO</small><strong>MONSTER RIFT</strong></div></div><div class="wave"><strong id="waveTitle">LEVEL 01</strong><small id="waveSub">The Awakening</small><div class="ticks" id="waveTicks" aria-label="Level progression"></div><small id="remaining">24 monsters across 8 levels</small></div><button class="pause" id="pause" aria-label="Pause Monster Rift">II</button></header>
 <div id="notice" class="notice" role="status"></div><aside class="enemy" id="enemy" hidden><b id="enemyName"></b><small id="enemyHealth"></small><div class="health"><i id="enemyBar"></i></div></aside>
 <aside class="stats"><strong id="hp">100 / 100 HP</strong><div class="health"><i id="hpBar"></i></div><span id="power">POWER 100% · 0 DEFEATED</span><span id="scoreHud" class="contest-hud"></span></aside>
 <div class="joystick" id="joy" aria-label="Move character"><div class="knob" id="knob"></div></div>
 <div class="actions" aria-label="Combat abilities"><button class="ability fire" id="fire" aria-label="Fire Blast"><i></i><span class="symbol">✹</span><b>FIRE</b><small>1 / Q</small></button><button class="ability lightning" id="lightning" aria-label="Chain Lightning"><i></i><span class="symbol">ϟ</span><b>LIGHTNING</b><small>2 / E</small></button><button class="ability shield" id="shield" aria-label="Counter shield"><i></i><span class="symbol">⬡</span><b>SHIELD</b><small>3 / R</small></button><button class="ability dodge" id="dodge" aria-label="Dodge"><i></i><span class="symbol">↯</span><b>DODGE</b><small>SPACE</small></button></div><div class="instructions">WASD / arrows · hold Q or E to cast · R shield · Space dodge</div>
-<div class="overlay" id="overlay"><div class="card"><p class="eyebrow" id="overlayKicker">APEX FIRE • ORIGINAL SOLO CHALLENGE</p><h1 id="overlayTitle">RIFT<br>GAUNTLET</h1><p id="overlayText">Seal five elemental levels and defeat the Rift Sovereign. Time a last-second dodge to charge your lightning, break the guardian’s shield and earn a high score.</p><div class="features"><span>5 LEVELS / 14 MONSTERS</span><span>SKILL SCORE</span><span>NO ACCOUNT</span></div><div id="contractPicker" class="contract-row" aria-label="Select challenge contract"><button class="contract" type="button" data-contract="standard" aria-pressed="true"><b>Expedition</b><small>Learn the counterplay</small></button><button class="contract" type="button" data-contract="tempest" aria-pressed="false"><b>Tempest Trial</b><small>Tougher enemies · 1.35× score</small></button></div>
-<div class="score-row" id="bestScore">PERSONAL BEST · 0</div><p class="contest-note" id="objectiveHelp"><b>Desktop:</b> WASD/arrows move, Q Fire, E Lightning, R Shield, Space Dodge. <b>Phone:</b> joystick and four spell buttons. Dodge marked circles when the timer says NOW; shield before impact. Each cleared level restores health and increases spell power.</p><div class="result-details" id="scoreDetails"></div><label class="rift-audio"><input id="riftAudio" type="checkbox" > Combat audio (optional)</label><button class="launch" id="launch" disabled>LOADING ARENA…</button><div class="sub" id="overlaySub">Preparing the 3D world and operator rig…</div><div class="compat-ui"><span>Desktop / mobile browser · WebGL2 recommended</span><a href="?render=2d" id="compatLink">Compatibility view</a><a href="/licenses/ASSET_CREDITS.md" target="_blank" rel="noopener">Asset credits</a></div><span class="sub">Local personal best only. No account, payment or install.</span></div></div>
-<script type="module" src="/web-assets/rift-gauntlet.mjs"></script></body></html>
+<div class="overlay" id="overlay"><div class="card"><p class="eyebrow" id="overlayKicker">APEX FIRE   /   RIFT GAUNTLET</p><h1 id="overlayTitle">MONSTER <br>RIFT</h1><p id="overlayText">Clear 8 levels. Defeat 24 monsters and seal the Rift. Dodge at the last moment to charge lightning and break the Sovereign’s guard.</p><div id="contractPicker" class="contract-row" aria-label="Select challenge contract"><button class="contract" type="button" data-contract="standard" aria-pressed="true"><b>Expedition</b><small>Learn the counterplay</small></button><button class="contract" type="button" data-contract="tempest" aria-pressed="false"><b>Tempest Trial</b><small>Tougher enemies · 1.35× score</small></button></div>
+<div class="score-row" id="bestScore">PERSONAL BEST · 0</div><div class="result-details" id="scoreDetails"></div>
+<div class="settings"><button id="editHud">Custom HUD</button><label class="rift-audio"><input id="riftAudio" type="checkbox">Sound</label><label class="rift-audio"><input id="blood" type="checkbox">Blood FX</label></div>
+<button class="launch" id="launch" disabled>LOADING ARENA…</button>
+<details id="objectiveHelp"><summary>Controls &amp; scoring</summary>WASD / arrows or joystick to move. Hold Q for Fire and E for Lightning. R shields. Space dodges. Spells target the nearest enemy in range. Dodge inside a ring when it says NOW for +8 HP and charged lightning. Kills restore 5 HP. Clear quickly, counter hits and avoid damage to beat your local best.</details>
+<div class="sub" id="overlaySub">Preparing the arena…</div><div class="compat-ui"><a href="?render=2d" id="compatLink">Compatibility view</a><a href="/licenses/ASSET_CREDITS.md" target="_blank" rel="noopener">Asset credits</a></div></div></div>
+<section id="intro" hidden><div><b id="introStep"></b><h2 id="introName"></h2><span id="introTip"></span></div><button id="skip">Skip ›</button></section>
+<div id="editor" hidden><strong id="focusHUD">Drag</strong><span>Drag to move</span><label>Size <input id="size" type="range" min="75" max="145"></label><label>Opacity <input id="alpha" type="range" min="28" max="100"></label><button id="resetHUD">Reset</button><button id="saveHUD">Save HUD</button></div>
+<script type="module" src="/web-assets/monster-rift.mjs"></script></body></html>
