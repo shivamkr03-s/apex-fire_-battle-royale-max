@@ -6,7 +6,7 @@ def upgradeInfinity(s):
         nonlocal s
         assert s.count(old)==1,(old,s.count(old))
         s=s.replace(old,new)
-    edit("children:`Cinematic · Auto resolution`})]})","children:`Cinematic · Auto resolution`}),Q.jsxs(`label`,{className:`flex items-center gap-2 text-xs mt-3 cursor-pointer`,children:[Q.jsx(`input`,{type:`checkbox`,defaultChecked:!window.__apexNoImpact,onChange:e=>setImpactFX(e.currentTarget.checked)}),`BR hit particles`]})]})")
+    edit("children:`Cinematic · Auto resolution`})]})","children:`Cinematic · Auto resolution`}),Q.jsx(`button`,{type:`button`,className:`mt-2 ml-2 cursor-pointer text-amber-300 text-xs`,onClick:()=>t({...e,graphicsPreset:`ultra`,resolutionScale:1}),children:`Cinematic HD · Fixed 100%`}),Q.jsxs(`label`,{className:`flex items-center gap-2 text-xs mt-3 cursor-pointer`,children:[Q.jsx(`input`,{type:`checkbox`,defaultChecked:!window.__apexNoImpact,onChange:e=>setImpactFX(e.currentTarget.checked)}),`BR hit particles`]})]})")
     edit('fieldFinish(r),e.root.add(r)','fieldFinish(r),infinityRig(e,r,n),e.root.add(r)')
     edit('e.visualPose?.()}','e.infinityPose?.(t),e.visualPose?.()}')
     edit('t&&(e7.delete(e),e.visualPose=void 0','t&&(e.infinityRelease?.(),e7.delete(e),e.visualPose=void 0')
@@ -33,13 +33,13 @@ def upgradeInfinity(s):
     return '\n'.join(Path(f).read_text() for f in ['meridianCombat.js','meridianMesh.js','meridianField.js','meridianStage.js','infinity.js','trailMount.js','infinityRig.js','infinityHangar.js','infinityScenery.js','infinityWild.js'])+'\n'+s
 
 def shellInfinity(html):
-    loader="""<div id="infLoading" role="status"><div>APEX FIRE</div><small id="loadingPhase">Loading game engine…</small><button hidden onclick="location.reload()">Retry</button></div>
+    loader="""<section id="infLoading" role="status" aria-live="polite"><div class="infSplash"><img src="/web-assets/sonata-crest.webp" alt="" width="76" height="76"><p class="infKicker">APEX FIRE / PREMIERE</p><div class="infWord">APEX <span>FIRE</span></div><p class="infSub">BATTLE ROYALE · CLASH SQUAD · MONSTER RIFT</p><div class="infProgress" aria-hidden="true"><i></i></div><small id="loadingPhase">Loading game engine…</small><p class="infHint">Prepare your squad. Master the Rift.</p><button hidden onclick="location.reload()">Retry loading</button></div></section>
 <script>
 (()=>{let n=document.getElementById('infLoading'),state=document.getElementById('loadingPhase'),root=document.getElementById('root')
 const bad=()=>{if(!n.isConnected)return;state.textContent='Could not load the game.';n.querySelector('button').hidden=false}
 window.addEventListener('error',bad,{once:true})
 let watch=new MutationObserver(()=>{if(!root.firstElementChild)return;watch.disconnect();n.remove();window.removeEventListener('error',bad)})
 watch.observe(root,{childList:true})
-setTimeout(bad,30000)})()
+setTimeout(()=>{if(n.isConnected){state.textContent='Still loading the game engine…';n.querySelector('button').hidden=false}},30000)})()
 </script>"""
     return html.replace('<div id="root"></div>','<div id="root"></div>'+loader).replace('</style>',Path('infinity.css').read_text()+'</style>',1).replace('V8.8 • Monster Rift','V9 Hyper Realism').replace('V8.8 Monster Rift','V9 Hyper Realism')

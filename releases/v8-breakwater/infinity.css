@@ -85,3 +85,21 @@ body:has(canvas[data-hangar][data-operator-visual]:not([data-operator-visual=fal
 .basecamp .port-control button{border-radius:5px;background:#0b212bdc;min-height:30px;padding:6px 10px}
 .basecamp .port-control button[aria-pressed=true]{background:#483628d9}
 @media(max-height:480px),(max-width:850px){.basecamp .port-control button{min-height:24px;padding:4px 6px}}
+
+/* Fast cinematic first-paint splash; no 3D context or JS needed. */
+#infLoading{isolation:isolate;place-content:center start;padding:clamp(20px,6vw,96px);background-color:#07141e;background-image:linear-gradient(90deg,#08141ff7 0%,#08141fdf 35%,#08141f66 66%,#08141f33),url('/web-assets/premiere-aef669a0728090b3.webp');background-size:cover;background-position:center;background-repeat:no-repeat;text-align:left;overflow:auto;box-sizing:border-box}
+.infSplash{width:min(510px,83vw);padding:clamp(12px,2vw,26px);border-left:2px solid #f2b15a;display:grid;gap:10px}
+.infSplash img{object-fit:contain;filter:drop-shadow(0 6px 16px #ffa85b44)}
+.infKicker{color:#ffc176;font-size:10px;letter-spacing:.25em;margin:0}
+.infWord{font:1000 clamp(46px,9vw,104px)/.93 Impact,Arial Black,sans-serif;letter-spacing:-.04em;white-space:nowrap;text-shadow:0 8px 30px #0009}
+.infWord span{color:#ffb158}
+.infSub,.infHint{margin:0;color:#cbdde8;font:600 11px/1.5 system-ui;letter-spacing:.12em}
+.infProgress{height:6px;background:#203541;border-radius:3px;overflow:hidden;margin-top:8px;border:1px solid #acc3d33b}
+.infProgress i{display:block;height:100%;width:32%;background:linear-gradient(90deg,#cf7238,#ffde9d,#fc9d43);box-shadow:0 0 14px #ffcb6a;animation:infSweep 1.7s ease-in-out infinite}
+@keyframes infSweep{0%{transform:translateX(-110%)}100%{transform:translateX(420%)}}
+#infLoading small{color:#ecf5f7;letter-spacing:.13em;font-size:12px;text-transform:uppercase}
+#infLoading button{width:max-content;font:700 12px system-ui;letter-spacing:.06em}
+@media(max-height:480px){.infSplash{gap:5px;padding:10px}.infSplash img{width:46px;height:46px}.infWord{font-size:clamp(36px,7vw,70px)}.infHint{display:none}}
+@media(max-aspect-ratio:1/1){#infLoading{place-content:end center;padding-bottom:12vh;background-position:62% center}.infSplash{background:#08141f9c}}
+@media(prefers-reduced-motion:reduce){.infProgress i{animation:none;width:100%;opacity:.65}}
+.match-launch:not(.match-launch-compact){background:linear-gradient(90deg,#08141ff5,#08141fa8 55%,#08141f5e),url('/web-assets/premiere-aef669a0728090b3.webp') center/cover no-repeat}

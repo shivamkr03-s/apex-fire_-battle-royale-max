@@ -9,7 +9,7 @@ s=upgradeUltra87(s[:i]+Path('scene8.js').read_text()+'\n'+s[j:])
 assert s.count('autoResolution87(e,!document.hidden)')==1
 assert s.count('Cinematic · Auto resolution')==1
 assert s.count('!this.config.resolutionScale&&!this.paused&&!this.overlay&&!document.hidden')==1
-assert s.count('this.config.resolutionScale?this.maxRatio:Math.min(this.maxRatio,.85)')==1
+assert s.count('this.config.resolutionScale||this.config.graphicsPreset===`ultra`&&!this.isSoftwareGl?this.maxRatio:Math.min(this.maxRatio,.85)')==1
 # The previous startup-safe explicit LOW recovery must remain available.
 assert s.count('graphicsPreset:`low`,resolutionScale:0,frameLimit:30')==2
 settings=s[s.index('var un=`apex_fire_settings_v1`'):s.index('var xn={LEFT:0')]
@@ -22,7 +22,7 @@ let stored=null;
 let window={localStorage:{getItem:()=>stored}};
 assert.equal(bn().graphicsPreset,'low');
 navigator={hardwareConcurrency:8,maxTouchPoints:5};
-assert.equal(bn().graphicsPreset,'medium');
+assert.equal(bn().graphicsPreset,'ultra');
 assert.equal(bn().resolutionScale,0);assert.equal(bn().frameLimit,60);
 navigator={hardwareConcurrency:32,maxTouchPoints:0};
 assert.equal(bn().graphicsPreset,'ultra');assert.equal(bn().frameLimit,0);
@@ -40,14 +40,14 @@ window.localStorage.getItem=()=>{throw new Error('storage disabled')};
 assert.equal(bn().graphicsPreset,'ultra');assert.equal(bn().resolutionScale,0);
 const makeRenderer=()=>({ratio:2,getPixelRatio(){return this.ratio},setPixelRatio(v){this.ratio=v}});
 const r=makeRenderer();
-assert.equal(initialPixelRatio87(r,'ultra',0,false,3,true),1.25);assert.equal(r.apexAutoRatioMax87,2);
+assert.equal(initialPixelRatio87(r,'ultra',0,false,3,true),1.65);assert.equal(r.apexAutoRatioMax87,2);
 assert.equal(initialPixelRatio87(r,'ultra',.75,false,3,true),2.25);assert.equal(r.apexAutoRatioMax87,2.25);
 assert.equal(initialPixelRatio87(r,'ultra',0,true,3,true),.55);assert.equal(r.apexAutoRatioMax87,.72);
-assert.equal(initialPixelRatio87(r,'ultra',0,false,1.8,false),1.4);
+assert.equal(initialPixelRatio87(r,'ultra',0,false,1.8,false),1.7);
 const online=makeRenderer();online.ratio=initialPixelRatio87(online,'ultra',0,false,3,true);
 const sample=onlineResolution87(online,{resolutionScale:0,frameLimit:60},false);
 for(let t=0;t<=30000;t+=50) sample(t,true);
-assert.ok(online.ratio<1.25&&online.ratio>=.65,online.ratio);
+assert.ok(online.ratio<1.65&&online.ratio>=1.4,online.ratio);
 const slowRatio=online.ratio;
 for(let t=30100;t<=100000;t+=16)sample(t,true);
 assert.ok(online.ratio>slowRatio&&online.ratio<=2,online.ratio);
@@ -67,6 +67,6 @@ for(let t=0;t<20000;t+=700)swManual(t);assert.equal(swFixed.ratio,2);
 let q={slow:0,stable:0},local=1.25;
 for(let t=0;t<10;t++){const step=pP(q,local,2,65,60,true);q=step.state;local=step.ratio}
 assert.ok(local<1.25&&local>=.65);
-console.log('Smooth and Balanced mobile defaults, Cinematic desktop/reset/legacy settings/storage failure + local and online adaptive rendering: PASS');
+console.log('Cinematic mobile default and hardware HD floor, Cinematic desktop/reset/legacy settings/storage failure + local and online adaptive rendering: PASS');
 '''
 subprocess.run(['node','--input-type=commonjs','-'],input=code,text=True,check=True)
