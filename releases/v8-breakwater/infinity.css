@@ -77,3 +77,11 @@ body:has(canvas[data-hangar][data-operator-visual]:not([data-operator-visual=fal
 .shop87 .kit97{font-weight:800;font-size:11px;color:#f9ca82;letter-spacing:.035em;padding:5px 10px;background:#342f28;border:1px solid #be9651a8;line-height:1.3;min-height:28px;border-radius:4px;pointer-events:auto}
 .shop87 .kit97:hover{color:#151b20;background:#ffcd75}
 .plate97{display:block;white-space:nowrap;font-size:10px;line-height:15px;letter-spacing:.045em;color:#aeedff}
+
+/* Premiere: measured translucent commands, with a clear silhouette window. */
+.basecamp .player-card{background:linear-gradient(125deg,#0a1523ec,#182b3fc4);box-shadow:0 7px 25px #030a1480;border-radius:6px}
+.basecamp nav>button{background:linear-gradient(96deg,#0c1b28ed,#182e3cd1 78%,#13293706);border-left:2px solid #a4d9e0a8;text-shadow:0 1px 4px #000a}
+.basecamp .deploy .launch{border-radius:7px;box-shadow:0 6px 22px #f0a2422b}
+.basecamp .port-control button{border-radius:5px;background:#0b212bdc;min-height:30px;padding:6px 10px}
+.basecamp .port-control button[aria-pressed=true]{background:#483628d9}
+@media(max-height:480px),(max-width:850px){.basecamp .port-control button{min-height:24px;padding:4px 6px}}

@@ -8,9 +8,9 @@ function graphicsDefault87(settings){return {...settings,graphicsPreset:'ultra',
 function initialPixelRatio87(renderer,preset,manual,software,pixelRatio,touch){
  const dpr=Number.isFinite(pixelRatio)&&pixelRatio>0?pixelRatio:1;
  const bound=preset==='low'?1:preset==='medium'?1.25:preset==='high'?1.6:2;
- const max=manual>0?Math.min(3,dpr*manual):software?1:Math.min(dpr,bound);
+ const max=manual>0?Math.min(3,dpr*manual):software?.72:Math.min(dpr,bound);
  renderer.apexAutoRatioMax87=max;
- return !manual&&!software&&touch&&preset==='ultra'?Math.min(max,1.25):max;
+ return manual?max:software?Math.min(max,.55):touch&&preset==='ultra'?Math.min(max,1.25):Math.min(max,1.4);
 }
 // Software fallback intentionally targets a conservative 10 FPS rather than
 // treating the online loop's 100ms throttle as overload. Auto mode may still
@@ -48,6 +48,7 @@ def upgradeUltra87(s):
     edit('graphicsPreset:(Number.isFinite(e.cores)&&e.cores>0?e.cores:8)<=4?`low`:e.touch?`medium`:`high`,controlScheme:', 'graphicsPreset:(Number.isFinite(e.cores)&&e.cores>0&&e.cores<=4)?`low`:e.touch?`medium`:`ultra`,resolutionScale:0,controlScheme:')
     edit('i.setPixelRatio(n>0?Math.min(3,l*n):r?1:Math.min(window.devicePixelRatio||1,c))','i.setPixelRatio(initialPixelRatio87(i,t,n,r,l,typeof navigator!==`undefined`&&navigator.maxTouchPoints>0))')
     edit('this.maxRatio=n.getPixelRatio(),this.scene.add(this.world.group)','this.maxRatio=n.apexAutoRatioMax87??n.getPixelRatio(),this.scene.add(this.world.group)')
+    edit('c=Math.min(.65,n),l=e=>Math.max(c,Math.min(n,e))','c=Math.min(n<=.72?.45:.65,n),l=e=>Math.max(c,Math.min(n,e))')
     # Previously Ultra specifically disabled adaptive rendering. Default Ultra is
     # now adaptive whenever Auto resolution is selected; manual scale stays fixed.
     edit('!this.config.resolutionScale&&this.config.graphicsPreset!==`ultra`&&!this.paused&&!this.overlay','!this.config.resolutionScale&&!this.paused&&!this.overlay&&!document.hidden')

@@ -18,7 +18,7 @@ refs=set(re.findall(r'/web-assets/([\w.-]+)',page+lab.read_text()+Path('monster-
 # The lab's JS bundle itself refers to the operator and HDR assets; collect
 # every explicit asset literal from that separately compiled entry point.
 refs.update(re.findall(r'/web-assets/([\w.-]+)',Path('graphics-lab-source.mjs').read_text()))
-refs.update(re.findall(r'/web-assets/([\w.-]+)',Path('monster-rift-source.mjs').read_text()))
+refs.update(re.findall(r'/web-assets/([\w.-]+)',Path('monster-rift-source.mjs').read_text()+Path('eight-source.mjs').read_text()))
 # WebGPU match branches can add assets in the same way through build.py.
 out=public/'web-assets';out.mkdir(exist_ok=True)
 for name in sorted(refs):

@@ -133,3 +133,6 @@ The material and eye animation work reuses the existing licensed field meshes ab
 ## V9.7 Meridian
 
 The new reservoir and fan palm are original geometry built in Blender 4.3.2 from tools/meridian_blender.py. The editable source is Meridian.blend. The game reads its generated compact mesh stream from meridianMesh.js. The respirator, hangar lighting, signal smoke texture and courtyard marks are original geometry and shaders. Gallery preview uses the same licensed tactical rigs listed above. New content is part of this project. Original third-party notices still apply. Reference screenshots are not shipped as textures or scenes. No external game data or soundtracks have been added in this update.
+
+## V9.8 Premiere
+Original AI-generated key art `web-assets/premiere-aef669a0728090b3.webp` (not an actual gameplay frame) created for this Apex Fire project; no third-party image or protected character design added. Opening falls back to this illustration if the live rig is unavailable. The 3D gallery geometry and lighting improvements are original local procedural code. No new music or downloaded model.

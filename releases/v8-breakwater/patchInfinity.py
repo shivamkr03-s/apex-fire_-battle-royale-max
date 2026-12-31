@@ -29,7 +29,7 @@ def upgradeInfinity(s):
     edit('`Selected map`','`Map`')
     edit('`Selected mode`','`Mode`')
     s=s.replace('V8 Breakwater','V8 Infinity').replace('Coastal Command','Infinity').replace('COASTAL COMMAND','INFINITY')
-    s=s.replace('V8 Infinity','V9 Hyper Realism').replace('`Infinity`','`V9`').replace('`INFINITY`','`HYPER REALISM`').replace('` PROJECT INFINITY`','` PROJECT HYPER REALISM`')
+    s=s.replace('V8 Infinity','V9 Hyper Realism').replace('`Infinity`','`V9`').replace('`INFINITY`','`HYPER REALISM`').replace('` PROJECT INFINITY`','` PREMIERE • SEASON 01`')
     return '\n'.join(Path(f).read_text() for f in ['meridianCombat.js','meridianMesh.js','meridianField.js','meridianStage.js','infinity.js','trailMount.js','infinityRig.js','infinityHangar.js','infinityScenery.js','infinityWild.js'])+'\n'+s
 
 def shellInfinity(html):

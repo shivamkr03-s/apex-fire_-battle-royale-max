@@ -23,9 +23,9 @@ with sync_playwright() as p:
  t.locator('[data-hud-control="fire"]').first.wait_for()
  snap="""()=>{const c=document.querySelector('canvas[data-terrain]');return c&&{ratio:c.width/c.clientWidth,width:c.width,height:c.height,clientWidth:c.clientWidth,performance:c.dataset.performance,settings:JSON.parse(localStorage.getItem('apex_fire_settings_v1'))}}"""
  print('Initial',t.evaluate(snap),flush=True)
- t.wait_for_function("""()=>{const c=document.querySelector('canvas[data-terrain]');return c?.clientWidth>0&&c.width/c.clientWidth<.9}""",timeout=100000)
+ t.wait_for_function("""()=>{const c=document.querySelector('canvas[data-terrain]');return c?.clientWidth>0&&c.width/c.clientWidth<.7}""",timeout=100000)
  auto=t.evaluate(snap)
- assert .6<=auto['ratio']<.9,auto
+ assert .44<=auto['ratio']<.7,auto
  assert auto['settings']['graphicsPreset']=='ultra' and auto['settings']['resolutionScale']==0,auto
  assert t.locator('[data-hud-control="fire"]').first.is_visible()
  assert not errors,errors

@@ -23,7 +23,7 @@ function meridianRoster(members,active){
 function meridianBay(stage,kit){
  const {bay,map,owned,rnd,turntable,pad,reduced}=kit,{scene,renderer}=stage
  const night=new G()
- night.name='Meridian / Shelter 07'
+ night.name='Premiere / Meridian Station 07'
  bay.add(night)
  const original=scene.children.filter(v=>v.isLight).map(l=>[l,l.intensity,l.color.clone(),l.position.clone()])
  const normalExposure=renderer.toneMappingExposure,normalEnv=scene.environmentIntensity
@@ -31,7 +31,7 @@ function meridianBay(stage,kit){
  for(const o of bay.children)if(o.isMesh&&o.material.color)normalMaterials.set(o.material,o.material.color.clone())
  const sky=map(768,384,(c,w,h)=>{
    let g=c.createLinearGradient(0,0,0,h)
-   ;[[0,'#02080e'],[.45,'#0d2530'],[.64,'#203f47'],[.81,'#10262d'],[1,'#061219']].forEach(([n,a])=>g.addColorStop(n,a))
+   ;[[0,'#07121b'],[.40,'#18313e'],[.62,'#314b50'],[.81,'#182b2c'],[1,'#081218']].forEach(([n,a])=>g.addColorStop(n,a))
    c.fillStyle=g;c.fillRect(0,0,w,h)
    for(let i=0;i<46;i++){
      const x=rnd()*w
@@ -67,28 +67,59 @@ function meridianBay(stage,kit){
    strips.box(x,.86,-6.31,1.04,.009,.031,0x7ebdcf)
   }
  }
- night.add(walls.build('Bay service frames',new X({roughness:.64,metalness:.33})),strips.build('Bay guide lights',new yd({toneMapped:false})))
+ // Foreground backdrop architecture is built from genuine geometry. Warm
+ // inset strips, brushed armor plates and service gantries create depth.
+ for(const sign of [-1,1]){
+   const x=sign*2.8
+   walls.box(x,2.73,-5.22,1.62,.19,1.04,0x334650)
+   walls.box(x,2.61,-4.69,1.64,.12,.07,0x141f28)
+   strips.box(x,2.55,-4.65,1.36,.022,.025,sign<0?0x96e8f5:0xffc27a)
+   for(let i=0;i<5;i++){
+     const u=x+(i-2)*.31
+     walls.box(u,1.61,-5.6,.27,1.54,.15,0x26353a)
+     walls.box(u,2.42,-5.48,.22,.035,.04,0x92958c)
+     strips.box(u,.91,-5.47,.14,.015,.024,sign<0?0x5097a0:0xf39448)
+   }
+   walls.box(sign*1.97,2.48,-5.02,.12,1.16,.15,0x3f4a4d)
+   strips.box(sign*1.97,2.48,-4.93,.018,.78,.018,0xf5cc88)
+ }
+ for(let i=0;i<7;i++){
+   const u=(i-3)*1.07
+   walls.box(u,3.05,-5.58,1.0,.21,.78,0x28353b)
+   strips.box(u,2.93,-5.19,.72,.018,.028,0xc8eff2)
+ }
+ night.add(walls.build('Premiere service frames',new X({roughness:.57,metalness:.42})),strips.build('Premiere inset lighting',new yd({toneMapped:false})))
+ const signage=map(640,192,(c,w,h)=>{
+  c.clearRect(0,0,w,h)
+  c.fillStyle='#0d2028';c.fillRect(0,0,w,h)
+  c.strokeStyle='#75bec0';c.lineWidth=3;c.strokeRect(6,6,w-12,h-12)
+  c.fillStyle='#e5c48a';c.font='bold 58px system-ui';c.textAlign='center';c.fillText('MERIDIAN 07',w/2,91)
+  c.fillStyle='#8fd2d9';c.font='22px system-ui';c.fillText('APEX FIRE  /  EXPEDITION BAY',w/2,140)
+ })
+ const signMesh=new J(new Eg(2.1,.63),owned(new yd({map:signage,toneMapped:false}),signage))
+ signMesh.position.set(0,2.58,-5.05);night.add(signMesh)
+
  const hidden=[stage.aircraft?.group,...['North Atlantic sky','Fjord ridge 0','Fjord ridge 1','Sheltered channel'].map(n=>scene.getObjectByName(n))].filter(Boolean)
  const darkCyan=new K(0x6f9da8),dim=new K(0x444c56)
  function illuminate(day){
   night.visible=!day
   for(const o of hidden)o.visible=day
-  renderer.domElement.dataset.hangar=day?'fjord-09':'meridian-07'
-  renderer.toneMappingExposure=normalExposure*(day?1:.95)
-  scene.environmentIntensity=normalEnv*(day?1:.39)
+  renderer.domElement.dataset.hangar=day?'fjord-09':'meridian-premiere-07'
+  renderer.toneMappingExposure=normalExposure*(day?1.04:1.08)
+  scene.environmentIntensity=normalEnv*(day?1:.62)
   for(const [m,c] of normalMaterials){
    m.color.copy(c)
    if(!day)m.color.multiply(m.isMeshStandardMaterial?darkCyan:dim)
   }
   let index=0
-  const keys=[[0xffead1,2.45,3,5,4],[0x7dfff8,3.5,-4,2,-3],[0xd3e2f3,.85,-4,3,4],[0x49dbed,2.1,2,1,-2]]
+  const keys=[[0xffe1ba,3.21,3,4.4,4.8],[0x8ed9ff,2.65,-4,2,-3],[0xd7eaff,1.48,-4,3,4],[0xffac68,2.7,2,1.8,-2.8]]
   for(const [l,pow,c,pos] of original){
    l.position.copy(pos);l.intensity=pow;l.color.copy(c)
    if(day)continue
    if(l.isDirectionalLight){
     const [color,p,x,y,z]=keys[index++%keys.length]
     l.color.setHex(color);l.position.set(x,y,z);l.intensity=p
-   }else if(l.isHemisphereLight)l.intensity=pow*.51
+   }else if(l.isHemisphereLight)l.intensity=pow*.68
    else if(l.isPointLight){l.intensity=pow*.72;l.color.setHex(l===stage.glow?0x60dcff:0xffd3aa)}
   }
  }
@@ -141,6 +172,18 @@ function meridianBay(stage,kit){
  let mirrorFrame=null
  stage.portRelease=()=>{window.removeEventListener('apex-gallery',listener);target?.dispose()}
  stage.portFinal=()=>{
+  const now=performance.now(),delta=now-stage.galleryStamp;stage.galleryStamp=now
+  if(!stage.galleryManual&&Number.isFinite(delta)&&delta>0&&delta<10000){
+   const before=renderer.getPixelRatio(),max=Math.min(stage.galleryRatioMax,stage.isSoftwareGl?.70:1.6),floor=Math.min(max,stage.isSoftwareGl?.38:.60)
+   if(delta>65){stage.galleryFast=0;stage.gallerySlow=(stage.gallerySlow||0)+1}
+   else if(delta<30){stage.gallerySlow=0;stage.galleryFast=(stage.galleryFast||0)+1}
+   else{stage.gallerySlow=0;stage.galleryFast=0}
+   let next=before
+   if(stage.gallerySlow>=3){next=Math.max(floor,before*.84);stage.gallerySlow=0}
+   else if(stage.galleryFast>=45){next=Math.min(max,before+.05);stage.galleryFast=0}
+   if(Math.abs(next-before)>.015)renderer.setPixelRatio(next)
+  }
+  renderer.domElement.dataset.galleryRatio=renderer.getPixelRatio().toFixed(2)
   const head=stage.heroRig?.head
   if(head){
    let mask=head.getObjectByName('Sentinel visor')

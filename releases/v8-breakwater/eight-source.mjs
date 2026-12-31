@@ -877,7 +877,7 @@ function render(now){
  if(frame++%3===0||state.phase!==document.body.dataset.phase){updateHUD();$('damageFlash').classList.toggle('show',now<damageFlashUntil)}
  renderer.render(scene,camera)
  fpsCount++;if(now-fpsTime>1500){const fps=fpsCount*1000/Math.max(1,now-fpsTime);document.body.dataset.fps=String(Math.round(fps))
-  if(fps<24&&frame>25&&renderer.getPixelRatio()>.79){renderer.setPixelRatio(Math.max(.78,renderer.getPixelRatio()*.84));resize()}
+  if(fps<24&&frame>25&&renderer.getPixelRatio()>.55){const old=renderer.getPixelRatio();renderer.setPixelRatio(Math.max(.55,old*.82));if(old<=.70)renderer.shadowMap.enabled=false;resize()}else if(fps>50&&frame>60&&renderer.getPixelRatio()<Math.min(devicePixelRatio,touch?1.23:1.55)){renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio,touch?1.23:1.55),renderer.getPixelRatio()+.05));resize()}
   fpsCount=0;fpsTime=now}
  loop=requestAnimationFrame(render)
 }
@@ -917,14 +917,15 @@ function bootCompat(){
   if(frame++%4===0)updateHUD();loop=requestAnimationFrame(draw)
  }
  ready=true;launch.disabled=false;launch.textContent='ENTER THE RIFT';$('overlaySub').textContent='Compatibility mode · same eight levels, abilities and scoring';document.body.dataset.backend='canvas2d'
- const a=$('compatLink');if(a){a.href=location.pathname;a.textContent='Try full 3D'}
+ const a=$('compatLink');if(a){a.href=location.pathname+'?render=3d';a.textContent='Try full 3D'}
  loop=requestAnimationFrame(draw)
 }
 async function boot(){
  try{
   if(contest&&new URLSearchParams(location.search).get('render')==='2d'){bootCompat();return}
   renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
-  renderer.setPixelRatio(Math.min(devicePixelRatio,touch?1.23:1.55));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
+  if(contest){const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),gpu=String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');if(/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu)&&new URLSearchParams(location.search).get('render')!=='3d'){bootCompat();return}}
+  renderer.setPixelRatio(Math.min(devicePixelRatio,touch?1.05:1.35));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
   stage.append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x151924);scene.fog=new T.FogExp2(0x151924,.025);camera=new T.PerspectiveCamera(47,1,.1,100);camera.position.set(0,10.8,18);look.set(0,.75,2.7)
   environment();mineral();setupFlare()
   preview={...startRift().enemies[0],id:-1,type:'sovereign',x:0,z:0}
