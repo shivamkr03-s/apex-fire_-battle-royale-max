@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id)
 const stage=$('stage'),overlay=$('overlay'),launch=$('launch'),notice=$('notice')
 const touch=matchMedia('(pointer:coarse)').matches
 const contest=document.body.dataset.contest==='true'
-let selected='standard',compat=false
+let selected='standard',compat=false,riftSoftware=false
 const bestKey=key=>'apex.rift.gauntlet.best.blade.v1.'+key
 function readBest(key){try{const n=Number(localStorage.getItem(bestKey(key)));return Number.isFinite(n)&&n>=0?n:0}catch{return 0}}
 function updateBest(){if(contest)$('bestScore').textContent='PERSONAL BEST · '+readBest(selected).toLocaleString('en-US')}
@@ -131,7 +131,7 @@ const geo=g=>(geometries.push(g),g)
 const mat=m=>(materials.push(m),m)
 function standard(color,opts={}){return mat(new T.MeshStandardMaterial({color,roughness:.77,metalness:.08,...opts}))}
 function texture(path,repeat=1,color=false){
- const t=new T.TextureLoader().load(path);textures.push(t);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeat,repeat);if(color)t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
+ const t=new T.TextureLoader().load(path);textures.push(t);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeat,repeat);if(color)t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer?.capabilities.getMaxAnisotropy()||1);return t
 }
 function mesh(g,m,x,y,z,sx=1,sy=1,sz=1,parent=scene,shadow=true){
  const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o
@@ -739,6 +739,7 @@ function fallbackHero(){
 }
 function resize(){
  if(!renderer)return
+ if(!riftSoftware)renderer.setPixelRatio(Math.min(devicePixelRatio||1,4));
  const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.fov=w<h?55:47;camera.updateProjectionMatrix();renderer.setSize(w,h)
 }
 function updateHUD(){
@@ -931,7 +932,7 @@ function render(now){
  embers.rotation.y=t*.012
  if(frame++%3===0||state.phase!==document.body.dataset.phase){updateHUD();$('damageFlash').classList.toggle('show',now<damageFlashUntil)}
  fpsCount++;if(now-fpsTime>1500){const fps=fpsCount*1000/Math.max(1,now-fpsTime);document.body.dataset.fps=String(Math.round(fps))
-  if(fps<24&&frame>25&&renderer.getPixelRatio()>.55){const old=renderer.getPixelRatio();renderer.setPixelRatio(Math.max(.55,old*.82));if(old<=.70)renderer.shadowMap.enabled=false;resize()}else if(fps>50&&frame>60&&renderer.getPixelRatio()<Math.min(devicePixelRatio,touch?1.23:1.55)){renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio,touch?1.23:1.55),renderer.getPixelRatio()+.05));resize()}
+  if(riftSoftware&&fps<24&&frame>25&&renderer.getPixelRatio()>.55){const old=renderer.getPixelRatio();renderer.setPixelRatio(Math.max(.55,old*.82));if(old<=.70)renderer.shadowMap.enabled=false;resize()}else if(riftSoftware&&fps>50&&frame>60&&renderer.getPixelRatio()<Math.min(devicePixelRatio,touch?1.23:1.55)){renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio,touch?1.23:1.55),renderer.getPixelRatio()+.05));resize()}
   fpsCount=0;fpsTime=now}
  renderer.render(scene,camera)
  loop=requestAnimationFrame(render)
@@ -941,7 +942,7 @@ function bootCompat(){
  const cv=document.createElement('canvas');cv.setAttribute('aria-label','Playable compatibility arena');stage.append(cv)
  const cx=cv.getContext('2d');if(!cx)throw new Error('Canvas unavailable')
  let tw=0,th=0;let traces=[]
- function size(){const d=Math.min(devicePixelRatio||1,1.5);tw=innerWidth;th=innerHeight;cv.width=Math.round(tw*d);cv.height=Math.round(th*d);cx.setTransform(d,0,0,d,0,0)}
+ function size(){const d=Math.min(devicePixelRatio||1,4);tw=innerWidth;th=innerHeight;cv.width=Math.round(tw*d);cv.height=Math.round(th*d);cx.setTransform(d,0,0,d,0,0)}
  size();addEventListener('resize',size)
  const circle=(x,y,r,fill,stroke=null,width=1)=>{cx.beginPath();cx.arc(x,y,Math.max(0,r),0,2*Math.PI);if(fill){cx.fillStyle=fill;cx.fill()}if(stroke){cx.lineWidth=width;cx.strokeStyle=stroke;cx.stroke()}}
  let prev=0
@@ -981,8 +982,8 @@ async function boot(){
  try{
   if(contest&&new URLSearchParams(location.search).get('render')==='2d'){bootCompat();return}
   renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
-  if(contest){const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),gpu=String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');if(/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu)&&new URLSearchParams(location.search).get('render')!=='3d'){bootCompat();return}}
-  renderer.setPixelRatio(Math.min(devicePixelRatio,touch?1.05:1.35));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
+  const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),gpu=String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');riftSoftware=/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);if(contest&&riftSoftware&&new URLSearchParams(location.search).get('render')!=='3d'){bootCompat();return}
+  renderer.setPixelRatio(riftSoftware?Math.min(devicePixelRatio,.72):Math.min(devicePixelRatio||1,4));document.body.dataset.resolution=riftSoftware?'software-compatibility':'native-hd';renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
   stage.append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x151924);scene.fog=new T.FogExp2(0x151924,.025);camera=new T.PerspectiveCamera(47,1,.1,100);camera.position.set(0,10.8,18);look.set(0,.75,2.7)
   environment();mineral();setupFlare()
   preview={...startRift().enemies[0],id:-1,type:'sovereign',x:0,z:0}
