@@ -32,9 +32,19 @@ export function constrainRift(x,z,radius=.34,obstacles=RIFT_PILLARS){
  }
  return {x,z}
 }
-export function newRift(){
- return {phase:'ready',time:0,level:1,cleared:0,delay:0,serial:0,notice:'Ready to enter the Rift',noticeTime:0,
-  player:{x:0,z:6,yaw:Math.PI,hp:100,maxHp:100,power:1,shield:0,ward:0,guards:0,perfect:0,surge:0,speed:5.5,fire:0,lightning:0,dodge:0,dash:0,invuln:0,slow:0,dx:0,dz:-1,moving:0},
+export const RIFT_CONTRACTS=Object.freeze({
+ standard:{name:'Rift Expedition',health:100,power:1,enemyHealth:1,enemyDamage:1,recovery:35,rank:1},
+ tempest:{name:'Tempest Trial',health:110,power:1,enemyHealth:1.14,enemyDamage:1.12,recovery:18,rank:1.35}
+})
+export function riftContract(name){return Object.hasOwn(RIFT_CONTRACTS,name)?name:'standard'}
+export function riftScore(s){
+ const precision=(s.player.perfect||0)*180+(s.player.guards||0)*100
+ const clear=s.phase==='victory'?2500+Math.max(0,Math.round(1800-s.time*10)):0
+ return Math.max(0,Math.round((s.kills*250+s.cleared*600+precision+clear-Math.round(s.damageTaken*2))*RIFT_CONTRACTS[riftContract(s.contract)].rank))
+}
+export function newRift(contract='standard'){
+ contract=riftContract(contract);const c=RIFT_CONTRACTS[contract];return {contract,phase:'ready',time:0,level:1,cleared:0,delay:0,serial:0,notice:'Ready to enter the Rift',noticeTime:0,
+  player:{x:0,z:6,yaw:Math.PI,hp:c.health,maxHp:c.health,power:c.power,shield:0,ward:0,guards:0,perfect:0,surge:0,speed:5.5,fire:0,lightning:0,dodge:0,dash:0,invuln:0,slow:0,dx:0,dz:-1,moving:0},
   enemies:[],events:[],kills:0,damageDealt:0,damageTaken:0}
 }
 function emit(s,type,payload={}){s.events.push({id:++s.serial,type,time:s.time,...payload});if(s.events.length>80)s.events.shift()}
@@ -44,12 +54,12 @@ function spawnWave(s){
  s.enemies=list.map((type,i)=>{
   const d=RIFT_TYPES[type],angle=(i/(list.length))*TAU+(s.level*.83)+Math.PI,
     p=constrainRift(Math.cos(angle)*(10.2+i*.5),Math.sin(angle)*(10.2+i*.5),d.scale*.45)
-  const hp=Math.round(d.hp*(1+.065*(s.level-1)))
+  const hp=Math.round(d.hp*(1+.065*(s.level-1))*RIFT_CONTRACTS[s.contract].enemyHealth)
   return {id:++s.serial,type,x:p.x,z:p.z,yaw:0,hp,maxHp:hp,alive:true,wind:0,recover:.45+i*.24,target:null,move:0,attackCount:0,hit:0,death:0,stance:1,guard:0}
  })
  s.phase='active';say(s,'Level '+s.level+' • '+RIFT_LEVELS[s.level-1].title,2.4);emit(s,'wave',{level:s.level})
 }
-export function startRift(){const s=newRift();spawnWave(s);return s}
+export function startRift(contract){const s=newRift(contract);spawnWave(s);return s}
 function hit(s,e,amount,element){
  if(!e.alive)return
  const damage=Math.min(e.hp,Math.round(amount*(e.guard>0?.36:1)));e.hp-=damage;e.hit=.18;s.damageDealt+=damage
@@ -114,7 +124,7 @@ function enemyAttack(s,e,d){
    say(s,'Shield counter',.7)
    return
   }
-  const damage=Math.round(d.damage*(1+.08*(s.level-1)));p.hp=Math.max(0,p.hp-damage);p.invuln=.34;s.damageTaken+=damage
+  const damage=Math.round(d.damage*(1+.08*(s.level-1))*RIFT_CONTRACTS[s.contract].enemyDamage);p.hp=Math.max(0,p.hp-damage);p.invuln=.34;s.damageTaken+=damage
   if(type==='frost')p.slow=1.3
   emit(s,'player-hit',{amount:damage,element:type})
   if(p.hp===0){s.phase='defeat';say(s,'The Rift has claimed you',3);return}
@@ -169,8 +179,8 @@ export function tickRift(s,input={},dt=1/60){
  if(!live.length){
   s.cleared=s.level
   if(s.level===RIFT_LEVELS.length){s.phase='victory';say(s,'The Rift is sealed. You are victorious!',4);emit(s,'victory');return s}
-  s.phase='reward';s.delay=2.35;p.maxHp+=10;p.hp=Math.min(p.maxHp,p.hp+35);p.power+=.24;p.surge=p.shield=p.ward=p.fire=p.lightning=p.dodge=0
-  say(s,'Level clear • +24% base spell power • +35 HP',2.35);emit(s,'reward',{level:s.level})
+  s.phase='reward';s.delay=2.35;p.maxHp+=10;p.hp=Math.min(p.maxHp,p.hp+RIFT_CONTRACTS[s.contract].recovery);p.power+=.24;p.surge=p.shield=p.ward=p.fire=p.lightning=p.dodge=0
+  say(s,'Level clear • +24% base spell power • +'+RIFT_CONTRACTS[s.contract].recovery+' HP',2.35);emit(s,'reward',{level:s.level})
  }
  return s
 }

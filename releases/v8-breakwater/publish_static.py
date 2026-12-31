@@ -13,10 +13,10 @@ page=P('ApexV8Web.html').read_text()
 js=page.split('<script type="module">',1)[1].split('</script>',1)[0]
 style=page.split('<style>',1)[1].split('</style>',1)[0]
 key=hashlib.sha256(js.encode()).hexdigest()[:16]
-for name in ['monster-rift.html','privacy.html','graphics-lab.html']:
+for name in ['monster-rift.html','challenge.html','privacy.html','graphics-lab.html']:
  put(name,P(name).read_bytes())
 extra=P('monster-rift-source.mjs').read_text()+P('graphics-lab-source.mjs').read_text()
-for ref in sorted(set(re.findall(r'/web-assets/[\w.-]+',page+extra+P('monster-rift.html').read_text()+P('graphics-lab.html').read_text()))):
+for ref in sorted(set(re.findall(r'/web-assets/[\w.-]+',page+extra+P('monster-rift.html').read_text()+P('challenge.html').read_text()+P('graphics-lab.html').read_text()))):
  put(ref[1:],P(ref[1:]).read_bytes())
 for name in ['ASSET_CREDITS.md','graphics-lab-three-MIT.txt','field-operator-MIT.txt','rapier-license.txt','HORSE87-CREDITS.md']:
  put('licenses/'+name,P(name).read_bytes())

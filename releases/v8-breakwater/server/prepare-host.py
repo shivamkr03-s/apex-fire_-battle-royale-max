@@ -13,7 +13,8 @@ assert lab.is_file()
 shutil.copyfile(lab,public/lab.name)
 shutil.copyfile('privacy.html',public/'privacy.html')
 shutil.copyfile('monster-rift.html',public/'monster-rift.html')
-refs=set(re.findall(r'/web-assets/([\w.-]+)',page+lab.read_text()+Path('monster-rift.html').read_text()))
+shutil.copyfile('challenge.html',public/'challenge.html')
+refs=set(re.findall(r'/web-assets/([\w.-]+)',page+lab.read_text()+Path('monster-rift.html').read_text()+Path('challenge.html').read_text()))
 # The lab's JS bundle itself refers to the operator and HDR assets; collect
 # every explicit asset literal from that separately compiled entry point.
 refs.update(re.findall(r'/web-assets/([\w.-]+)',Path('graphics-lab-source.mjs').read_text()))

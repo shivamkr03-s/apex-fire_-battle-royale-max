@@ -1,9 +1,34 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {RIFT_ARENA,RIFT_PILLARS,RIFT_TYPES,RIFT_LEVELS,newRift,startRift,tickRift} from './rift-rules.mjs'
+import {RIFT_ARENA,RIFT_PILLARS,RIFT_TYPES,RIFT_LEVELS,newRift,startRift,tickRift,riftScore,riftContract,RIFT_CONTRACTS} from './rift-rules.mjs'
 const $=id=>document.getElementById(id)
 const stage=$('stage'),overlay=$('overlay'),launch=$('launch'),notice=$('notice')
 const touch=matchMedia('(pointer:coarse)').matches
+const contest=document.body.dataset.contest==='true'
+let selected='standard',compat=false
+const bestKey=key=>'apex.rift.gauntlet.best.v1.'+key
+function readBest(key){try{const n=Number(localStorage.getItem(bestKey(key)));return Number.isFinite(n)&&n>=0?n:0}catch{return 0}}
+function updateBest(){if(contest)$('bestScore').textContent='PERSONAL BEST · '+readBest(selected).toLocaleString('en-US')}
+if(contest){
+ const picker=$('contractPicker')
+ for(const b of picker.querySelectorAll('[data-contract]'))b.addEventListener('click',()=>{
+  if(paused)return
+  selected=riftContract(b.dataset.contract)
+  for(const other of picker.querySelectorAll('[data-contract]'))other.setAttribute('aria-pressed',String(other===b))
+  updateBest()
+ })
+ updateBest()
+ $('challengeMenu').addEventListener('click',()=>{if(!ready)return;resetWorld();paused=false;state=newRift(selected);clearInput();$('pause').textContent='II';$('scoreDetails').textContent='';show('RIFT GAUNTLET','Seal five elemental levels. Dodge marked circles at the last moment to charge Lightning, then break the Sovereign’s guard.','ENTER THE RIFT','Choose a contract and play.','APEX FIRE • ORIGINAL SOLO CHALLENGE');updateHUD()})
+}
+function finishScore(){
+ if(!contest)return ''
+ const total=riftScore(state),old=readBest(state.contract)
+ try{if(total>old)localStorage.setItem(bestKey(state.contract),String(total))}catch{}
+ updateBest()
+ const elapsed=Math.floor(state.time),mm=Math.floor(elapsed/60),ss=String(elapsed%60).padStart(2,'0')
+ $('scoreDetails').textContent='Score '+total.toLocaleString('en-US')+' • '+mm+':'+ss+' • '+state.player.perfect+' perfect dodges • '+state.player.guards+' shield counters'+(total>old?' • NEW PERSONAL BEST':'')
+ return 'Personal best stored only on this device.'
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const input={x:0,z:0,fire:false,lightning:false,dodge:false},keys=new Set,buttons=new Map,buttonKeys=new Set,pending=new Set
 let state=newRift(),paused=false,ready=false,renderer,scene,camera,hero,mixer,idle,walk,castTimer=0,castKind='fire',castBones=[],last=0,loop,dead=false
@@ -44,7 +69,7 @@ joyEl.addEventListener('pointerdown',e=>{e.preventDefault();if(joy!==null)return
 joyEl.addEventListener('pointermove',moveJoy)
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joyEl.addEventListener(type,e=>{if(joy===e.pointerId){joy=null;joyAxis={x:0,z:0};$('knob').style.transform='translate(-50%,-50%)'}})
 function show(title,text,label,sub,kicker='ORIGINAL APEX FIRE PVE MODE'){
- overlay.hidden=false;$('overlayKicker').textContent=kicker;$('overlayTitle').textContent=title;$('overlayText').textContent=text;launch.textContent=label;$('overlaySub').textContent=sub
+ overlay.hidden=false;if(contest){$('contractPicker').hidden=paused;$('objectiveHelp').hidden=paused;if(paused)$('scoreDetails').textContent=''}$('overlayKicker').textContent=kicker;$('overlayTitle').textContent=title;$('overlayText').textContent=text;launch.textContent=label;$('overlaySub').textContent=sub
 }
 let combatAudio=null,impactNoise=null
 function beginSound(){
@@ -86,7 +111,7 @@ launch.addEventListener('click',()=>{
  if(!ready)return
  beginSound()
  if(paused){paused=false;overlay.hidden=true;$('pause').textContent='II';clearInput();return}
- resetWorld();state=startRift();paused=false;seen=0;overlay.hidden=true;clearInput();updateHUD()
+ resetWorld();state=startRift(contest?selected:'standard');paused=false;seen=0;overlay.hidden=true;clearInput();if(contest)$('scoreDetails').textContent='';updateHUD()
 })
 const geometries=[],materials=[],textures=[]
 const geo=g=>(geometries.push(g),g)
@@ -327,7 +352,7 @@ function createMonster(e){
 }
 function removeMonster(a){scene.remove(a.root,a.bar,a.tele);for(const o of [a.fill,a.border,a.countdown])o.material.dispose()}
 function resetWorld(){
- for(const a of actors.values())removeMonster(a);actors.clear();for(const f of fx)disposeFX(f);fx=[];seen=0
+ if(!compat){for(const a of actors.values())removeMonster(a);for(const f of fx)disposeFX(f)}actors.clear();fx=[];seen=0
 }
 function updateMonsters(t){
  const active=new Set(state.enemies.map(e=>e.id))
@@ -436,7 +461,8 @@ function updateHUD(){
  $('waveSub').textContent=RIFT_LEVELS[level-1].title
  $('remaining').textContent=state.phase==='ready'?'5 levels · 14 monsters':remaining+' remaining'
  $('hp').textContent=Math.round(p.hp)+' / '+p.maxHp+' HP';$('hpBar').style.width=(p.hp/p.maxHp*100)+'%'
- $('power').textContent='POWER '+Math.round(p.power*100)+'% · '+state.kills+' KILLS'
+ $('power').textContent='POWER '+Math.round(p.power*100)+'% · '+state.kills+(contest?' DEFEATED':' KILLS')
+ if(contest)$('scoreHud').textContent=RIFT_CONTRACTS[state.contract].name+' · SCORE '+riftScore(state).toLocaleString('en-US');
  const ticks=$('waveTicks');if(!ticks.children.length)for(let i=0;i<5;i++)ticks.append(document.createElement('i'));for(let i=0;i<5;i++)ticks.children[i].className=i<state.cleared?'done':i===level-1?'now':''
  notice.textContent=state.notice;notice.classList.toggle('show',state.noticeTime>0&&['active','reward'].includes(state.phase))
  for(const [key,base] of [['fire',1.25],['lightning',3.3],['dodge',2.2],['shield',8.5]]){
@@ -452,8 +478,8 @@ function updateHUD(){
  $('enemy').hidden=!target
  if(target){$('enemyName').textContent=RIFT_TYPES[target.type].name;$('enemyHealth').textContent='  '+Math.ceil(target.hp)+' / '+target.maxHp;$('enemyBar').style.width=target.hp/target.maxHp*100+'%'}
  document.body.dataset.phase=state.phase;document.body.dataset.level=String(level);document.body.dataset.hp=String(p.hp);document.body.dataset.kills=String(state.kills)
- if(state.phase==='defeat'&&overlay.hidden){clearInput();show('RIFT DEFEAT','You cleared '+state.cleared+' of 5 levels and defeated '+state.kills+' monsters. Dodge the marked attack circles and use both elemental powers.','TRY AGAIN','Progress in this solo mode is session-only.')}
- if(state.phase==='victory'&&overlay.hidden){clearInput();show('RIFT SEALED','You defeated all '+state.kills+' monsters across 5 levels. Spell power reached '+Math.round(p.power*100)+'%.','PLAY AGAIN','No ranked or online profile changes. Great work!','MISSION COMPLETE')}
+ if(state.phase==='defeat'&&overlay.hidden){clearInput();const summary=finishScore();show('RIFT DEFEAT','You cleared '+state.cleared+' of 5 levels and defeated '+state.kills+' monsters. Dodge the marked attack circles and use both elemental powers.','TRY AGAIN',summary||'Progress in this solo mode is session-only.')}
+ if(state.phase==='victory'&&overlay.hidden){clearInput();const summary=finishScore();show('RIFT SEALED','You defeated all '+state.kills+' monsters across 5 levels. Spell power reached '+Math.round(p.power*100)+'%.','PLAY AGAIN',summary||'No ranked or online profile changes. Great work!','MISSION COMPLETE')}
 }
 const targetCam=new T.Vector3(),targetLook=new T.Vector3(),look=new T.Vector3()
 let fpsCount=0,fpsTime=0
@@ -482,16 +508,56 @@ function render(now){
  fpsCount++;if(now-fpsTime>1500){document.body.dataset.fps=String(Math.round(fpsCount*1000/Math.max(1,now-fpsTime)));fpsCount=0;fpsTime=now}
  loop=requestAnimationFrame(render)
 }
+function bootCompat(){
+ compat=true;renderer?.dispose();stage.replaceChildren()
+ const cv=document.createElement('canvas');cv.setAttribute('aria-label','Playable compatibility arena');stage.append(cv)
+ const cx=cv.getContext('2d');if(!cx)throw new Error('Canvas unavailable')
+ let tw=0,th=0;let traces=[]
+ function size(){const d=Math.min(devicePixelRatio||1,1.5);tw=innerWidth;th=innerHeight;cv.width=Math.round(tw*d);cv.height=Math.round(th*d);cx.setTransform(d,0,0,d,0,0)}
+ size();addEventListener('resize',size)
+ const circle=(x,y,r,fill,stroke=null,width=1)=>{cx.beginPath();cx.arc(x,y,Math.max(0,r),0,2*Math.PI);if(fill){cx.fillStyle=fill;cx.fill()}if(stroke){cx.lineWidth=width;cx.strokeStyle=stroke;cx.stroke()}}
+ let prev=0
+ function draw(now){
+  if(dead)return
+  const dt=prev?Math.min(.05,(now-prev)/1000):1/60;prev=now
+  if(ready&&!paused){syncInput();tickRift(state,input,dt)}
+  const scale=Math.max(3.5,Math.min(tw,th)*.38/(RIFT_ARENA+1)),x0=tw/2,y0=th*.49
+  const X=x=>x0+x*scale,Y=z=>y0+z*scale,rad=RIFT_ARENA*scale
+  let g=cx.createRadialGradient(x0,y0,rad*.15,x0,y0,rad*1.6);g.addColorStop(0,'#182733');g.addColorStop(.61,'#191721');g.addColorStop(1,'#080b11');cx.fillStyle=g;cx.fillRect(0,0,tw,th)
+  circle(x0,y0,rad+8,'#171921','#fda66166',3);circle(x0,y0,rad,'#252a33','#7c6365',2)
+  cx.save();cx.beginPath();cx.arc(x0,y0,rad,0,Math.PI*2);cx.clip()
+  for(let q=-19;q<=19;q+=2.5){cx.strokeStyle='#91bdd114';cx.lineWidth=1;cx.beginPath();cx.moveTo(X(q),Y(-19));cx.lineTo(X(q),Y(19));cx.moveTo(X(-19),Y(q));cx.lineTo(X(19),Y(q));cx.stroke()}
+  circle(x0,y0,rad*.34,null,'#ea9e4e35',2)
+  for(const o of RIFT_PILLARS){circle(X(o.x)+3,Y(o.z)+4,o.radius*scale+3,'#0008');circle(X(o.x),Y(o.z),o.radius*scale,'#4b4a53','#ada0a0',1.4)}
+  for(const e of state.enemies){if(!e.alive)continue;const d=RIFT_TYPES[e.type];if(e.target){const r=d.radius*(1+(state.level-1)*.025)*scale;circle(X(e.target.x),Y(e.target.z),r,'#db4b4b36',d.color,2);circle(X(e.target.x),Y(e.target.z),r*(1-e.wind/d.wind),null,'#ffe4bc',2)}}
+  if(contest&&state.phase!=='ready')for(const e of state.events)if(e.id>seen){seen=e.id;combatCue(e);if(e.type==='lightning'||e.type==='fire'||e.type==='counter'||e.type==='perfect')traces.push({...e,life:.5})}
+  for(const f of traces){
+   const a=Math.min(1,f.life*3)
+   if(f.type==='lightning'){cx.save();cx.globalAlpha=a;cx.strokeStyle=f.charged?'#e8eaff':'#7cf0ff';cx.lineWidth=f.charged?4:2.5;cx.shadowColor='#8cf3ff';cx.shadowBlur=12;cx.beginPath();for(const [i,o] of f.chain.entries()){const x=X(o.x),y=Y(o.z);if(i===0)cx.moveTo(x,y);else cx.lineTo(x,y)}cx.stroke();cx.restore()}
+   else if(Number.isFinite(f.x)&&Number.isFinite(f.z)){cx.globalAlpha=a;circle(X(f.x),Y(f.z),(f.radius||2.5)*scale*(1.15-f.life),null,f.type==='fire'?'#ffb372':'#91fff0',3);cx.globalAlpha=1}
+   f.life-=dt
+  }traces=traces.filter(f=>f.life>0)
+  for(const e of state.enemies){if(!e.alive)continue;const d=RIFT_TYPES[e.type],x=X(e.x),y=Y(e.z),r=Math.max(8,d.scale*scale*.52);circle(x+2,y+3,r+2,'#0008');circle(x,y,r,d.color,e.guard>0?'#e6fafb':'#151623',e.guard>0?3:2);circle(x,y-r*.28,r*.40,'#21242d');cx.fillStyle='#080b0f';cx.fillRect(x-r,y-r-8,r*2,3);cx.fillStyle=d.color;cx.fillRect(x-r,y-r-8,r*2*e.hp/e.maxHp,3)}
+  const p=state.player,x=X(p.x),y=Y(p.z),r=Math.max(8,scale*.58);if(p.ward>0)circle(x,y,r+7,'#65e8df22','#65e8df',3);if(p.surge>0)circle(x,y,r+11,null,'#fdf2b3',2);circle(x+2,y+4,r+2,'#0008');circle(x,y,r,p.invuln>0?'#c0f9eb':'#80c5cc','#effaff',2)
+  cx.fillStyle='#e9fbff';cx.beginPath();cx.moveTo(x+Math.sin(p.yaw)*r*1.8,y+Math.cos(p.yaw)*r*1.8);cx.lineTo(x+Math.sin(p.yaw+2.25)*r*.82,y+Math.cos(p.yaw+2.25)*r*.82);cx.lineTo(x+Math.sin(p.yaw-2.25)*r*.82,y+Math.cos(p.yaw-2.25)*r*.82);cx.closePath();cx.fill()
+  cx.restore()
+  if(frame++%4===0)updateHUD();loop=requestAnimationFrame(draw)
+ }
+ ready=true;launch.disabled=false;launch.textContent='ENTER THE RIFT';$('overlaySub').textContent='Compatibility mode · same five levels, abilities and scoring';document.body.dataset.backend='canvas2d'
+ const a=$('compatLink');if(a){a.href=location.pathname;a.textContent='Try full 3D'}
+ loop=requestAnimationFrame(draw)
+}
 async function boot(){
  try{
+  if(contest&&new URLSearchParams(location.search).get('render')==='2d'){bootCompat();return}
   renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
   renderer.setPixelRatio(Math.min(devicePixelRatio,touch?1.45:1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
   stage.append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x151924);scene.fog=new T.FogExp2(0x151924,.025);camera=new T.PerspectiveCamera(47,1,.1,100);camera.position.set(0,10.8,18);look.set(0,.75,2.7)
   environment();resize();addEventListener('resize',resize);loadCliffs()
   try{await loadHero()}catch(err){fallbackHero();console.warn('Rift operator fallback:',err?.message)}
-  ready=true;launch.disabled=false;launch.textContent='ENTER THE RIFT';$('overlaySub').textContent='No sign-in required · private solo session · touch or keyboard';document.body.dataset.backend='webgl2'
+  ready=true;launch.disabled=false;launch.textContent='ENTER THE RIFT';$('overlaySub').textContent='No sign-in required · solo session · touch or keyboard';document.body.dataset.backend='webgl2'
   last=performance.now();fpsTime=last;loop=requestAnimationFrame(render)
- }catch(err){show('3D UNAVAILABLE','Your browser could not start WebGL2. Try a recent Chrome or Edge browser with hardware acceleration enabled.','3D REQUIRED','Return to the Apex Fire lobby.');launch.disabled=true;document.body.dataset.error='true';console.error(err)}
+ }catch(err){if(contest){console.warn('3D unavailable; using playable compatibility view');try{bootCompat();return}catch{}}show('3D UNAVAILABLE','Your browser could not start WebGL2. Try a recent Chrome or Edge browser with hardware acceleration enabled.','3D REQUIRED','Return to the Apex Fire lobby.');launch.disabled=true;document.body.dataset.error='true';console.error(err)}
 }
 boot()
 addEventListener('pagehide',e=>{if(e.persisted){clearInput();if(!paused&&['active','reward'].includes(state.phase))togglePause();return}dead=true;clearInput();cancelAnimationFrame(loop);mixer?.stopAllAction();resetWorld();for(const x of [...geometries,...materials,...textures])x.dispose();scene?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))for(const m of o.material)m.dispose();else o.material?.dispose()}});renderer?.dispose()})
