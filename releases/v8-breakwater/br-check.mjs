@@ -1,6 +1,6 @@
 // Run with Playwright from the static site root served on localhost:8080.
 // Inject a headless match only in the test browser. Freeze bots after jump
-// so damage can't interrupt the cooldown and input regression checks.
+// so damage can't interrupt the flight duration and input regression checks.
 import {chromium} from 'playwright'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -60,26 +60,28 @@ await ev(()=>{game.setTouchMove(0,-1);tick(100)})
 console.log('air',await ev(()=>[player.brWing.mode,player.brWing.model.visible,player.position.toArray(),hud.wing]))
 assert(await ev(()=>player.brWing.mode==='lift'&&player.brWing.model.visible&&!player.isGrounded))
 await ev(()=>{game.setTouchMove(0,0);const ammo=player.ammo[player.activeSlot];game.setTouchFire(true);tick(4);game.setTouchFire(false);if(ammo===player.ammo[player.activeSlot])throw Error('fire');game.triggerCrouch();if(player.isCrouching)throw Error('crouch');game.triggerInteract();if(player.vehicleId)throw Error('vehicle')})
+await ev(()=>tick(1800))
+assert(await ev(()=>player.brWing.mode==='lift'&&player.brWing.model.visible&&!player.isGrounded&&!hud.wing.disabled))
+assert.equal(await p.locator('#brFlight').innerText(),'LAND')
 await p.locator('#brFlight').tap()
-await ev(()=>tick(140))
-assert(await ev(()=>player.isGrounded&&player.brWing.mode==='ground'&&hud.wing.disabled))
+await ev(()=>{for(let i=0;i<240&&!player.isGrounded;i++)tick(1)})
+assert(await ev(()=>player.isGrounded&&player.brWing.mode==='ground'&&!hud.wing.disabled))
 await p.keyboard.press('t')
-assert(await ev(()=>player.brWing.mode==='ground'))
-await ev(()=>{tick(990)})
-console.log('ready',await ev(()=>[player.hp,player.alive,game.phase,player.brWing.cool]))
-await p.keyboard.press('t')
-await ev(()=>tick(60))
 assert(await ev(()=>player.brWing.mode==='lift'))
-await ev(()=>tick(720))
-assert(await ev(()=>player.isGrounded&&player.brWing.mode==='ground'))
-console.log('PASS touch launch + steer + fire + land, cooldown, keyboard, automatic landing')
+await ev(()=>tick(780))
+assert(await ev(()=>player.brWing.mode==='lift'&&!player.isGrounded))
+await p.keyboard.press('t')
+await ev(()=>{for(let i=0;i<240&&!player.isGrounded;i++)tick(1)})
+await p.locator('#brFlight').tap()
+assert(await ev(()=>player.brWing.mode==='lift'))
+console.log('PASS 30s continuous flight, touch steer/fire, manual landing, immediate relaunch by keyboard and touch')
 await ev(()=>{
  const p=player,g=game
- p.brWing.cool=0;fly();tick(75)
+ tick(75)
  if(!p.brWing.model.visible)throw Error('relaunch')
  p.knocked=true;p.knockedTimer=14;tick(180)
  if(!p.isGrounded||p.brWing.model.visible)throw Error('knockdown did not land')
- p.knocked=false;p.brWing.cool=0;g.config.mode='cs_ranked';fly();refresh()
+ p.knocked=false;g.config.mode='cs_ranked';fly();refresh()
  if(p.brWing.mode!=='ground')throw Error('CS launched')
 })
 console.log('PASS forced landing on knockdown')
