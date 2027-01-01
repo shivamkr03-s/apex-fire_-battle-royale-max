@@ -1,5 +1,6 @@
 // Local Battle Royale only. Preserve the original landed drop state so the
 // safe zone, firearm raycasts and bot perception still apply above the ground.
+const brFlightScale=5
 function brWingState(p){
  return p.brWing??={mode:'ground',blend:0,bank:0,model:null}
 }
@@ -36,8 +37,8 @@ function brToggleWing(g){
  if(s.mode!=='ground'||!p.isGrounded||p.vaultTimer>0)return
  if(brClearance(g,p)<p.position.y+2.4){g.showBanner('Move into open sky',1.2);return}
  brLoadWings(g,p,s)
- s.mode='lift';s.takeoff=p.position.y;s.bank=0
- p.isGrounded=false;p.isCrouching=false;p.velocity.y=3
+ s.mode='lift';s.bank=0
+ p.isGrounded=false;p.isCrouching=false;p.velocity.y=3*brFlightScale
  g.healChannel=null;g.touchRun=false
  pM.playEquip()
 }
@@ -56,20 +57,24 @@ function brWingStep(g,p,dt){
  const norm=Math.max(1,Math.hypot(forward,side))
  forward/=norm;side/=norm
  const sn=Math.sin(p.yaw),cs=Math.cos(p.yaw)
- const speed=p.knocked?0:p.isAiming?5.2:(k.has('ShiftLeft')||k.has('ShiftRight')||g.touchRun||g.touchMove.y<-.93)?16:11
- v.x=V.damp(v.x,(sn*forward+cs*side)*speed,7,dt)
- v.z=V.damp(v.z,(cs*forward-sn*side)*speed,7,dt)
+ const boost=k.has('ShiftLeft')||k.has('ShiftRight')||g.touchRun||g.touchMove.y<-.93
+ const speed=p.knocked?0:brFlightScale*(p.isAiming?5.2:boost?16:11)
+ const response=forward||side?8:15
+ v.x=V.damp(v.x,(sn*forward+cs*side)*speed,response,dt)
+ v.z=V.damp(v.z,(cs*forward-sn*side)*speed,response,dt)
  s.bank=V.damp(s.bank,-side*.26,8,dt)
- pos.x+=v.x*dt;pos.z+=v.z*dt
+ // Limit each step to less than the collision radius, even at full boost.
+ const steps=Math.max(1,Math.ceil(Math.hypot(v.x,v.z)*dt/.4))
  p.isGrounded=false;p.isCrouching=false
- g.resolveWorldCollision(p)
+ for(let j=0;j<steps;j++){
+  pos.x+=v.x*dt/steps;pos.z+=v.z*dt/steps
+  g.resolveWorldCollision(p)
+ }
  const terrain=g.world.groundHeightAt(pos.x,pos.z)
- // Don't climb indefinitely by hovering between rooftops. Follow the terrain,
- // cap the launch offset, and respect the underside of bridges.
  const floor=g.landing(p,pos.y)
  const ceiling=brClearance(g,p)
- const target=Math.min(ceiling,Math.max(terrain+11,Math.min(s.takeoff+8,terrain+17),floor+1.5))
- const vy=s.mode==='land'?-Math.min(10,3.2+3*Math.max(0,pos.y-floor)):V.clamp((target-pos.y)*3,-7,9)
+ const target=Math.min(ceiling,Math.max(terrain+11*brFlightScale,floor+1.5))
+ const vy=s.mode==='land'?-Math.min(10*brFlightScale,3.2+3*Math.max(0,pos.y-floor)):V.clamp((target-pos.y)*3,-7*brFlightScale,9*brFlightScale)
  v.y=V.damp(v.y,vy,8,dt)
  pos.y+=v.y*dt
  if(pos.y>ceiling){pos.y=ceiling;v.y=Math.min(0,v.y)}
@@ -77,6 +82,9 @@ function brWingStep(g,p,dt){
   pos.y=floor;v.y=0
   if(s.mode==='land'){
    p.isGrounded=true;s.mode='ground'
+   const brake=Math.min(1,7.8/Math.max(.01,Math.hypot(v.x,v.z)))
+   v.x*=brake;v.z*=brake
+   p.pitch=Math.max(-.72,p.pitch)
    g.resolveWorldCollision(p)
   }
  }
@@ -89,7 +97,7 @@ function brWingPose(g,p,time){
  const air=brFlying(p)
  if(air&&!p.knocked){
   const rig=p.rig,f=s.blend
-  const lean=f*Math.min(1,Math.hypot(p.velocity.x,p.velocity.z)/12)
+  const lean=f*Math.min(1,Math.hypot(p.velocity.x,p.velocity.z)/(12*brFlightScale))
   rig.hips.rotation.z=s.bank*f
   rig.hips.rotation.x=.22*lean
   rig.leftLeg.rotation.x=.35*lean-.18
