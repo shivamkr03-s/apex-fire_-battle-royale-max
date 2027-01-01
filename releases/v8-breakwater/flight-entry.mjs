@@ -87,7 +87,7 @@ function refreshSound(){
  if(!riftSound||!combatAudio)return
  const next=!soundCheck.checked||document.hidden||paused?'':state.phase==='ready'?'menu':state.phase==='active'||state.phase==='reward'?(state.level>=6?'boss':'battle'):''
  riftSound.setMode(next)
- if(soundCheck.checked&&state.phase==='active'&&!paused&&!intro&&!state.player.altitude&&state.player.moving>.1&&state.time-lastStep>(state.player.sprinting?.25:.4)){lastStep=state.time;riftSound.cue('step')}
+ if((compat||!mixer)&&soundCheck.checked&&state.phase==='active'&&!paused&&!intro&&!state.player.altitude&&state.player.moving>.1&&state.time-lastStep>(state.player.sprinting?.25:.4)){lastStep=state.time;riftSound.cue('step')}
  if(sonataState!==state.phase){
   sonataState=state.phase
   if(soundCheck.checked&&['defeat','victory'].includes(sonataState))riftSound.cue(sonataState)
@@ -602,7 +602,7 @@ function createMonster(e){
 }
 function removeMonster(a){if(a.beast)drakeStream.visible=fireSector.visible=false;scene.remove(a.root,a.bar,a.tele);for(const o of [a.fill,a.border,a.countdown]){o.material.dispose();const i=materials.indexOf(o.material);if(i>=0)materials.splice(i,1)}}
 function resetWorld(){
- lensKick=0
+ lensKick=0;locomotion=null
  clearScene()
  if(!compat){for(const a of actors.values())removeMonster(a);for(const f of fx)disposeFX(f)}actors.clear();fx=[];seen=0
 }
@@ -773,6 +773,8 @@ async function loadHero(){
  if(!idleClip||!walkClip)throw Error('Operator animation missing')
  hero.add(model);scene.add(hero);mixer=new T.AnimationMixer(model);idle=mixer.clipAction(idleClip);walk=mixer.clipAction(walkClip)
  castBones=['rightArm','rightForearm','leftArm','leftForearm','torso'].map(name=>model.getObjectByName(name))
+ const sprintClip=asset.animations.find(x=>x.name==='sprint')
+ if(sprintClip){sprint=mixer.clipAction(sprintClip);sprint.setEffectiveWeight(0).play()}
  idle.play();walk.play();walk.setEffectiveWeight(0);document.body.dataset.operator='original-rig'
 }
 function fallbackHero(){
@@ -1183,13 +1185,46 @@ restoreHUD()
 
 const targetCam=new T.Vector3(),targetLook=new T.Vector3(),look=new T.Vector3()
 let fpsCount=0,fpsTime=0
+let sprint,locomotion
+function animateTravel(p,dt){
+ const f=locomotion??={x:p.x,z:p.z,speed:0,cycle:0,lean:0,yaw:hero.rotation.y}
+ const moving=state.phase==='active'&&!p.altitude&&p.moving>.04&&!(p.caught>0)
+ const distance=Math.hypot(p.x-f.x,p.z-f.z)
+ f.x=p.x;f.z=p.z
+ const speed=moving&&dt>0?Math.min(distance/dt,9.5):0
+ f.speed=T.MathUtils.damp(f.speed,speed,speed>f.speed?15:19,dt)
+ const weight=T.MathUtils.smoothstep(f.speed,.05,2.4)*(1-flightPose)
+ const run=sprint?T.MathUtils.smoothstep(f.speed,3.6,8.6):0
+ // The two authored clips reach heel strike at 25% and 75% of each cycle.
+ const rate=Math.min(2.17,.78+f.speed*.15)*Math.min(1,f.speed/.86)
+ const phase=f.cycle
+ f.cycle=(phase+dt*rate)%1
+ if(moving&&weight>.15&&Math.floor(phase*2+.5)!==Math.floor((phase+dt*rate)*2+.5))combatCue({type:'step',x:p.x})
+ idle.setEffectiveWeight(1-weight)
+ for(const action of [walk,sprint])if(action){
+  action.setEffectiveWeight(weight*(action===walk?1-run:run))
+  action.timeScale=0
+  action.time=f.cycle*action.getClip().duration
+ }
+ mixer.update(dt)
+ const turn=hero.rotation.y-f.yaw;f.yaw=hero.rotation.y
+ const lean=clamp(Math.atan2(Math.sin(turn),Math.cos(turn))/Math.max(.001,dt),-4,4)*.045
+ f.lean=T.MathUtils.damp(f.lean,lean,10,dt)
+ if(!p.slash&&!p.ward&&!castTimer&&!p.altitude){
+  const swing=Math.sin(f.cycle*2*Math.PI)*weight
+  hero.rotation.z-=f.lean*weight
+  if(castBones[4]){castBones[4].rotation.y-=swing*.095;castBones[4].rotation.x+=weight*run*.1}
+  if(castBones[2])castBones[2].rotation.x+=swing*(.18+.23*run)
+  if(castBones[0])castBones[0].rotation.x-=swing*(.11+.13*run)
+ }
+}
 function render(now){
  if(dead)return
  const dt=last?Math.min(.045,(now-last)/1000):1/60;last=now
  if(ready&&!document.hidden){simulate(now,dt);if(!paused&&!intro){updateFX(dt);splash(dt)}}
  const p=state.player,t=now*.001
  if(hero){hero.rotation.z=0;hero.position.set(p.x,0,p.z);const yaw=p.slash>0?p.slashYaw:castTimer>0&&Number.isFinite(p.castYaw)?p.castYaw:p.yaw,delta=Math.atan2(Math.sin(yaw-hero.rotation.y),Math.cos(yaw-hero.rotation.y));hero.rotation.y+=delta*(1-Math.exp(-dt*14));hero.scale.setScalar(state.phase==='defeat'?.9:1)}
- if(mixer){walk.setEffectiveWeight(!p.altitude&&p.moving>.05&&state.phase==='active'&&!paused?1:0);idle.setEffectiveWeight(!p.altitude&&p.moving>.05&&state.phase==='active'&&!paused?0:1);walk.timeScale=p.dash>0?1.9:p.sprinting?1.65:1.21;mixer.update(dt)}
+ if(mixer)animateTravel(p,paused||intro?0:dt)
  castTimer=Math.max(0,castTimer-dt)
  if(hero&&p.slash>0){
   const duration=[.46,.49,.68][p.slashCombo-1]||.49,progress=1-clamp(p.slash/duration,0,1),pose=Math.sin(Math.PI*progress)**.7

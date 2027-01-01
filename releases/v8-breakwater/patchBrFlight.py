@@ -50,6 +50,30 @@ def upgradeBrFlight(s):
     edit('if(e&&this.br){n=brCombatDamage87(n,true);','if(e&&(this.br||this.isClashMode())){if(this.br)n=brCombatDamage87(n,true);if(t!==this.player)t.flinchAt=this.stepTime;')
     edit('if(n.isPlayer&&this.br)brWingPose', 'if(n.flinchAt!=null&&!n.knocked&&!n.vehicleId&&i&&t-n.flinchAt<.23){const recoil=Math.sin((t-n.flinchAt)*13.65);n.rig.torso.rotation.x-=recoil*.14;n.rig.head.rotation.z+=recoil*.08;n.rig.visualPose?.()}if(n.isPlayer&&this.br)brWingPose')
 
+    edit('infinitySound.sync(this);','infinitySound.sync(this);fieldPreload(this);')
+    edit('l=this.cueBuffers.get(c);if(!l){','voice=fieldVoices[e],sample=voice&&this.fieldBank?.[voice[0]],l=sample||this.cueBuffers.get(c);if(!this.fieldBank)fieldPreload(this);if(!l){')
+    edit('u.buffer=l;let d=i.createBiquadFilter();','u.buffer=l;if(sample)u.playbackRate.value=voice[1]*[1,.982,1.017,.995,1.009][s];let d=i.createBiquadFilter();')
+    edit('u.start(i.currentTime)}playHitmarker','u.start(i.currentTime+Math.min(.23,a/343))}playHitmarker')
+    edit('playReload(){let e=this.effectContext();if(!e)return;', 'playReload(){let e=this.effectContext();if(!e||fieldReload(this,e))return;')
+    edit('i>.1&&e.isGrounded&&(e.lastFoot??0)<this.stepTime&&this.phase===`active`&&(footFoley(pM,this.config.mapId,e.position.y,a),e.lastFoot=this.stepTime+(a?.26:.38)),','')
+    edit('moveSpeed:n.vehicleId?0:e,terrain85:', 'moveSpeed:n.vehicleId?0:n.isPlayer?fieldPace(this,n,e):e,terrain85:')
+    edit('fireKick:n.fireKick})}if(n.flinchAt', 'fireKick:n.fireKick});if(n.isPlayer)fieldHeel(this,n)}if(n.flinchAt')
+    # Keep the IK stride linked to travel while making room for a longer
+    # airborne phase at sprint speed and softening the double support transition.
+    edit('const duty=.635-.255*jogging-.10*sprint+.035*kneel','const duty=.61-.28*jogging-.09*sprint+.008*kneel')
+    edit('(.76+.13*metres+.35*jogging+.25*sprint)','(.74+.115*metres+.32*jogging+.12*sprint)')
+    edit('const targetCounter=-hipYaw*(.63-.30*D)','const targetCounter=-hipYaw*(.82-.32*D)')
+    edit('previous.torsoYaw=previous.counter;', '''const turn=Number.isFinite(previous.facing)?rig.root.rotation.y-previous.facing:0
+ previous.facing=rig.root.rotation.y
+ const bank=weight*fieldClamp9(Math.atan2(Math.sin(turn),Math.cos(turn))/Math.max(.001,step),-3,3)*.038
+ previous.bank=(previous.bank||0)+(bank-(previous.bank||0))*(1-Math.exp(-9*step))
+ previous.torsoYaw=previous.counter;''')
+    edit('previous.torsoRoll=-hipRoll*.68','previous.torsoRoll=-previous.bank*(1-.78*D)-s*.062*weight-hipRoll*.68')
+    edit('let j=Math.max(m,h,g.draw);','''let j=Math.max(m,h,g.draw);
+    if(!o&&!j){const w=human9.weight*(1-D),run=human9.sprint*w;
+    A.position.x+=human9.armSwing*.023*w;A.position.y-=run*.056;
+    A.rotation.z-=run*.17;A.rotation.y+=human9.armSwing*w*.087}''')
+
     return P(__file__).with_name("brFlight.js").read_text()+'\n'+s
 
 if __name__=='__main__':

@@ -259,7 +259,7 @@ function fieldView(g,p,dt){
  state.side=V.damp(state.side,g.shoulder,13,dt)
  state.ads=V.damp(state.ads,aim?1:0,17,dt)
  state.crouch=V.damp(state.crouch,p.isCrouching&&!ride?1:0,16,dt)
- state.phase+=dt*(5+moving*5)
+ state.phase=p.rig.stride
  const ads=state.ads,yaw=p.yaw,pitch=p.pitch
  const bob=p.isGrounded&&!ride?amount*moving*(1-ads)*.019:0
  const lift=ride?1.92+air*.5:1.54-.42*state.crouch+.38*air*(1-ads)
@@ -339,3 +339,56 @@ function closeFieldFX(g){
  g.dustPack.map.dispose();g.dustPack.geo.dispose();g.dustPack=null
 }
 
+
+// Three original AI-generated one-shots in a gapless mono atlas. The original
+// generated cues stay available until the audio device has decoded the bank.
+const fieldVoices={pistol:[0,1.04],smg:[1,1.19],rifle:[1,1],marksman:[1,.89],shotgun:[2,1],sniper:[2,.85]}
+function fieldPreload(engine){
+ const ctx=engine.ctx
+ if(!ctx||engine.muted||engine.fieldBank||engine.fieldRequest||engine.fieldRetry>performance.now())return
+ engine.fieldRequest=fetch('/web-assets/field-foley-v1.wav').then(r=>{
+  if(!r.ok)throw Error('SFX unavailable')
+  return r.arrayBuffer()
+ }).then(b=>ctx.decodeAudioData(b)).then(source=>{
+  const data=source.getChannelData(0),sr=source.sampleRate
+  engine.fieldBank=[[0,.83],[.83,1.68],[1.68,3.06]].map(([start,end])=>{
+   const pcm=data.subarray(Math.round(sr*start),Math.round(sr*end))
+   const sound=ctx.createBuffer(1,pcm.length,sr)
+   sound.getChannelData(0).set(pcm);return sound
+  })
+ }).catch(()=>{engine.fieldRetry=performance.now()+15000}).finally(()=>{engine.fieldRequest=null})
+}
+function fieldReload(engine,ctx){
+ if(!engine.noiseBuffer||!engine.sfxBus)return false
+ // Magazine seat and bolt travel. Stagger narrow resonances over a dry knock.
+ for(const [delay,freq,len,amp] of [[0,1250,.044,.21],[.045,410,.07,.29],[.31,3680,.045,.19],[.36,730,.09,.36],[.385,2180,.064,.23]]){
+  const src=ctx.createBufferSource(),eq=ctx.createBiquadFilter(),gain=ctx.createGain(),t=ctx.currentTime+delay
+  src.buffer=engine.noiseBuffer;eq.type='bandpass';eq.frequency.value=freq;eq.Q.value=2
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp,t+.002)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+len)
+  src.connect(eq).connect(gain).connect(engine.sfxBus)
+  engine.track(src,[eq,gain],engine.actionVoices)
+  src.start(t,.06+delay,len+.003)
+ }
+ return true
+}
+function fieldPace(g,p,nominal){
+ if(!p.isGrounded||p.vehicleId||p.knocked||p.vaultTimer>0||p.dropState!=='landed'){
+  p.footTrack=null;return nominal
+ }
+ const t=g.stepTime,x=p.position.x,z=p.position.z
+ const f=p.footTrack??={t,x,z}
+ const dt=t-f.t,d=Math.hypot(x-f.x,z-f.z)
+ f.x=x;f.z=z;f.t=t
+ return dt>0&&dt<.1?Math.min(nominal,d/(5.5*dt)):nominal
+}
+function fieldHeel(g,p){
+ const f=p.footTrack
+ if(!f||!p.alive||!p.isGrounded||g.phase!=='active')return
+ const side=p.rig.stride>=Math.PI
+ if(side!==f.side&&f.side!==undefined&&p.rig.human9?.speed>.48&&g.stepTime-(p.lastFoot??-1)>.15){
+  footFoley(pM,g.config.mapId,p.position.y,p.rig.human9.speed>6.2)
+  p.lastFoot=g.stepTime
+ }
+ f.side=side
+}
