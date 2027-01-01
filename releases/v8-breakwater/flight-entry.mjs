@@ -600,8 +600,9 @@ function createMonster(e){
  tele.visible=false
  return {root,body,beast,wings,arms,legs,bar,hp,tele,fill,border,countdown}
 }
-function removeMonster(a){if(a.beast)drakeStream.visible=false;scene.remove(a.root,a.bar,a.tele);for(const o of [a.fill,a.border,a.countdown]){o.material.dispose();const i=materials.indexOf(o.material);if(i>=0)materials.splice(i,1)}}
+function removeMonster(a){if(a.beast)drakeStream.visible=fireSector.visible=false;scene.remove(a.root,a.bar,a.tele);for(const o of [a.fill,a.border,a.countdown]){o.material.dispose();const i=materials.indexOf(o.material);if(i>=0)materials.splice(i,1)}}
 function resetWorld(){
+ lensKick=0
  clearScene()
  if(!compat){for(const a of actors.values())removeMonster(a);for(const f of fx)disposeFX(f)}actors.clear();fx=[];seen=0
 }
@@ -634,6 +635,29 @@ function updateMonsters(t){
  }
 }
 function basic(color,opacity=.8){return new T.MeshBasicMaterial({color,transparent:true,opacity,side:T.DoubleSide,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending})}
+let lensKick=0
+// Delta yaw uses the same +Z convention as swordImpact. Taper both ends.
+function bladeArc(e){
+ const root=new T.Group(),own=[],heavy=e.combo===3,sign=e.combo===2?-1:1
+ root.position.set(e.x,1.08,e.z);root.rotation.y=e.yaw;scene.add(root)
+ const angle=Math.acos(-.16)
+ for(const [width,radius,tint,gain] of [[.58,.99,heavy?0xff691f:0xff923f,.34],[.075,1,0xfff6dc,1],[.032,.856,0xffbf76,.72]]){
+  const points=[],indices=[]
+  for(let i=0;i<=48;i++){
+   const u=i/48,a=sign*(2*u-1)*angle,k=Math.sin(Math.PI*u)**.62
+   for(const inner of [0,1]){
+    const r=radius*e.radius-inner*k*width
+    points.push(Math.sin(a)*r,(.5-u)*(heavy?1.44:.85)+inner*.045*k,Math.cos(a)*r)
+   }
+   const j=2*i
+   if(i)indices.push(j-2,j-1,j,j,j-1,j+1)
+  }
+  const g=new T.BufferGeometry(),m=basic(tint)
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(indices)
+  m.userData.gain=gain;root.add(new T.Mesh(g,m));own.push(g,m)
+ }
+ return {root,own,life:heavy?.38:.29,age:0,kind:'blade'}
+}
 function effectRing(event,color,life=.75){
  const g=new T.Group(),m=basic(color,.85),o=new T.Mesh(ringGeo,m);g.add(o);o.rotation.x=-Math.PI/2;g.position.set(event.x,.08,event.z);scene.add(g)
  const particles=new T.BufferGeometry(),arr=new Float32Array(36),v=[]
@@ -678,7 +702,9 @@ function updateFX(dt){
   if(e.type==='death'){f=effectRing({...e,radius:1.55},0xdeb779,.55)}
   if(e.type==='perfect')f=effectRing(e,0x8efff4,.56)
   if(e.type==='dodge'){f=effectRing({...e,radius:.75},0x9cbaff,.4)}
-  if(e.type==='slash'){f=effectRing({...e,radius:e.radius},0xffd89b,.29)}
+  if(e.type==='slash')f=bladeArc(e)
+  if(e.type==='perfect'||e.type==='counter')lensKick=2.1
+  if(e.type==='player-hit')lensKick=-1.25
   if(e.type==='wall-break'){f=effectRing(e,0xbfa28a,.72);burst(e)}
   if(e.type==='reward'){f=effectRing({x:state.player.x,z:state.player.z,radius:2.2},0x84ffd0,.85)}
   if(e.type==='player-hit')damageFlashUntil=performance.now()+185
@@ -687,7 +713,13 @@ function updateFX(dt){
  for(let i=fx.length-1;i>=0;i--){
   const f=fx[i];f.age+=dt;const p=f.age/f.life
   if(p>=1){disposeFX(f);fx.splice(i,1);continue}
-  if(f.kind==='ring'||f.kind==='fire'){
+  if(f.kind==='blade'){
+   const a=Math.floor(48*clamp((p-.26)/.74,0,1)),b=Math.ceil(48*Math.min(1,.23+p*1.87))
+   for(const o of f.root.children){
+    o.geometry.setDrawRange(a*6,(b-a)*6)
+    o.material.opacity=(1-p*p)*o.material.userData.gain
+   }
+  }else if(f.kind==='ring'||f.kind==='fire'){
    let burst=p
    if(f.kind==='fire'){
     const q=Math.min(1,p/.31);burst=Math.max(0,(p-.23)/.77);f.flight.visible=q<1
@@ -945,7 +977,7 @@ function airbornePose(p,dt){
  guide.position.set(p.x,.054,p.z);guide.scale.setScalar(.74+.08*Math.sin(flightClock))
  downShadow.position.set(p.x,.026,p.z);downShadow.scale.set(2.3+k*2.2,2.3,1)
 }
-let bossWing,drakeStream
+let bossWing,drakeStream,fireSector
 function installDrake(body){
  body.clear();body.add(dragon)
  const neck=dragon.getObjectByName('DrakeHead'),jaw=dragon.getObjectByName('DrakeJaw'),tail=dragon.getObjectByName('DrakeTail')
@@ -954,6 +986,13 @@ function installDrake(body){
   const cloud=new T.Group(),hot=orbMat(0xff6c17,.79),red=orbMat(0xff2909,.79)
   for(let j=0;j<37;j++)flare(cloud,j%3?hot:red,0,0,0,1)
   scene.add(cloud);cloud.visible=false;drakeStream=cloud
+  const arc=Math.acos(.94)
+  fireSector=new T.Group()
+  for(const r of [.32,10.91]){
+   const fan=new T.Mesh(geo(new T.RingGeometry(r,11,32,1,Math.PI/2-arc,2*arc)),mat(basic(0xff5e21)))
+   fan.rotation.x=Math.PI/2;fireSector.add(fan)
+  }
+  scene.add(fireSector);fireSector.visible=false
  }
  return {neck,jaw,tail,feet:['ForeL','HindR','ForeR','HindL'].map(n=>dragon.getObjectByName(n))}
 }
@@ -974,6 +1013,12 @@ function dragonMotion(a,e,t,wind){
  feet.forEach((o,i)=>o.rotation.x=(i>1?1:-1)*.4*e.move*Math.sin(t*6)+air*.56)
  unfurl(bossWing,t*(air>.03?8:3.2),pose?.38:Math.max(.36,Math.min(1,air+.44),blast?1:0),blast?.95:air+.16,0,true)
  a.bar.position.y+=a.root.position.y+.44
+ fireSector.visible=!!(a.root.visible&&!pose&&e.alive&&e.target&&e.skill===4)
+ if(fireSector.visible){
+  fireSector.position.set(e.x,.056,e.z);fireSector.rotation.y=e.heading
+  fireSector.children[0].material.opacity=.12+.31*wind+.045*Math.sin(14*t)
+  fireSector.children[1].material.opacity=.77
+ }
  const stream=drakeStream
  stream.visible=!!(a.root.visible&&!pose&&e.alive&&((breathing&&(wind>.38||e.attackFlash>0))||(e.target&&e.skill===0&&wind>.39)))
  if(stream.visible){
@@ -990,6 +1035,16 @@ function dragonMotion(a,e,t,wind){
   })
  }
 }
+// Clear the central sight line during combat on short displays.
+const battleHud=document.createElement('style')
+battleHud.textContent=`
+@media(min-aspect-ratio: 5/4){
+ body[data-phase="active"] .notice{top:max(65px,13%);left:max(12px,env(safe-area-inset-left));transform:none;max-width:26vw;text-align:left;padding:5px 8px;background:#0a101bcc;border-left:2px solid #f5b765}
+ body[data-phase="active"] .wave{padding:4px 10px;background:#0d1421a6}
+ body[data-phase="active"] .wave :is(#waveSub,#remaining){display:none}
+ body[data-phase="active"] .wave strong{font-size:13px}
+}`
+document.head.append(battleHud)
 function reportFlight(p){
  const b=$('fly'),air=p.altitude>0
  const label=p.flying?'LAND':air?'LANDING':'FLY'
@@ -1009,6 +1064,9 @@ function reportFlight(p){
 
 function direct(t,dt,p){
  const portrait=camera.aspect<1,menu=state.phase==='ready',e=menu?preview:intro?.e
+ lensKick*=Math.exp(-11*dt)
+ const fov=(portrait?55:47)+(e?0:lensKick)
+ if(Math.abs(camera.fov-fov)>.008){camera.fov=fov;camera.updateProjectionMatrix()}
  if(hero)hero.visible=!e
  if(e){
   const d=RIFT_TYPES[e.type],r=d.scale,progress=menu?.5+.43*Math.sin(t*.45):intro.elapsed/2600
@@ -1034,15 +1092,28 @@ function direct(t,dt,p){
    const dist=Math.hypot(a.x-p.x,a.z-p.z)
    if(dist<closest){closest=dist;focus=a}
   }
-  const x=focus?clamp((focus.x-p.x)*.4,-4,4):0
-  const z=focus?clamp((focus.z-p.z)*.42,-4.3,4.3):0
-  const pull=clamp((closest-3)/8,0,1)
-  const h=near?(portrait?6.6:3.95)+pull*1.65:portrait?11+pull*5.3:6.1+pull*3.75
-  const distance=near?(portrait?8.8:5.28)+pull*1.48+flightPose*1.12:portrait?12+pull*4:7.3+pull*3.3
-  const weight=near?.61:1
-  const side=portrait?0:flightPose*2.55
-  targetCam.set(p.x+x*.56*weight+side,h+p.altitude*1.6,p.z+z*.65*weight+distance)
-  targetLook.set(p.x+x*.74*weight+side*.38,.96+p.altitude*.76,p.z+z*.82*weight-.76-flightPose*1.47)
+  // Keep north fixed for joystick control. Rise over a pursuing enemy
+  // instead of swinging the controls 180 degrees during a crossover.
+  const dx=focus?clamp(focus.x-p.x,-10,10):0,dz=focus?clamp(focus.z-p.z,-10,10):0
+  const boss=focus?.type==='sovereign'?1:0
+  const pull=focus?clamp((closest-3)/8,0,1):0
+  const rear=T.MathUtils.smoothstep(dz,-1.5,5.5)
+  const cross=boss*T.MathUtils.smoothstep(dz,-.5,2.65)*(1-T.MathUtils.smoothstep(Math.abs(dx),1,4))
+  const side=(portrait?.46:1)*(flightPose*1.96+boss*1.85*(1-pull))+6.6*cross
+  const wide=near?0:1
+  const spread=portrait?Math.max(0,Math.abs(dx)/Math.max(.36,camera.aspect)-6)*.84:Math.max(0,Math.abs(dx)/camera.aspect-4)
+  let h=(portrait?5.8:3.55)+pull*2.15+wide*3.4+rear*(2.4+boss*2)+spread*.4+boss*1.27+cross*5.8
+  const distance=(portrait?8.5:5.16)+pull*1.78+flightPose*1.25+wide*3.15+spread+rear*1.85+boss*1.48+pull*.95-cross*3.8
+  const cx=p.x+dx*.36+side,cz=p.z+dz*.36+distance
+  // Look over nearby pillars when they come between the camera and hero.
+  for(const o of RIFT_PILLARS){
+   const u=clamp(((o.x-p.x)*(cx-p.x)+(o.z-p.z)*(cz-p.z))/Math.max(1,(cx-p.x)**2+(cz-p.z)**2),0,1)
+   const d=Math.hypot(o.x-p.x-u*(cx-p.x),o.z-p.z-u*(cz-p.z))
+   const lift=(1-T.MathUtils.smoothstep(d,.72,1.56))*clamp((2.66-1.26)/Math.max(.18,u)+1.26-h,0,4)
+   h+=lift
+  }
+  targetCam.set(cx,h+p.altitude*1.45,cz)
+  targetLook.set(p.x+dx*.46+side*.24,1.04+boss*.71+p.altitude*.68+(focus?.lift||0)*.22,p.z+dz*.39-.18-flightPose*.52)
   camera.position.lerp(targetCam,cut?1:1-Math.exp(-dt*8));look.lerp(targetLook,cut?1:1-Math.exp(-dt*7));camera.lookAt(look);cut=false
   edgeLight.position.set(p.x-1,p.altitude+3,p.z-2);edgeLight.color.set(p.surge>0?0x80fff2:0xffa168);edgeLight.intensity=p.surge>0?14:8
  }

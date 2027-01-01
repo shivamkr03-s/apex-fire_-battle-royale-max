@@ -13,7 +13,7 @@ p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,180))})
 const manifest=JSON.parse(readFileSync('manifest.json'))
 const src=readFileSync('web-assets/infinity-'+manifest.buildId+'.js','utf8')
 const test=src.split('y.createRoot(document.getElementById(`root`))')[0]+ `
-const profile=we(),prefs={...bn(),graphicsPreset:'low',controlScheme:'touch',audioMuted:true,autoFire:false}
+const profile=we(),prefs={...bn(),graphicsPreset:'low',controlScheme:'touch',vehicleControlMode:'split',audioMuted:true,autoFire:false}
 const target=y.createRoot(document.getElementById("root"))
 let eng
 function make(mode='br_casual'){
@@ -21,15 +21,15 @@ function make(mode='br_casual'){
  eng=new tI(null,conf)
  window.game=eng
  window.player=eng.player
- window.refresh=()=>{eng.emitHud(true);target.render(Q.jsx(TW,{hud:window.hud,engineRef:{current:eng},settings:prefs,onUpdateSettings:()=>{},defaultHudLayout:fn,isPaused:false,onTogglePause:()=>{},onReturnLobby:()=>{},onPlayAgain:()=>{},profile}))}
- window.tick=n=>{for(let i=0;i<n;i++){eng.stepTime+=1/60;eng.stepSimulation(1/60,eng.stepTime)}refresh()}
+ const ref={current:eng};window.refresh=()=>{eng.emitHud(true);target.render(Q.jsx(TW,{hud:window.hud,engineRef:ref,settings:prefs,onUpdateSettings:()=>{},defaultHudLayout:fn,isPaused:false,onTogglePause:()=>{},onReturnLobby:()=>{},onPlayAgain:()=>{},profile}))}
+ window.tick=n=>{for(let i=0;i<n;i++){eng.stepTime+=1/60;eng.stepSimulation(1/60,eng.stepTime);if(i%3===0)eng.updateCamera(.05)}refresh()}
  window.load=()=>{eng.renderer={};brLoadWings(eng,eng.player,brWingState(eng.player));eng.renderer=null}
  window.fly=()=>brToggleWing(eng)
  window.addEventListener('keydown',eng.onKeyDown)
  window.addEventListener('keyup',eng.onKeyUp)
  refresh()
 }
-window.make=make;make()
+window.testHorse=trailMount;window.testSite=brLandingSite;window.make=make;make()
 `
 await p.route('**/infinity-*.js',r=>r.fulfill({contentType:'text/javascript',body:test}))
 await p.goto('http://localhost:8080/')
@@ -54,16 +54,62 @@ await ev(()=>{
  g.nearby=near
 })
 console.log('PASS vehicle, knocked, vault, jump, death, ceiling restrictions')
+await ev(()=>{
+ game.container=document.body;game.trailMount=window.testHorse(game)
+})
+await p.waitForFunction(()=>{game.trailMount.tick(1/60);return game.world.vehicles.some(v=>v.type==='horse')},null,{timeout:30000})
+for(const type of ['moto','jeep','horse']){
+ const launch=await p.evaluate(type=>{
+  const v=game.world.vehicles.find(v=>v.type===type),pos=player.position
+  if(!v)throw Error('No '+type)
+  window.ride=v
+  let found=false
+  for(let i=0;i<60;i++){
+   const x=pos.x+6+i,z=pos.z+3,y=game.world.groundHeightAt(x,z)
+   if(!window.testSite(game,v,x,z))continue
+   v.position.set(x,y,z);v.group.position.copy(v.position);pos.set(x+1,y,z);v.yaw=0
+   found=true;break
+  }
+  if(!found)throw Error('no test site')
+  game.triggerInteract();tick(2)
+  return [player.vehicleId,v.id,hud.wing]
+ },type)
+ console.log('mounted',type,launch)
+ assert.equal(launch[0],launch[1])
+ await p.locator('#brFlight').tap()
+ await ev(()=>tick(230))
+ const air=await ev(()=>[player.brWing.mode,player.brWing.model.parent===ride.group,ride.position.y-game.world.groundHeightAt(ride.position.x,ride.position.z),player.rig.root.visible,ride.position.distanceTo(player.position)])
+ console.log('air',type,air)
+ assert(air[0]==='lift'&&air[1]&&air[2]>54&&air[4]<.001&&(type==='jeep'||air[3]))
+ const throttle=p.getByRole('button',{name:'Accelerate'})
+ const box=await throttle.boundingBox()
+ const touch=await p.context().newCDPSession(p)
+ await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2,id:3}]})
+ await ev(()=>tick(95))
+ assert(await ev(()=>ride.speed>150&&ride.position.distanceTo(player.position)<.001))
+ await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ await touch.detach()
+ await ev(()=>{tick(75);if(!testSite(game,ride,ride.position.x,ride.position.z)){game.setTouchMove(0,-.2);for(let i=0;i<360;i++){tick(1);if(testSite(game,ride,ride.position.x,ride.position.z))break}game.setTouchMove(0,0)}})
+ await p.keyboard.press('t')
+ await ev(()=>tick(225))
+ console.log('touchdown',await ev(()=>[player.brWing.mode,game.bannerText,ride.speed,player.vehicleId]))
+ assert(await ev(()=>player.brWing.mode==='ground'&&player.vehicleId===ride.id&&!ride.wingAir&&Math.abs(ride.position.y-game.world.groundHeightAt(ride.position.x,ride.position.z))<.01))
+ await ev(()=>{game.setTouchMove(0,-1);tick(6);game.setTouchMove(0,0);game.triggerInteract();tick(2)})
+ console.log('exit',await ev(()=>[player.vehicleId,ride.driverId,player.rig.root.visible,game.bannerText]))
+ assert(await ev(()=>!player.vehicleId&&!ride.driverId&&player.rig.root.visible))
+ console.log('PASS',type,'fly, throttle, land, drive and exit')
+}
+
 await p.locator('#brFlight').tap()
 console.log('pressed',await ev(()=>[player.brWing.mode,game.overlay,game.bannerText]))
-await ev(()=>{game.setTouchMove(0,-1);tick(100);if(Math.abs(Math.hypot(player.velocity.x,player.velocity.z)-80)>.01)throw Error('boost speed')})
+await ev(()=>{game.setTouchMove(0,-1);tick(100);if(Math.abs(Math.hypot(player.velocity.x,player.velocity.z)-160)>.01)throw Error('boost speed')})
 console.log('air',await ev(()=>[player.brWing.mode,player.brWing.model.visible,player.position.toArray(),hud.wing]))
 assert(await ev(()=>player.brWing.mode==='lift'&&player.brWing.model.visible&&!player.isGrounded))
 await ev(()=>{game.setTouchMove(0,0);const ammo=player.ammo[player.activeSlot];game.setTouchFire(true);tick(4);game.setTouchFire(false);if(ammo===player.ammo[player.activeSlot])throw Error('fire');game.triggerCrouch();if(player.isCrouching)throw Error('crouch');game.triggerInteract();if(player.vehicleId)throw Error('vehicle')})
 await ev(()=>tick(1800))
 const height=await ev(()=>player.position.y-game.world.groundHeightAt(player.position.x,player.position.z))
 assert(Math.abs(height-55)<.1,'hover altitude '+height)
-console.log('PASS 80 m/s flight boost and 55m terrain-relative hover',height)
+console.log('PASS 160 m/s flight boost and 55m terrain-relative hover',height)
 assert(await ev(()=>player.brWing.mode==='lift'&&player.brWing.model.visible&&!player.isGrounded&&!hud.wing.disabled))
 assert.equal(await p.locator('#brFlight').innerText(),'LAND')
 await p.locator('#brFlight').tap()
@@ -75,11 +121,11 @@ await ev(()=>tick(660))
 await p.keyboard.down('w')
 await ev(()=>tick(90))
 await p.keyboard.up('w')
-assert(await ev(()=>Math.abs(Math.hypot(player.velocity.x,player.velocity.z)-55)<.01))
+assert(await ev(()=>Math.abs(Math.hypot(player.velocity.x,player.velocity.z)-110)<.01))
 await ev(()=>{player.isAiming=true;game.setTouchMove(0,-1);tick(90)})
-assert(await ev(()=>Math.abs(Math.hypot(player.velocity.x,player.velocity.z)-26)<.01))
+assert(await ev(()=>Math.abs(Math.hypot(player.velocity.x,player.velocity.z)-52)<.01))
 await ev(()=>{player.isAiming=false;game.setTouchMove(0,0);tick(60)})
-console.log('PASS 55 m/s cruise, 26 m/s while aiming')
+console.log('PASS 110 m/s cruise, 52 m/s while aiming')
 assert(await ev(()=>player.brWing.mode==='lift'&&!player.isGrounded))
 await p.keyboard.press('t')
 await ev(()=>{for(let i=0;i<240&&!player.isGrounded;i++)tick(1)})

@@ -17,18 +17,39 @@ def upgradeBrFlight(s):
     for delta in ('e.movementY*t','t*n'):
         pitch='this.player.pitch=Math.max(-.72,Math.min(.68,this.player.pitch-'+delta+'))'
         edit(pitch,pitch.replace('-.72','brFlying(this.player)?-1.32:-.72'))
-    edit('stepPlayer(e,t){','stepPlayer(e,t){if(brWingStep(this,e,t)){if(!e.knocked&&(this.keys.has(`MouseLeft`)||this.touchFire||this.second8||this.autoFire&&this.hasAutoFireTarget(e)))this.fireWeapon(e);return}')
+    edit('stepPlayer(e,t){','stepPlayer(e,t){if(brWingStep(this,e,t)){if(!e.vehicleId&&!e.knocked&&(this.keys.has(`MouseLeft`)||this.touchFire||this.second8||this.autoFire&&this.hasAutoFireTarget(e)))this.fireWeapon(e);return}')
     edit('if(n.parachute?.visible){','if(n.isPlayer&&this.br)brWingPose(this,n,t);if(n.parachute?.visible){')
-    edit('let c=i.vehicleId?5.95:i.isAiming?1.73:2.66,l=i.vehicleId?2.29:i.isCrouching?1.35:1.78,u=i.vehicleId?0:this.shoulder*(i.isAiming?.88:1.34)', 'let flightView=i.isAiming?0:(i.brWing?.blend||0),c=i.vehicleId?5.95:i.isAiming?1.73:2.66+flightView*2.48,l=i.vehicleId?2.29:i.isCrouching?1.35:1.78+flightView*.94,u=i.vehicleId?0:this.shoulder*(i.isAiming?.88:1.34+flightView*.94)')
+    edit('let c=i.vehicleId?5.95:i.isAiming?1.73:2.66,l=i.vehicleId?2.29:i.isCrouching?1.35:1.78,u=i.vehicleId?0:this.shoulder*(i.isAiming?.88:1.34)', 'let flightView=i.isAiming?0:(i.brWing?.blend||0),c=i.vehicleId?5.95+flightView*3.35:i.isAiming?1.73:2.66+flightView*2.75,l=i.vehicleId?2.29+flightView*1.55:i.isCrouching?1.35:1.78+flightView*.94,u=i.vehicleId?0:this.shoulder*(i.isAiming?.88:1.34+flightView*.94)')
     edit('this.config.onHudUpdate(c)}getStatsSummary()', 'if(this.br)c.wing=brWingHud(this,t);this.config.onHudUpdate(c)}getStatsSummary()')
     edit('children:[er&&Q.jsx(sW,{mode:En})','children:[!a&&!b&&!g&&!D&&e.wing&&brWingButton(e,t,p,y("KeyT")),er&&Q.jsx(sW,{mode:En})')
     for anchor in ['deployGlooWall(e){','pickupLoot(e,t){']:
         edit(anchor,anchor+'if(brFlying(e))return;')
-    for anchor in ['handleInteract(){','dropBackpackItem(e){','triggerCrouch(){']:
+    edit('if(t.driverId||(t.speed*=Math.exp(-5*e)),Math.abs(t.speed)>.1){','if(t.wingFall){brFallRide(this,t,e);continue}if(!t.wingAir&&(t.driverId||(t.speed*=Math.exp(-5*e)),Math.abs(t.speed)>.1)){')
+    edit('dismount(e,t=!1){','dismount(e,t=!1){if(e.brWing?.ride){if(!t)return false;brDetachRide(this,e);return true}')
+    edit('handleInteract(){','handleInteract(){if(brFlying(this.player)){const s=this.player.brWing;if(s.ride){s.mode="land";s.exit=true}return}')
+    edit('Math.abs(mount.speed||0)*.017','Math.min(11,Math.abs(mount.speed||0))*.017')
+    edit('trailStride(mount.speed)','trailStride(mount.wingAir?0:mount.speed)')
+    edit('const d=game.drift, speed=Math.abs(vehicle.speed)','const d=game.drift, speed=vehicle.wingAir?0:Math.abs(vehicle.speed)')
+    edit('if(t.health>0&&!t.driverId&&t.position.distanceTo(e.position)<4.2)','if(!t.wingFall&&t.health>0&&!t.driverId&&t.position.distanceTo(e.position)<4.2)')
+    for anchor in ['dropBackpackItem(e){','triggerCrouch(){']:
         edit(anchor,anchor+'if(brFlying(this.player))return;')
     for anchor in ['findNearbyVehicle(e){','findNearbyLootSpot(e){','findNearbyKnockedTeammate(e){']:
         edit(anchor,anchor+'if(brFlying(e))return null;')
     edit('this.player.isCrouching=!this.player.isCrouching:t===`KeyX`','this.triggerCrouch():t===`KeyX`')
+    # Keep the plane and optical scope views independent.
+    a=s.index('let flightView=i.isAiming?0:')
+    b=s.index('combatLens(this,i,e)',a)+len('combatLens(this,i,e)')
+    s=s[:a]+'fieldView(this,i,e)'+s[b:]
+    edit('s=i.isAiming?a.adsFov:i.vehicleId?68:this.config.fieldOfView??64;', 's=i.isAiming?a.adsFov:(i.vehicleId?68:this.config.fieldOfView??64)+(i.brWing?.blend||0)*6;')
+    edit('this.trauma*this.trauma*.22*(this.config.shake??1)','this.trauma*this.trauma*.11*(this.config.shake??1)')
+    edit('let{sun:o}=d8(this.scene,t.mapId);','let{sun:o,hemi:skyFill}=d8(this.scene,t.mapId);skyFill.intensity*=1.23;fieldLight(this);')
+    edit('this.aimRay(e,n.range,a,o);','this.aimRay(e,n.range,a,o);fieldShot(this,e,n.category,a,o);')
+    edit('this.brass?.step(e);','this.brass?.step(e);fieldFX(this,e);')
+    edit('this.brImpact87?.close();','closeFieldFX(this);this.brImpact87?.close();')
+    edit('this.spawnSparks(o,s?`#ef4444`:`#fde047`,3)', 'this.spawnSparks(o,s?`#b34d3e`:`#ffd29a`,3),!s&&a<t.range&&fieldPuff(this,o,!!l)')
+    edit('if(e&&this.br){n=brCombatDamage87(n,true);','if(e&&(this.br||this.isClashMode())){if(this.br)n=brCombatDamage87(n,true);if(t!==this.player)t.flinchAt=this.stepTime;')
+    edit('if(n.isPlayer&&this.br)brWingPose', 'if(n.flinchAt!=null&&!n.knocked&&!n.vehicleId&&i&&t-n.flinchAt<.23){const recoil=Math.sin((t-n.flinchAt)*13.65);n.rig.torso.rotation.x-=recoil*.14;n.rig.head.rotation.z+=recoil*.08;n.rig.visualPose?.()}if(n.isPlayer&&this.br)brWingPose')
+
     return P(__file__).with_name("brFlight.js").read_text()+'\n'+s
 
 if __name__=='__main__':
