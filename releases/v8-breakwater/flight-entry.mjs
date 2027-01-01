@@ -345,6 +345,56 @@ function environment(){
  batchArena()
  paintRift=createBiomes(hemi,sun)
 }
+// Radially cut stone, darkened joints and a pulse through the level's mineral seams.
+function riftPaving(){
+ stone.onBeforeCompile=shader=>{
+  shader.uniforms.strataTime=lavaUniform.time
+  shader.uniforms.strataColor=lavaUniform.flow
+  shader.vertexShader='varying vec3 vSlab;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vSlab=(modelMatrix*vec4(transformed,1.)).xyz;')
+  shader.fragmentShader='varying vec3 vSlab; uniform float strataTime; uniform vec3 strataColor;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 cutXZ=vSlab.xz;
+   float rad=length(cutXZ);
+   float angle=atan(cutXZ.y,cutXZ.x+.00001);
+   float grit=texture2D(map,cutXZ*.087).g;
+   float row=floor(rad/1.3);
+   float rays=max(8.,8.*row);
+   vec2 grid=vec2(rad/1.3,angle*rays/6.283185+row*.478)+grit*.059;
+   vec2 border=abs(fract(grid)-.5);
+   float joint=max(border.x,border.y);
+   float tamp=smoothstep(.45,.493,joint)*smoothstep(.6,1.4,rad);
+   float face=fract(sin(dot(floor(grid),vec2(44.135,83.227)))*847.13);
+   diffuseColor.rgb*=mix(.52,1.38,face)*(.79+grit*.8)*(1.-.84*tamp);
+   float beat=.55+.38*sin(strataTime*1.32-rad*.47+angle*3.);
+   float veins=smoothstep(.48,.50,joint)*smoothstep(.06,.26,grit)*smoothstep(1.5,4.,rad);
+  `).replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    totalEmissiveRadiance+=strataColor*veins*beat*.78;
+  `)
+ }
+ stone.needsUpdate=true
+}
+async function riftVista(){
+ try{
+  const {scene:model}=await loader.loadAsync('/web-assets/vista-v1.glb')
+  if(dead)return
+  const stack=model.getObjectByName('Basalt'),rim=model.getObjectByName('Escarpment')
+  if(!stack||!rim)return
+  geo(stack.geometry);geo(rim.geometry);mat(stack.material);mat(rim.material)
+  rim.material.side=T.DoubleSide;rim.material.color.set(0x685d71)
+  rim.scale.set(36,37,36);rim.position.y=-1;scene.add(rim)
+  const basaltRing=new T.InstancedMesh(stack.geometry,stack.material,17),tmp=new T.Object3D()
+  for(let i=0;i<17;i++){
+   const a=i*2*Math.PI/17,r=24.1+Math.sin(5*a)*1.3
+   tmp.position.set(Math.cos(a)*r,-.47,Math.sin(a)*r)
+   tmp.scale.set(1.17,1.68+.84*Math.cos(9*a),1.16)
+   tmp.rotation.y=a*3;tmp.updateMatrix();basaltRing.setMatrixAt(i,tmp.matrix)
+  }
+  basaltRing.receiveShadow=true;scene.add(basaltRing)
+  document.body.dataset.riftVista='basalt'
+ }catch{ /* Retain the existing cliff geometry when offline. */ }
+}
+
 async function loadCliffs(){
  try{
   const asset=await loader.loadAsync('/web-assets/ph-rock-face-lod-2a3bc71889a831a9.glb')
@@ -1308,7 +1358,7 @@ async function boot(){
   const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),gpu=String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');riftSoftware=/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);if(contest&&riftSoftware&&new URLSearchParams(location.search).get('render')!=='3d'){bootCompat();return}
   renderer.setPixelRatio(riftSoftware?Math.min(devicePixelRatio,.72):Math.min(devicePixelRatio||1,4));document.body.dataset.resolution=riftSoftware?'software-compatibility':'native-hd';renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
   stage.append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x151924);scene.fog=new T.FogExp2(0x151924,.025);camera=new T.PerspectiveCamera(47,1,.1,100);camera.position.set(0,10.8,18);look.set(0,.75,2.7)
-  environment();mineral();setupFlare()
+  environment();riftPaving();mineral();setupFlare();riftVista()
   preview={...startRift().enemies[0],id:-1,type:'sovereign',x:0,z:0}
   resize();addEventListener('resize',resize);loadCliffs()
   try{await loadHero()}catch(err){fallbackHero();console.warn('Rift operator fallback:',err?.message)}

@@ -45,7 +45,7 @@ function brToggleWing(g){
  if(ride){ride.wingAir=true;p.isAiming=false}
  brPack(p,s,ride)
  brLoadWings(g,p,s)
- s.mode='lift';s.bank=0
+ s.mode='lift';s.bank=0;s.height=55;s.axis=0;s.up=s.down=null
  p.isGrounded=false;p.isCrouching=false;p.velocity.y=3*brFlightScale
  g.healChannel=null;g.touchRun=false
  pM.playEquip()
@@ -59,6 +59,7 @@ function brWingStep(g,p,dt){
  }
  // A flight ends on a landing command or knockdown, never on a timer.
  if(p.knocked)s.mode='land'
+ if(s.mode==='lift')flightAxis(g,s,p,dt)
  if(s.ride)return brRideStep(g,p,s,dt)
  const pos=p.position,v=p.velocity,k=g.keys
  let forward=+k.has('KeyW')-k.has('KeyS')-g.touchMove.y
@@ -82,7 +83,7 @@ function brWingStep(g,p,dt){
  const terrain=g.world.groundHeightAt(pos.x,pos.z)
  const floor=g.landing(p,pos.y)
  const ceiling=brClearance(g,p)
- const target=Math.min(ceiling,Math.max(terrain+11*brFlightScale,floor+1.5))
+ const target=Math.min(ceiling,Math.max(terrain+s.height,floor+1.5))
  const vy=s.mode==='land'?-Math.min(10*brFlightScale,3.2+3*Math.max(0,pos.y-floor)):V.clamp((target-pos.y)*3,-7*brFlightScale,9*brFlightScale)
  v.y=V.damp(v.y,vy,8,dt)
  pos.y+=v.y*dt
@@ -128,7 +129,7 @@ function brWingPose(g,p,time){
 function brWingHud(g,p){
  if(!g.br||g.phase!=='active'||p.dropState!=='landed'||!p.alive||p.knocked||p.vehicleId&&!brMount(g,p))return null
  const s=brWingState(p)
- return {mode:s.mode,disabled:s.mode==='land'||s.mode==='ground'&&!p.vehicleId&&(!p.isGrounded||p.vaultTimer>0)}
+ return {mode:s.mode,alt:Math.round(p.position.y-g.world.groundHeightAt(p.position.x,p.position.z)),disabled:s.mode==='land'||s.mode==='ground'&&!p.vehicleId&&(!p.isGrounded||p.vaultTimer>0)}
 }
 function brWingButton(hud,ref,mobile,hotkey){
  const w=hud.wing
@@ -137,10 +138,12 @@ function brWingButton(hud,ref,mobile,hotkey){
  const slot=mobile?padStyle8('flight'):{left:'8%',top:'48%',width:60,height:60,opacity:.89}
  const color=w.disabled?'#778593':up?'#ffc580':'#88e8ff'
  const activate=()=>{const game=ref.current;if(game&&!w.disabled){brToggleWing(game);buzz8();game.emitHud(true)}}
- return Q.jsxs('button',{type:'button',id:'brFlight',disabled:w.disabled,'aria-label':up?'Land':w.mode==='land'?'Landing':'Fly','aria-pressed':up,
+ const main=Q.jsxs('button',{type:'button',id:'brFlight',disabled:w.disabled,'aria-label':up?'Land':w.mode==='land'?'Landing':'Fly','aria-pressed':up,
   style:{...slot,position:'absolute',zIndex:36,pointerEvents:'auto',touchAction:'none',userSelect:'none',display:'grid',alignContent:'center',justifyItems:'center',borderRadius:'50%',border:'1px solid #fff6',color:'#fff',background:'#091523ec',outline:'2px solid '+color,outlineOffset:'-2px',boxShadow:'0 2px 9px #0005',font:'bold '+Math.max(8,Math.min(12,slot.width*.2))+'px/1.06 system-ui',cursor:w.disabled?'default':'pointer'},
   onPointerDown:ev=>{ev.stopPropagation();if(ev.button===0){ev.preventDefault();activate()}},onClick:ev=>{ev.stopPropagation();if(ev.detail===0)activate()},
   children:[Q.jsx('svg',{viewBox:'0 0 40 17',width:'61%',height:Math.min(17,slot.width*.28),fill:color,children:Q.jsx('path',{d:'M0 1L15 4L20 11L25 4L40 1L36 6L27 8L34 8L30 12L25 12L20 17L15 12L10 12L6 8L13 8L4 6Z'})}),label+(!mobile&&w.mode!=='land'?' · '+hotkey:'')]})
+ if(!up)return main
+ return Q.jsxs(Q.Fragment,{children:[main,Q.jsx('span',{style:{position:'absolute',left:mobile?slot.left+slot.width/2:'8%',top:mobile?slot.top+slot.height+3:'calc(48% + 62px)',transform:'translateX(-50%)',zIndex:38,background:'#08151bd9',color:'#bcf1ff',padding:'2px 5px',borderRadius:4,font:'bold 10px system-ui',pointerEvents:'none'},children:w.alt+' m'+(mobile?'':' · Space ↑ C ↓')})]})
 }
 // One pilot, one set of pinions. Leave ground steering to the original controller.
 function brMount(g,p){
@@ -229,7 +232,7 @@ function brRideStep(g,p,s,dt){
   s.mode='lift';s.exit=false
   g.showBanner('Landing blocked · move to open ground',1.5)
  }
- const target=Math.min(roof,Math.max(ground+55,floor+2))
+ const target=Math.min(roof,Math.max(ground+s.height,floor+2))
  const vy=s.mode==='land'?-Math.min(50,3.2+3*Math.max(0,q.y-ground)):V.clamp((target-q.y)*3,-35,45)
  p.velocity.y=V.damp(p.velocity.y,vy,8,dt)
  q.y=V.clamp(q.y+p.velocity.y*dt,Math.max(floor,ground),roof)
@@ -270,6 +273,18 @@ function fieldView(g,p,dt){
  const boom=eye.clone().addScaledVector(dir,-reach)
  boom.x-=Math.cos(yaw)*offset;boom.z+=Math.sin(yaw)*offset
  boom.y+=ride?.91+air*.65:.38-.22*ads+air*(1-ads)*.68
+ const target=eye.clone().addScaledVector(dir,ride?34:24)
+ // Continue the final canopy pose briefly, with collision still active.
+ const approach=g.approach
+ if(approach){
+  approach.age+=dt
+  if(aim||ride||air>.01||approach.age>=.42)g.approach=null
+  else{
+   const fade=1-V.smoothstep(approach.age,0,.42)
+   boom.lerp(approach.arm.clone().add(p.position),fade)
+   target.lerp(approach.focus.clone().add(p.position),fade)
+  }
+ }
  const safe=xj(eye,boom,g.nearby(p,14),.21)
  const len=safe<1?Math.max(0,safe-.025):1
  state.clear=Math.min(len,V.damp(state.clear,len,8,dt))
@@ -277,7 +292,6 @@ function fieldView(g,p,dt){
  boom.y=Math.max(boom.y,g.world.groundHeightAt(boom.x,boom.z)+.28)
  if(!ride&&boom.distanceTo(eye)<.68)p.rig.root.visible=false
  cam.position.copy(boom)
- const target=eye.clone().addScaledVector(dir,ride?34:24)
  cam.lookAt(target)
  const kick=p.fireKick||0
  cam.rotateZ((Math.cos(state.phase)*bob*.16+(ride?0.022:0.036)*(p.brWing?.bank||0)*air)*amount)
@@ -318,7 +332,7 @@ function fieldPuff(g,point,ice){
  }
  const a=g.dustPack,m=a.pieces[a.cursor++%a.pieces.length]
  m.position.copy(point);m.material.color.set(ice?0xaee4ee:0xd1b697)
- m.userData.life=.39;m.userData.drift=Math.sin(a.cursor*7)*.6
+ m.userData.life=.39;m.userData.push=.24;m.userData.drift=Math.sin(a.cursor*7)*.6
  m.quaternion.copy(g.camera.quaternion);m.scale.setScalar(.22);m.visible=true;m.material.opacity=.43
 }
 function fieldFX(g,dt){
@@ -328,11 +342,12 @@ function fieldFX(g,dt){
   const a=m.userData;a.life-=dt
   if(a.life<=0){m.visible=false;continue}
   m.material.opacity=1.2*a.life;m.position.y+=dt*.89;m.position.x+=a.drift*dt
-  m.position.z+=.24*dt;m.scale.setScalar(.26+(.39-a.life)*3.2)
+  m.position.z+=a.push*dt;m.scale.setScalar(.26+(.39-a.life)*3.2)
   m.quaternion.copy(g.camera.quaternion)
  }
 }
 function closeFieldFX(g){
+ g.fieldMap?.dispose()
  if(g.fireBounce)g.fireBounce.removeFromParent()
  if(!g.dustPack)return
  for(const m of g.dustPack.pieces){m.removeFromParent();m.material.dispose()}
@@ -391,4 +406,199 @@ function fieldHeel(g,p){
   p.lastFoot=g.stepTime
  }
  f.side=side
+}
+function flightAxis(g,s,p,dt){
+ const up=g.keys.has('Space')||s.up!=null,down=g.keys.has('KeyC')||g.keys.has('ControlLeft')||s.down!=null
+ const drive=Number(up)-Number(down)
+ if(drive){
+  const measured=p.position.y-g.world.groundHeightAt(p.position.x,p.position.z)
+  if(drive!==s.axis)s.height=measured+drive*2
+  s.height=V.clamp(s.height+drive*25*dt,4,55)
+ }
+ s.axis=drive
+}
+function heightPad(ref,up,style){
+ const key=up?'up':'down'
+ const end=ev=>{
+  const s=ref.current?.player?.brWing
+  if(s?.[key]===ev.pointerId)s[key]=null
+  ev.stopPropagation()
+ }
+ return Q.jsx("button",{type:"button",id:"flight-"+key,'aria-label':up?'Ascend':'Descend',
+  className:up?'hud-action hud-jump absolute bottom-44 right-4 w-12 h-12':'hud-action hud-crouch absolute bottom-28 right-36 w-12 h-12',
+  style:{...style,zIndex:39,pointerEvents:'auto',color:'#dbfbff',touchAction:'none',background:'#0b2032ce',border:'1px solid #9eeaffaa',font:'bold 11px system-ui'},
+  onPointerDown:ev=>{
+   ev.preventDefault();ev.stopPropagation()
+   const g=ref.current,s=g?.player?.brWing
+   if(!s||s.mode!=='lift'||ev.button!==0)return
+   ev.currentTarget.setPointerCapture(ev.pointerId);s[key]=ev.pointerId
+   flightAxis(g,s,g.player,0)
+  },onPointerUp:end,onLostPointerCapture:end,onPointerCancel:end,
+  children:up?'▲ UP':'▼ DN'})
+}
+// Correct the planted sole in world space, easing out before toe-off.
+// Reject stale anchors on teleports, resets and quick direction reversals.
+function plantFoot(rig,side,x,z,foot,speed,phase,human){
+ if(!human)return [x,z]
+ const key=side>0?'plantedL':'plantedR'
+ if(!foot.stance||speed<.075){human[key]=null;return [x,z]}
+ const r=rig.root,p=r.position,c=Math.cos(r.rotation.y),s=Math.sin(r.rotation.y)
+ const wx=p.x+c*x+s*z,wz=p.z-s*x+c*z
+ let a=human[key]
+ const cycle=(phase/(2*Math.PI)+(side<0?.5:0))%1
+ if(!a||cycle<a.cycle||Math.hypot(a.x-wx,a.z-wz)>.26)a=human[key]={x:wx,z:wz}
+ a.cycle=cycle
+ const dx=a.x-wx,dz=a.z-wz
+ const weight=(1-fieldSmooth9((cycle/foot.duty-.76)/.24))*Math.min(.96,.135/Math.max(.001,Math.hypot(dx,dz)))
+ return [x+(dx*c-dz*s)*weight,z+(dx*s+dz*c)*weight]
+}
+function travelStance(p,t,dt){
+ const r=p.rig
+ if(!p.isGrounded||p.vehicleId||p.knocked||p.vaultTimer>0||p.dropState!=='landed'){
+  r.airTime=(r.airTime||0)+dt
+  r.runYaw=0
+  if(r.human9)r.human9.plantedL=r.human9.plantedR=null
+  return
+ }
+ if(r.airTime>.16)r.touchdown=t
+ r.airTime=0
+ const speed=Math.hypot(p.velocity.x,p.velocity.z)
+ const forward=Math.sin(p.yaw)*p.velocity.x+Math.cos(p.yaw)*p.velocity.z
+ const strafe=Math.cos(p.yaw)*p.velocity.x-Math.sin(p.yaw)*p.velocity.z
+ const yaw=p.isAiming||p.fireKick>.06?0:Math.atan2(strafe,Math.abs(forward)+.8)*Math.sign(forward||1)
+ r.runYaw=V.damp(r.runYaw||0,V.clamp(yaw,-.66,.66)*V.smoothstep(speed,.45,3),14,dt)
+}
+function resetClashBots(g){
+ if(g.config.mode!=='cs_ranked'&&g.config.mode!=='cs_casual')return
+ for(const actor of g.combatants)if(!actor.isPlayer&&actor.team!==g.player.team)actor.hp=actor.maxHp=200
+}
+// Weathered terrain and contact shading share one sampler per map.
+function vistaAtlas(g){
+ const cv=document.createElement('canvas'),size=512
+ cv.width=cv.height=size
+ const ctx=cv.getContext('2d')
+ let seed=31415
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ ctx.fillStyle='#808080';ctx.fillRect(0,0,size,size)
+ for(let n=4;n<=512;n*=2){
+  const c=document.createElement('canvas');c.width=c.height=n
+  const b=c.getContext('2d'),d=b.createImageData(n,n)
+  for(let i=0;i<d.data.length;i+=4){
+   d.data[i]=d.data[i+1]=d.data[i+2]=random()*255;d.data[i+3]=255
+  }
+  b.putImageData(d,0,0)
+  ctx.globalAlpha=n===4?.88:n===512?.18:.28
+  ctx.drawImage(c,0,0,512,512)
+ }
+ if(!g.br){
+  const k=256/g.world.arenaRadius
+  for(const o of g.world.obstacles){
+   if(o.destructible||o.minY>.4||o.maxY<.2)continue
+   const w=o.maxX-o.minX,d=o.maxZ-o.minZ
+   if(w*d>220)continue
+   ctx.fillStyle='#000';ctx.globalAlpha=.65;ctx.shadowColor='#000';ctx.shadowBlur=7
+   ctx.fillRect(256+o.minX*k,256+o.minZ*k,w*k,d*k)
+   ctx.shadowBlur=3;ctx.globalAlpha=.22
+   ctx.fillRect(256+(o.minX-.18*o.maxY)*k,256+(o.minZ-.15*o.maxY)*k,w*k,d*k)
+  }
+ }
+ const tex=new am(cv);tex.wrapS=tex.wrapT=1000;tex.flipY=false;tex.needsUpdate=true
+ return tex
+}
+function groundFinish(g,mat,atlas){
+ const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+ mat.customProgramCacheKey=()=>key+'-vista-'+g.world.arenaRadius
+ mat.onBeforeCompile=function(s,r){
+  prev.call(this,s,r)
+  s.uniforms.fieldAtlas={value:atlas}
+  s.vertexShader='varying vec3 vVista;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vVista=(modelMatrix*vec4(transformed,1.)).xyz;')
+  const field=g.br?
+  'float hills=texture2D(fieldAtlas,land*.0024).r; float grain=texture2D(fieldAtlas,land*.052).r; float pasture=smoothstep(.39,.71,hills*.74+grain*.26); vec3 soil=mix(vec3(.056,.124,.063),vec3(.25,.224,.102),pasture); float coast=smoothstep(.88,.98,length(land)/'+g.world.arenaRadius.toFixed(1)+'); soil=mix(soil,vec3(.57,.426,.25),coast); diffuseColor.rgb=mix(diffuseColor.rgb*1.35,soil*(.38+grain*1.32),.55); diffuseColor.rgb*=.57+.84*texture2D(fieldAtlas,land*.008).r;':
+  'vec2 pavement=land*vec2(.74,1.54);pavement.x+=mod(floor(pavement.y),2.)*.5;vec2 fc=abs(fract(pavement)-.5);float joint=1.-smoothstep(.47,.50,max(fc.x,fc.y));float ao=texture2D(fieldAtlas,land/'+(2*g.world.arenaRadius).toFixed(1)+'+.5).r;float chip=texture2D(fieldAtlas,land*.061).r;diffuseColor.rgb*=clamp(.29+1.45*ao,.31,1.34)*(.66+.74*chip)*mix(.53,1.,joint);'
+  s.fragmentShader='varying vec3 vVista;uniform sampler2D fieldAtlas;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n {vec2 land=vVista.xz;'+field+'}\n')
+ }
+ mat.needsUpdate=true
+}
+function installVista(g){
+ if(!g.renderer)return
+ const seen=new Set(),atlas=g.fieldMap=vistaAtlas(g)
+ for(const m of g.world.group.children){
+  if(!m.isMesh||!m.material?.isMeshStandardMaterial||seen.has(m.material))continue
+  const a=m.geometry?.parameters||{}
+  if(m.userData.flightTerrainLow||m.userData.flightTerrainFull||a.outerRadius>=115||(!g.br&&((a.width>50&&a.depth>50)||a.radiusTop>38))){
+   groundFinish(g,m.material,atlas);seen.add(m.material)
+  }
+ }
+ g.renderer.domElement.dataset.groundFinish=seen.size
+ // Add distant silhouettes outside the movement radius.
+ g.vistaReady=new v8().loadAsync('/web-assets/vista-v1.glb').then(({scene:asset})=>{
+  if(g.disposed){ck(asset);return}
+  const terrain=asset.getObjectByName('Escarpment')
+  if(!terrain)return
+  const r=g.world.arenaRadius*(g.br?1.17:1.68)
+  terrain.scale.set(r,g.br?r*.38:r*.68,r)
+  terrain.material.side=2;terrain.material.color.setHex(g.br?0xb7c5cf:0xd6cdc0)
+  terrain.position.y=g.br?-9:-1
+  g.world.group.add(terrain);ck(asset)
+  g.renderer.domElement.dataset.vista='ridge'
+ }).catch(()=>{})
+ if(!g.br||!g.dropPlane)return
+ const plane=g.dropPlane.group
+ const cv=document.createElement('canvas');cv.width=cv.height=64
+ const ctx=cv.getContext('2d'),gr=ctx.createRadialGradient(32,32,0,32,32,32)
+ gr.addColorStop(0,'#fff');gr.addColorStop(.18,'#ffffffcd');gr.addColorStop(.46,'#ffffff35');gr.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=gr;ctx.fillRect(0,0,64,64)
+ const beam=new am(cv);beam.needsUpdate=true
+ g.navLights=[]
+ for(const side of [-1,1]){
+  const lamp=new J(new Eg(1,1),new yd({map:beam,color:side<0?0xff4033:0x71ffbf,transparent:true,blending:2,depthWrite:false,toneMapped:false,side:2}))
+  lamp.position.set(side*11.81,.77,-.64);plane.add(lamp);g.navLights.push(lamp)
+  const wake=new J(new Eg(.31,15),new yd({map:beam,transparent:true,opacity:.36,side:2,depthWrite:false}))
+  wake.rotation.x=-Math.PI/2;wake.position.set(side*11.61,.75,-7.98);plane.add(wake)
+ }
+ const fill=new v0(0xffdfae,400,24,2);fill.position.set(-3,8,-4);plane.add(fill);g.deckGlow=fill
+ const dust=document.createElement('canvas');dust.width=256;dust.height=128
+ const c=dust.getContext('2d')
+ for(let i=0;i<64;i++){
+  const x=128+Math.sin(i*1.718)*82,y=64+Math.sin(i*1.26)*22,r=22+12*Math.cos(i*8)
+  const grad=c.createRadialGradient(x,y,1,x,y,r)
+  grad.addColorStop(0,'#fff7e76b');grad.addColorStop(1,'#fff7e700')
+  c.fillStyle=grad;c.fillRect(0,0,256,128)
+ }
+ const fog=new am(dust);fog.needsUpdate=true
+ const mist=g.shelf=new rp(new Eg(1,1),new yd({map:fog,opacity:.27,transparent:true,depthWrite:false,side:2}),36)
+ const pose=new wc()
+ for(let i=0;i<36;i++){
+  const a=2.4*i,d=145+19*i
+  pose.position.set(d*Math.sin(a),95+Math.sin(4*i)*32,d*Math.cos(a))
+  pose.scale.set(110+58*Math.sin(3*i),45,1)
+  pose.rotation.set(-1.12,i*.91,0,'YXZ');pose.updateMatrix();mist.setMatrixAt(i,pose.matrix)
+ }
+ mist.name='Coastal inversion';g.world.group.add(mist)
+}
+function airPass(g){
+ if(!g.navLights)return
+ const p=g.dropPlane.group,t=g.stepTime
+ p.rotation.order='YXZ';p.rotation.z=.048*Math.sin(t*.62)
+ for(const lamp of g.navLights){
+  lamp.quaternion.copy(p.quaternion).invert().multiply(g.camera.quaternion)
+  lamp.scale.setScalar(.8+1.48*Math.pow(Math.max(0,Math.sin(t*5)),18))
+ }
+ const h=g.player.position.y-g.world.groundHeightAt(g.player.position.x,g.player.position.z)
+ g.shelf.material.opacity=.32*V.smoothstep(h,92,175)
+ g.shelf.visible=h>92;g.shelf.rotation.y=t*.003
+ g.deckGlow.intensity=g.player.dropState==='in_plane'?480:0
+}
+function touchdownPlume(g){
+ if(!g.renderer)return
+ if(g.shelf)g.shelf.visible=false
+ const p=g.player
+ for(let j=0;j<6;j++){
+  const a=j*1.047
+  fieldPuff(g,p.position.clone().add(new U(.27*Math.sin(a),.08,.27*Math.cos(a))),false)
+  if(g.dustPack){
+   const d=g.dustPack,m=d.pieces[(d.cursor-1)%d.pieces.length]
+   m.userData.drift=2*Math.sin(a);m.userData.push=2*Math.cos(a)
+  }
+ }
 }

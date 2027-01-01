@@ -74,6 +74,45 @@ def upgradeBrFlight(s):
     A.position.x+=human9.armSwing*.023*w;A.position.y-=run*.056;
     A.rotation.z-=run*.17;A.rotation.y+=human9.armSwing*w*.087}''')
 
+    edit('n.rig.root.rotation.y=n.yaw);let r=n.position.distanceTo', 'n.rig.root.rotation.y=n.yaw);travelStance(n,t,e);let r=n.position.distanceTo')
+    edit('return {x:path*strafe','return {duty:q.duty,x:path*strafe')
+    edit('let y=.119*Math.cos(foot.toe)+foot.clearance',''';[x,z]=plantFoot(rig,side,x,z,foot,speed,phase,human)
+  let y=.119*Math.cos(foot.toe)+foot.clearance''')
+    edit('const base=.895-.215*crouch', 'const base=.895-.215*crouch-(rig.sink||0)')
+    edit('let _=Math.min(1.45,Math.max(0,g.speed)),v=g.crouch;', '''let _=Math.min(1.45,Math.max(0,g.speed)),v=g.crouch;
+    const landing=V.clamp((n-(e.touchdown??-1))/.34,0,1)
+    e.sink=.124*Math.sin(landing*Math.PI)*(1-landing*.6)
+    ''')
+    edit('const hipYaw=(Math.sin(phase+.2)*(.075+.033*gait.jogging)+s*.037)*weight','const hipYaw=(Math.sin(phase+.2)*(.084+.052*gait.jogging)+s*.037)*weight+(rig.runYaw||0)')
+    edit('previous.torsoPitch=lean*.53','previous.torsoPitch=(rig.sink||0)*.86+lean*.61')
+    edit('if(w<.015)return','''if(w<.015){
+  if(human)human.plantedL=human.plantedR=null
+  rig.hips.position.y-=rig.sink||0
+  return
+ }''')
+    edit('A.position.x+=human9.armSwing*.023*w;A.position.y-=run*.056;', 'A.position.x+=human9.armSwing*.039*w;A.position.y-=run*.084;A.position.z+=Math.cos(e.stride)*.026*run;')
+    edit('e?(this.phase=`plane`,this.roundTimer=', 'resetClashBots(this);e?(this.phase=`plane`,this.roundTimer=')
+    edit('const plateBefore=t.armor||0;', 'const hpBefore=t.hp,plateBefore=t.armor||0;')
+    edit('value:n,fracture:plateBefore', 'value:this.isClashMode()?Math.min(hpBefore,hpBefore-t.hp):n,plate:this.isClashMode()?plateBefore-t.armor:0,fracture:plateBefore')
+    edit('value:e.value,fracture:e.fracture','value:e.value,plate:e.plate,fracture:e.fracture')
+    edit('children:[e.value,e.isHeadshot?`!`:``,e.fracture', 'children:[e.value,e.isHeadshot?`!`:``,e.plate>0&&!e.fracture&&Q.jsx("small",{style:{color:"#8cdcfc",fontSize:11,marginLeft:3},children:"◆"+e.plate}),e.fracture')
+    edit('this.keys.clear(),this.touchFire','this.keys.clear(),this.player?.brWing&&(this.player.brWing.up=this.player.brWing.down=null),this.touchFire')
+    for k in ['jump','crouch']:
+        label=k.capitalize()
+        anchor='Q.jsx(`button`,{type:`button`,"aria-label":`'+label+'`,"data-hud-control":`'+k+'`'
+        edit(anchor,'!D&&e.wing?.mode==="lift"?heightPad(t,'+str(k=='jump').lower()+',tn("'+k+'")):'+anchor)
+    edit('this.setupMatch(),this.infinitySupply','this.setupMatch(),installVista(this),this.infinitySupply')
+    edit('this.dropPlane.group.rotation.y=t.yaw;', 'this.dropPlane.group.rotation.y=t.yaw;airPass(this);')
+    edit('this.showBanner(`LANDED · FLIGHT READY`,1.7)','touchdownPlume(this)')
+    edit('this.dropPlane=pO(this.config.graphicsPreset!==`low`)', 'this.dropPlane=pO(!!this.renderer)')
+    edit('l=Math.max(23,12.5/(o*a*.8)),u=8.5*Math.max(1,l/29),d=-1.7,f=3,p=8','l=Math.max(20,12.5/(o*a*.8)),u=10*Math.max(1,l/29),d=-1.15,f=2,p=9.3')
+    edit('l=Math.max(7.2,1.65/', 'l=Math.max(5.3,1.65/')
+    edit('l=Math.max(8.5,3.6/', 'l=Math.max(7.2,3.6/')
+    edit('this.camera.lookAt(a.target);return}this.dropCamera', 'this.camera.lookAt(a.target);if(t)this.camera.rotateZ(.023*Math.sin(this.stepTime*.61));return}this.dropCamera')
+
+    edit('e.wing&&brWingButton(e,t,p,y("KeyT"))','e.wing&&brWingButton(e,t,p,y("KeyT")),p&&m&&!a&&!b&&!g&&!D&&e.wing?.mode==="lift"&&Q.jsxs(Q.Fragment,{children:[heightPad(t,true,{position:"absolute",left:"26%",top:"29%",width:44,height:44}),heightPad(t,false,{position:"absolute",left:"26%",top:"47%",width:44,height:44})]})')
+    edit('this.camera.lookAt(a.target);if(t)this.camera.rotateZ','this.camera.lookAt(a.target);if(i.dropState===`parachuting`){this.approach??={arm:new U(),focus:new U()};this.approach.arm.copy(a.position).sub(i.position);this.approach.focus.copy(a.target).sub(i.position);this.approach.age=0}if(t)this.camera.rotateZ')
+
     return P(__file__).with_name("brFlight.js").read_text()+'\n'+s
 
 if __name__=='__main__':
